@@ -11,6 +11,7 @@ export default async function patchVendorResponse(vendorOrderId: string, data: V
     if (!token) throw new Error("Your session has expired. Please sign in again.");
     const url = `https://eventify-hub.onrender.com/orders/vendor-response/${vendorOrderId}`;
     const config: AxiosRequestConfig = {
+        timeout: 15000,
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         url,
