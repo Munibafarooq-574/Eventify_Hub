@@ -42,13 +42,23 @@ if (!isFormData) {
 
   const url = `${API_BASE_URL}${path}`;
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
-
+  const controller = !options.signal && /^\/orders\/[^/?]+\/delivery-context$/.test(path)
+    ? new AbortController()
+    : undefined;
+  const timeout = controller && setTimeout(() => controller.abort(), 15000);
+  const { response, rawBody } = await (async () => {
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers,
+        signal: controller?.signal ?? options.signal,
+      });
+      return { response, rawBody: await response.text() };
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
   const contentType = response.headers.get('content-type') ?? '';
-  const rawBody = await response.text();
 
   if (!response.ok) {
     let message = 'Unable to load this information. Please try again.';
