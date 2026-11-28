@@ -1,4 +1,3 @@
-import { useDashboardStack } from '@/utils/useDashboardStack';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     View,
@@ -21,7 +20,6 @@ const { width, height } = Dimensions.get('window');
 
 const SplashScreen: React.FC = () => {
     const router = useRouter();
-    const resetDashboard = useDashboardStack();
 
     // Animation values
     const bubbleOpacity = useRef(new Animated.Value(0.7)).current;
@@ -115,12 +113,7 @@ const SplashScreen: React.FC = () => {
                 setShowRetry(true);
                 return;
             }
-            const route = routes[result];
-            if (route === '/dashboard' || route === '/vendordashboard') {
-                if (!resetDashboard(route)) setShowRetry(true);
-            } else {
-                router.replace(route);
-            }
+            router.replace(routes[result]);
         }).catch(() => {
             if (active) setShowRetry(true);
         });
@@ -131,7 +124,7 @@ const SplashScreen: React.FC = () => {
             clearTimeout(animationTimer);
             controller.abort();
         };
-    }, [attempt, resetDashboard, router]);
+    }, [attempt, router]);
 
     // Function to render bubbles
     const renderBubbles = () => {
