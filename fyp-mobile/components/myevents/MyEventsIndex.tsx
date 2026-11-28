@@ -1566,7 +1566,7 @@ const MyEventsScreen = () => {
                                       <View style={styles.deadlineRow}>
                                         <Ionicons name="alarm-outline" size={12} color="#B8860B" />
                                         <Text style={styles.paymentDeadlineText}>
-                                          {countdown(paymentDeadline.getTime())} · Down payment due by 
+                                          {countdown(paymentDeadline.getTime())} · Down payment due by{' '}
                                           {paymentDeadline.toLocaleString('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
                                         </Text>
                                       </View>
