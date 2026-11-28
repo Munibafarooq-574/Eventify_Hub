@@ -11,6 +11,7 @@ export default async function cancelBookingRequest(
     const url = `https://eventify-hub.onrender.com/orders/vendor-order/${vendorOrderId}/cancel-request`;
 
     const config: AxiosRequestConfig = {
+        timeout: 15000,
         method: "PATCH",
         url,
         data: { reason },
