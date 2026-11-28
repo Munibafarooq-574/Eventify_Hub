@@ -36,6 +36,7 @@ export default async function patchUpdateOrderStatus(
     const url = `https://eventify-hub.onrender.com/orders/${orderId}/status`;
 
     const config: AxiosRequestConfig = {
+        timeout: 15000,
         method: "PATCH",
         url,
         data: { status },
@@ -63,6 +64,7 @@ export async function patchUpdateVendorOrderStatus(
     const url = `https://eventify-hub.onrender.com/orders/vendor-order/${vendorOrderId}/status`;
 
     const config: AxiosRequestConfig = {
+        timeout: 15000,
         method: "PATCH",
         url,
         data: { status },
@@ -86,7 +88,7 @@ export async function acceptPendingVendorPackages(bookingIds: string[]) {
         await axios.patch(
             `${API_BASE_URL}/orders/vendor-order/${bookingIds[0]}/accept-pending`,
             { bookingIds },
-            { headers: { Authorization: `Bearer ${token}` } },
+            { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
         );
     } catch (error) {
         throw bookingActionError(error, "Unable to accept the packages. Please refresh and try again.");
