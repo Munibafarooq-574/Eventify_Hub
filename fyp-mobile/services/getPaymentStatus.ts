@@ -14,6 +14,7 @@ export default async function getPaymentStatus(
     await getSecureData('token');
 
   const config: AxiosRequestConfig = {
+    timeout: 15000,
     method: 'GET',
     url,
     headers: token
