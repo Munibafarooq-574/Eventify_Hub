@@ -41,6 +41,16 @@ getStatus(
         return this.paymentService.initiateVendorDownPayment(id, dto.method, req.user.id, dto.quoteKey!, dto.sendReceipt);
     }
 
+    @Get('vendor-order/:id/event-remaining-quote')
+    getEventRemainingPaymentQuote(@Param('id') id: string, @Request() req: any) {
+        return this.paymentService.getEventRemainingPaymentQuote(id, req.user.id);
+    }
+
+    @Post('vendor-order/:id/combined-remaining-payment')
+    initiateEventRemainingPayment(@Param('id') id: string, @Body() dto: CreatePaymentDto, @Request() req: any) {
+        return this.paymentService.initiateEventRemainingPayment(id, dto.method, req.user.id, dto.quoteKey!, dto.sendReceipt);
+    }
+
   @Post('vendor-order/:id/initiate')
 initiate(
     @Param('id') vendorOrderId: string,

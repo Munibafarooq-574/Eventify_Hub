@@ -80,6 +80,8 @@ export const bookingGuides: Record<BookingGuideKind, BookingGuide> = {
         'A zero down payment has no advance-payment button or deadline. Paid may still be zero, with the full booking amount remaining.',
         'Open the Payments tab or tap Payments due at the top of My Events. Each event appears once in the Payments tab, even when several packages need payment.',
         'After a vendor marks a service Completed, open its event in Payments, check the amount and deadline, then tap Pay Remaining Amount on the package.',
+        'If two or more remaining balances can be paid in the same currency, tap Pay all available balances. Review the vendor amounts and total before submitting one payment. You can still pay an individual package.',
+        'Payments awaiting confirmation and services that are still in progress are excluded from the combined payment. After confirmation, open the combined remaining payment receipt on the event.',
         'An event stays in Payments while any eligible balance is payable or a payment is awaiting confirmation. After all payable balances are confirmed, a past event appears in History with its receipts.',
       ] }, timing,
       { id: 'expiry', title: 'If a request or payment expires', summary: 'Know when the booking is no longer secured.', steps: [

@@ -1052,6 +1052,20 @@ if (status !== 'ALL') {
         )
         .lean();
 
+    const remainingGroupIds = payments.filter(payment => payment.type === 'REMAINING' && payment.checkoutGroupId)
+      .map(payment => payment.checkoutGroupId);
+    const groupAllocations = remainingGroupIds.length ? await this.paymentModel.find({
+      checkoutGroupId: { $in: remainingGroupIds }, type: 'REMAINING',
+    }).select('checkoutGroupId amount').sort({ _id: 1 }).lean() : [];
+    const paymentGroups = new Map<string, { firstId: string; cents: number; count: number }>();
+    for (const allocation of groupAllocations) {
+      const id = String(allocation.checkoutGroupId);
+      const group = paymentGroups.get(id) ?? { firstId: String(allocation._id), cents: 0, count: 0 };
+      group.cents += Math.round(allocation.amount * 100);
+      group.count++;
+      paymentGroups.set(id, group);
+    }
+
     const vendorOrderIds =
       payments
         .map(
@@ -1109,7 +1123,10 @@ if (status !== 'ALL') {
             0,
           );
 
+        const group = paymentGroups.get(String(payment.checkoutGroupId));
         return {
+          ...(group ? { combinedPayment: { amount: group.cents / 100, count: group.count,
+            canResolve: group.firstId === String(payment._id) } } : {}),
           currency: currencyOf(payment),
           paymentId:
             String(

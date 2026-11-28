@@ -226,10 +226,10 @@ const CreditCardPaymentScreen = () => {
   }, [subscriptionVendorId, subscriptionPlan]);
   const loadBookingPayment = useCallback(async () => {
     if (!quoteKey) return getPaymentStatus(vendorOrderId!);
-    const quote = await getVendorDownPaymentQuote(vendorOrderId!);
+    const quote = await getVendorDownPaymentQuote(vendorOrderId!, paymentKind === 'REMAINING');
     if (quote.quoteKey !== quoteKey) throw new Error('Packages or payment amounts changed. Go back and review the checkout again.');
     return quote;
-  }, [quoteKey, vendorOrderId]);
+  }, [quoteKey, vendorOrderId, paymentKind]);
   const loadScreen = useCallback(async () => {
     const request = ++generation.current;
     setLoading(true); setScreenError(''); setOwnerId(null); setSavedCards([]); setAmountPayable(null);
@@ -337,8 +337,8 @@ const CreditCardPaymentScreen = () => {
           activationType: subscriptionActivationType === 'scheduled' ? 'scheduled' : 'immediate',
           sendReceipt,
         });
-      } else if (paymentKind === 'REMAINING') await payRemainingAmount(vendorOrderId!, 'card', sendReceipt);
-      else if (quoteKey) await createPayment(vendorOrderId!, 'card', sendReceipt, quoteKey);
+      } else if (quoteKey) await createPayment(vendorOrderId!, 'card', sendReceipt, quoteKey, paymentKind === 'REMAINING');
+      else if (paymentKind === 'REMAINING') await payRemainingAmount(vendorOrderId!, 'card', sendReceipt);
       else await createPayment(vendorOrderId!, 'card', sendReceipt);
       initiated = true;
       let saveNotice = '';

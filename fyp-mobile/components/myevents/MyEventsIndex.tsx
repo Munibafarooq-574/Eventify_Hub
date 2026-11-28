@@ -552,7 +552,7 @@ const MyEventsScreen = () => {
   };
 
   const eventRows = events.map(event => {
-    const bookings = Array.isArray(event.vendorOrders) ? event.vendorOrders.filter(isActiveVendorOrder) : [];
+    const bookings: any[] = Array.isArray(event.vendorOrders) ? event.vendorOrders.filter(isActiveVendorOrder) : [];
     const groups = groupBookingsByVendor(bookings);
     const actions = paymentActions(event, groups);
     const payments = bookings.map(bookingPayment);
@@ -717,6 +717,20 @@ const MyEventsScreen = () => {
                 ? new Date(event.eventStartDateTime).getTime()
                 : eventLocalDateTime(String(event.eventDate ?? '').slice(0, 10), String(event.eventTime ?? '').padStart(5, '0'), timeZone).getTime();
               const startsIn = formatBookingCountdown(start, paymentNow);
+              const balanceGroups = new Map<string, typeof vendorOrders>();
+              const combinedReceipts = new Map<string, { vendorOrderId: string; amount: number; currency: ReturnType<typeof currencyOf> }>();
+              for (const booking of vendorOrders) {
+                const breakdown = paymentBreakdowns[booking._id];
+                const payment = bookingPayment(booking);
+                if (breakdown && payment.remainingDue && !payment.pending) {
+                  const currency = currencyOf(booking);
+                  const group = balanceGroups.get(currency) ?? [];
+                  group.push(booking);
+                  balanceGroups.set(currency, group);
+                }
+                const receipt = breakdown?.combinedRemainingReceipt;
+                if (receipt?.groupId) combinedReceipts.set(receipt.groupId, { vendorOrderId: booking._id, amount: receipt.amount, currency: currencyOf(booking) });
+              }
               const paidTotal = vendorOrders.reduce((sum, booking) => sum + paidFor(booking), 0);
               const hasSuccessfulVendorPayment = vendorOrders.some((vendor: any) =>
                 ['PARTIALLY_PAID', 'PAID'].includes(String(vendor?.paymentStatus || 'UNPAID').toUpperCase()),
@@ -812,6 +826,19 @@ const MyEventsScreen = () => {
                       <Text style={styles.totalLabel}>Remaining {money(Math.max(activeEventTotal - paidTotal, 0))}</Text>
                     </View>
                     {eventExpanded && <>
+                    {Array.from(balanceGroups, ([currency, bookings]) => bookings.length > 1 && (
+                      <TouchableOpacity key={currency} style={styles.payNowButton} accessibilityRole="button"
+                        onPress={() => router.push({ pathname: '/paymentmethod', params: { vendorOrderId: bookings[0]._id, combined: 'remaining' } })}>
+                        <Text style={styles.payNowButtonText}>Pay all available balances · {currency}</Text>
+                      </TouchableOpacity>
+                    ))}
+                    {Array.from(combinedReceipts, ([id, receipt]) => (
+                      <TouchableOpacity key={id} style={styles.vendorGroupControl} accessibilityRole="button"
+                        onPress={() => router.push({ pathname: '/paymentconfirmation', params: { vendorOrderId: receipt.vendorOrderId, combinedReceipt: 'remaining' } })}>
+                        <Ionicons name="receipt-outline" size={14} color={COLORS.primary} />
+                        <Text style={styles.receiptButtonText}>Combined remaining payment receipt · {formatMoney(receipt.amount, receipt.currency)}</Text>
+                      </TouchableOpacity>
+                    ))}
                     {actions.length > 0 && (
                       <View style={styles.detailsPanel}>
                         <Text style={styles.sectionTitle}>Action needed</Text>

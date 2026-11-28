@@ -122,21 +122,23 @@ private buildPaymentVerificationUrl(
     )}`;
 }
 
-private async getCombinedReceipt(payment: Pick<Payment, 'checkoutGroupId' | 'organizerId' | 'orderId' | 'vendorId' | 'currency'>) {
+private async getCombinedReceipt(payment: Pick<Payment, 'checkoutGroupId' | 'organizerId' | 'orderId' | 'vendorId' | 'currency' | 'type'>) {
     if (!payment.checkoutGroupId) return undefined;
     const rows = await this.paymentModel.find({
         checkoutGroupId: payment.checkoutGroupId, organizerId: payment.organizerId,
-        orderId: payment.orderId, vendorId: payment.vendorId, status: 'SUCCESS',
+        orderId: payment.orderId, ...(payment.type === 'REMAINING' ? {} : { vendorId: payment.vendorId }), status: 'SUCCESS',
     }).sort({ _id: 1 }).lean();
     if (!rows.length) return undefined;
     const bookings = await this.vendorOrderModel.find({ _id: { $in: rows.map(row => row.vendorOrderId) } }).lean();
     const first = rows[0];
+    const vendors = payment.type === 'REMAINING' ? await this.paymentVendorNames(rows.map(row => row.vendorId)) : undefined;
     return {
         groupId: String(payment.checkoutGroupId),
         amount: roundMoney(rows.reduce((sum, row) => sum + row.amount, 0)),
         packages: rows.map(row => ({
             name: bookings.find(item => String(item._id) === String(row.vendorOrderId))?.serviceName || 'Package',
             amount: row.amount,
+            ...(vendors ? { vendorName: vendors.get(String(row.vendorId)) || 'Vendor' } : {}),
         })),
         method: first.method, transactionRef: first.transactionRef, paidAt: first.paidAt,
         verificationUrl: this.buildPaymentVerificationUrl(String(first._id), String(first.vendorOrderId)),
@@ -525,12 +527,15 @@ if (!vendorOrder.bookingChatTimeZone && order.eventCityId && !(order.eventCityId
     eventTimeZone = city?.timeZone || 'UTC';
 }
 
-const groupedPayment = successfulPayments.find(payment => payment.checkoutGroupId);
+const groupedPayment = successfulPayments.find(payment => payment.type === 'DOWN_PAYMENT' && payment.checkoutGroupId);
+const groupedRemaining = successfulPayments.find(payment => payment.type === 'REMAINING' && payment.checkoutGroupId);
+const combinedRemainingReceipt = groupedRemaining ? await this.getCombinedReceipt(groupedRemaining) : undefined;
 const combinedDownPaymentReceipt = groupedPayment ? await this.getCombinedReceipt(groupedPayment) : undefined;
 
 return {
     vendorOrderId,
     ...(combinedDownPaymentReceipt ? { combinedDownPaymentReceipt } : {}),
+    ...(combinedRemainingReceipt ? { combinedRemainingReceipt } : {}),
     organizerId,
     eventTimeZone,
     currency: currencyOf(vendorOrder),
@@ -715,6 +720,86 @@ pendingPayment: pendingPayment
             })), { session, ordered: true });
             if (Date.parse(current.paymentDeadline) <= Date.now()) throw new ConflictException('The down-payment deadline has passed.');
             return { id: records[0]._id, checkoutGroupId, amount: current.downPaymentAmount, status: 'PENDING' };
+        });
+    }
+
+    private async paymentVendorNames(ids: Types.ObjectId[]) {
+        const vendors = await this.userModel.find({ _id: { $in: ids } }).select('name contactDetails.brandName').lean();
+        return new Map(vendors.map(vendor => [String(vendor._id), vendor.contactDetails?.brandName || vendor.name || 'Vendor']));
+    }
+
+    private async remainingPaymentLines(bookings: VendorOrder[], session?: ClientSession) {
+        const payments = await this.paymentModel.find({
+            vendorOrderId: { $in: bookings.flatMap(booking => [booking._id, String(booking._id)]) },
+            status: { $in: ['PENDING', 'SUCCESS'] },
+        }).session(session ?? null).lean();
+        const byBooking = new Map<string, typeof payments>();
+        for (const payment of payments) {
+            const id = String(payment.vendorOrderId);
+            const rows = byBooking.get(id) ?? [];
+            rows.push(payment);
+            byBooking.set(id, rows);
+        }
+        return bookings.flatMap(booking => {
+            const rows = byBooking.get(String(booking._id)) ?? [];
+            if (booking.status !== 'completed' || booking.paymentStatus !== 'PARTIALLY_PAID' ||
+                booking.replacementOutcome === 'NO_LONGER_ASSIGNED' ||
+                rows.some(payment => payment.status === 'PENDING' || payment.type === 'REMAINING')) return [];
+            const total = Number(booking.finalAmount ?? booking.price);
+            const amount = roundMoney(total - rows.reduce((sum, payment) => sum + Number(payment.amount), 0));
+            if (!Number.isFinite(amount) || !Number.isFinite(total) || amount <= 0 || amount > total) return [];
+            return [{ vendorOrderId: String(booking._id), vendorId: String(booking.vendorId),
+                name: booking.serviceName, total, amount, currency: currencyOf(booking) }];
+        });
+    }
+
+    private async eventRemainingPaymentQuote(anchor: VendorOrder, order: Order, session?: ClientSession) {
+        const currency = currencyOf(anchor);
+        const bookings = await this.vendorOrderModel.find({
+            orderId: order._id, status: 'completed', paymentStatus: 'PARTIALLY_PAID',
+            replacementOutcome: { $ne: 'NO_LONGER_ASSIGNED' },
+        }).sort({ _id: 1 }).session(session ?? null);
+        const packages = (await this.remainingPaymentLines(bookings, session)).filter(pkg => pkg.currency === currency);
+        if (packages.length < 2) throw new ConflictException('At least two balances must be available to pay together. Refresh My Events.');
+        const amount = packages.reduce((cents, pkg) => cents + Math.round(pkg.amount * 100), 0) / 100;
+        const totalAmount = roundMoney(packages.reduce((sum, pkg) => sum + pkg.total, 0));
+        const quoteKey = createHash('sha256').update(JSON.stringify(['REMAINING', String(order._id), currency,
+            packages.map(pkg => [pkg.vendorOrderId, pkg.vendorId, pkg.amount])])).digest('hex');
+        return { packages, currency, quoteKey, totalAmount, paidSoFar: roundMoney(totalAmount - amount),
+            outstandingAmount: amount, remainingAmount: amount, downPaymentAmount: 0, fullyPaid: false,
+            paymentStatus: 'PARTIALLY_PAID', organizerId: String(order.organizerId), vendorOrderId: String(anchor._id),
+            eventTimeZone: (order.eventCityId as any)?.timeZone || anchor.bookingChatTimeZone || 'UTC' };
+    }
+
+    async getEventRemainingPaymentQuote(vendorOrderId: string, organizerId: string) {
+        const order = await this.assertOrganizerOwnsVendorOrder(vendorOrderId, organizerId);
+        const anchor = await this.vendorOrderModel.findById(vendorOrderId);
+        if (!anchor) throw new NotFoundException('Vendor booking not found.');
+        const quote = await this.eventRemainingPaymentQuote(anchor, order);
+        const names = await this.paymentVendorNames(quote.packages.map(pkg => new Types.ObjectId(pkg.vendorId)));
+        return { ...quote, packages: quote.packages.map(pkg => ({ ...pkg, vendorName: names.get(pkg.vendorId) || 'Vendor' })) };
+    }
+
+    async initiateEventRemainingPayment(vendorOrderId: string, method: string, organizerId: string, quoteKey: string, sendReceipt = true) {
+        if (!['card', 'jazzcash', 'easypaisa'].includes(method) || !/^[a-f0-9]{64}$/.test(quoteKey)) {
+            throw new BadRequestException('Review the combined balance and choose a payment method.');
+        }
+        const order = await this.assertOrganizerOwnsVendorOrder(vendorOrderId, organizerId);
+        const anchor = await this.vendorOrderModel.findById(vendorOrderId);
+        if (!anchor) throw new NotFoundException('Vendor booking not found.');
+        const reviewed = await this.eventRemainingPaymentQuote(anchor, order);
+        if (reviewed.quoteKey !== quoteKey) throw new ConflictException('Payment amounts changed. Review the checkout again.');
+        if (reviewed.currency === 'USD' && method !== 'card') throw new BadRequestException('USD bookings require card payment.');
+        return this.withCheckoutLocks(reviewed.packages.map(pkg => new Types.ObjectId(pkg.vendorOrderId)), async session => {
+            const current = await this.eventRemainingPaymentQuote(anchor, order, session);
+            if (current.quoteKey !== quoteKey) throw new ConflictException('Payment amounts changed. Review the checkout again.');
+            const checkoutGroupId = new Types.ObjectId();
+            const records = await this.paymentModel.create(current.packages.map(pkg => ({
+                currency: current.currency, vendorOrderId: new Types.ObjectId(pkg.vendorOrderId), orderId: order._id,
+                organizerId: order.organizerId, vendorId: new Types.ObjectId(pkg.vendorId), amount: pkg.amount,
+                type: 'REMAINING', status: 'PENDING', sendReceipt, method, checkoutGroupId,
+            })), { session, ordered: true });
+            return { id: records[0]._id, checkoutGroupId, amount: current.remainingAmount, status: 'PENDING' };
         });
     }
 
@@ -1333,13 +1418,21 @@ private buildPaymentReceiptEmail(
         }
 
         const previousPayments = await this.paymentModel.find({
-            vendorOrderId: vendorOrder._id,
+            vendorOrderId: payment.type === 'REMAINING' && payment.checkoutGroupId
+                ? { $in: [vendorOrder._id, String(vendorOrder._id)] } : vendorOrder._id,
             status: 'SUCCESS',
             _id: { $ne: payment._id },
         }).session(session).lean();
         const amount = Number(payment.amount);
         if (!Number.isFinite(amount) || amount < 0 || (payment.checkoutGroupId && amount === 0)) {
             throw new ConflictException('The payment amount is invalid.');
+        }
+        if (payment.type === 'REMAINING' && payment.checkoutGroupId) {
+            const outstanding = roundMoney(Number(vendorOrder.finalAmount ?? vendorOrder.price) -
+                previousPayments.reduce((sum, row) => sum + Number(row.amount), 0));
+            if (vendorOrder.status !== 'completed' || vendorOrder.paymentStatus !== 'PARTIALLY_PAID' || outstanding !== amount) {
+                throw new ConflictException('A combined balance changed. Review this payment before confirming.');
+            }
         }
         const paidSoFar = roundMoney(previousPayments.reduce((sum, row) => sum + Number(row.amount || 0), amount));
         payment.status = 'SUCCESS';
@@ -1376,7 +1469,7 @@ if (vendorOrder.paymentStatus === 'PAID') vendorOrder.remainingPaymentDeadline =
         return { payment, vendorOrder, paidSoFar, bookingAmount, remainingAmount };
     }
 
-    private async resolveVendorDownPayment(initial: Payment, reference: string | undefined, success: boolean) {
+    private async resolvePaymentGroup(initial: Payment, reference: string | undefined, success: boolean) {
         const group = await this.paymentModel.find({ checkoutGroupId: initial.checkoutGroupId }).sort({ _id: 1 }).lean();
         const results = await this.withCheckoutLocks(group.map(row => row.vendorOrderId), async session => {
             const confirmed: Awaited<ReturnType<PaymentService['confirmPaymentLocked']>>[] = [];
@@ -1392,7 +1485,7 @@ if (vendorOrder.paymentStatus === 'PAID') vendorOrder.remainingPaymentDeadline =
         const { payment } = results[0];
         try {
             const order = await this.orderModel.findById(payment.orderId).lean();
-            if (order) {
+            if (order && payment.type === 'DOWN_PAYMENT') {
                 for (const row of results) {
                     await this.chatGateway?.sendBookingNotice(order, row.vendorOrder, 'confirmed', true, {
                         amount: row.payment.amount, remainingAmount: row.remainingAmount,
@@ -1401,6 +1494,14 @@ if (vendorOrder.paymentStatus === 'PAID') vendorOrder.remainingPaymentDeadline =
             }
         } catch (error) {
             console.warn('Combined payment notification failed', error);
+        }
+        if (payment.type === 'REMAINING') {
+            for (const row of results) {
+                if (row.vendorOrder.status === 'completed' && row.vendorOrder.paymentStatus === 'PAID') {
+                    try { await this.payoutService.createPayoutIfEligible(String(row.vendorOrder._id)); }
+                    catch (error) { console.warn('Could not create payout for confirmed payment', error); }
+                }
+            }
         }
         await this.sendBookingPaymentReceipt(results);
         return { id: payment._id, checkoutGroupId: payment.checkoutGroupId, amount: total, status: 'SUCCESS' };
@@ -1413,7 +1514,7 @@ if (vendorOrder.paymentStatus === 'PAID') vendorOrder.remainingPaymentDeadline =
     ) {
         const initialPayment = await this.paymentModel.findById(paymentId);
         if (!initialPayment) throw new NotFoundException('Payment not found');
-        if (initialPayment.checkoutGroupId) return this.resolveVendorDownPayment(initialPayment, transactionRef, true);
+        if (initialPayment.checkoutGroupId) return this.resolvePaymentGroup(initialPayment, transactionRef, true);
         const { payment, vendorOrder, paidSoFar, bookingAmount, remainingAmount } = await withBookingPaymentLock(
             this.vendorOrderModel.db, this.vendorOrderModel, initialPayment.vendorOrderId,
             session => this.confirmPaymentLocked(paymentId, transactionRef, session));
@@ -1455,6 +1556,9 @@ if (
     private async sendBookingPaymentReceipt(results: Awaited<ReturnType<PaymentService['confirmPaymentLocked']>>[]) {
         const { payment, vendorOrder } = results[0];
         const combined = !!payment.checkoutGroupId;
+        const multiVendor = combined && payment.type === 'REMAINING';
+        const combinedVendors = multiVendor
+            ? await this.paymentVendorNames(results.map(row => row.vendorOrder.vendorId)).catch(() => undefined) : undefined;
 try {
     const [
         client,
@@ -1581,35 +1685,35 @@ try {
                     null,
 
                 vendorName:
-                    vendor.name ||
+                    multiVendor ? 'Multiple vendors' : vendor.name ||
                     vendorOrder.serviceName ||
                     'Vendor',
 
                 brandName:
-                    vendor.contactDetails
+                    multiVendor ? null : vendor.contactDetails
                         ?.brandName ??
                     null,
 
                 vendorPhone:
-                    vendor.contactDetails
+                    multiVendor ? null : vendor.contactDetails
                         ?.contactNumber ||
                     vendor.phone_number ||
                     null,
 
                 vendorEmail:
-                    vendor.contactDetails
+                    multiVendor ? null : vendor.contactDetails
                         ?.bookingEmail ??
                     null,
 
                 vendorAddress:
-                    vendor.contactDetails
+                    multiVendor ? null : vendor.contactDetails
                         ?.officialAddress ||
                     vendor.businessAddress ||
                     null,
 
                 categoryName: (vendor.buisnessCategory as any)?.name || null,
                 packages: combined ? results.map(row => ({
-                    name: row.vendorOrder.serviceName,
+                    name: combinedVendors ? `${combinedVendors.get(String(row.vendorOrder.vendorId)) || 'Vendor'} · ${row.vendorOrder.serviceName}` : row.vendorOrder.serviceName,
                     amount: row.payment.amount,
                     total: Number(row.vendorOrder.finalAmount ?? row.vendorOrder.price),
                     remaining: row.remainingAmount,
@@ -1671,7 +1775,7 @@ try {
                     client.email,
 
                 subject:
-                    `Payment Receipt — ${order.eventName} | ${brandName}`,
+                    multiVendor ? `Combined payment receipt — ${order.eventName}` : `Payment Receipt — ${order.eventName} | ${brandName}`,
 
                 html:
                     receiptHtml,
@@ -1695,7 +1799,7 @@ try {
     async failPayment(paymentId: string, reason?: string) {
         const payment = await this.paymentModel.findById(paymentId);
         if (!payment) throw new NotFoundException('Payment not found');
-        if (payment.checkoutGroupId) return this.resolveVendorDownPayment(payment, reason, false);
+        if (payment.checkoutGroupId) return this.resolvePaymentGroup(payment, reason, false);
         return withBookingPaymentLock(this.vendorOrderModel.db, this.vendorOrderModel, payment.vendorOrderId,
             session => this.failPaymentLocked(paymentId, reason, session));
     }
@@ -1772,130 +1876,24 @@ try {
     }
 
     // ===== Pay the remaining balance =====
-   async initiateRemainingPayment(
-    vendorOrderId: string,
-    method: string,
-    organizerId: string,
-    sendReceipt = true,
-) {
-        const vendorOrder =
-            await this.vendorOrderModel.findById(
-                vendorOrderId,
-            );
-
-        if (!vendorOrder) {
-            throw new NotFoundException(
-                'Vendor order not found',
-            );
-
-            
-        }
-
-        if (currencyOf(vendorOrder) === 'USD' && method !== 'card') {
-            throw new BadRequestException('USD bookings require card payment.');
-        }
-        const order =
-    await this.assertOrganizerOwnsVendorOrder(
-        vendorOrderId,
-        organizerId,
-    );
-
-        if (
-            vendorOrder.paymentStatus !==
-            'PARTIALLY_PAID'
-        ) {
-            throw new ConflictException(
-                'Down payment must be completed before paying the remaining amount.',
-            );
-        }
-
-        if (vendorOrder.status !== 'completed') {
-    throw new ConflictException(
-        'Remaining payment becomes due only after the service is completed.',
-    );
-}
-
-        const bookingAmount =
-    vendorOrder.finalAmount ??
-    vendorOrder.price;
-
-const successfulPayments =
-    await this.paymentModel
-        .find({
-            vendorOrderId: vendorOrder._id,
-            status: 'SUCCESS',
-        })
-        .lean();
-
-const paidSoFar =
-    successfulPayments.reduce(
-        (sum, payment) =>
-            sum + Number(payment.amount || 0),
-        0,
-    );
-
-    const remaining = Math.max(
-        roundMoney(bookingAmount - paidSoFar),
-        0,
-    );
-
-    if (remaining <= 0) {
-        throw new ConflictException(
-            'No remaining amount is due for this booking.',
-        );
-    }
-
-    vendorOrder.remainingAmount = remaining;
-    await vendorOrder.save();
-
-        // Prevent duplicate successful remaining payment
-        const existingSuccess =
-            await this.paymentModel.findOne({
-            vendorOrderId: vendorOrder._id,
-                type: 'REMAINING',
-                status: 'SUCCESS',
-            });
-
-        if (existingSuccess) {
-            throw new ConflictException(
-                'Remaining amount has already been paid.',
-            );
-        }
-
-        // Prevent duplicate pending remaining payment
-        const existingPending =
-            await this.paymentModel.findOne({
-            vendorOrderId: vendorOrder._id,
-                type: 'REMAINING',
-                status: 'PENDING',
-            });
-
-        if (existingPending) {
-            throw new ConflictException(
-                'A remaining payment is already pending for this booking.',
-            );
-        }
-
-
-        const payment =
-            await this.paymentModel.create({
-                currency: currencyOf(vendorOrder),
-                vendorOrderId:
-                    vendorOrder._id,
-                orderId: order._id,
-                organizerId:
-                    order.organizerId,
-                vendorId:
-                    vendorOrder.vendorId,
-                amount: remaining,
-                type: 'REMAINING',
-                status: 'PENDING',
-                sendReceipt,
-                method,
-            });
-
-        // Real payment gateway confirmation will happen later.
-        return payment;
+    async initiateRemainingPayment(vendorOrderId: string, method: string, organizerId: string, sendReceipt = true) {
+        const anchor = await this.vendorOrderModel.findById(vendorOrderId);
+        if (!anchor) throw new NotFoundException('Vendor order not found');
+        if (currencyOf(anchor) === 'USD' && method !== 'card') throw new BadRequestException('USD bookings require card payment.');
+        const order = await this.assertOrganizerOwnsVendorOrder(vendorOrderId, organizerId);
+        if (anchor.status !== 'completed') throw new ConflictException('Remaining payment becomes due only after the service is completed.');
+        return withBookingPaymentLock(this.vendorOrderModel.db, this.vendorOrderModel, vendorOrderId, async session => {
+            const booking = await this.vendorOrderModel.findById(vendorOrderId).session(session);
+            if (!booking) throw new NotFoundException('Vendor order not found');
+            if (currencyOf(booking) === 'USD' && method !== 'card') throw new BadRequestException('USD bookings require card payment.');
+            const [line] = await this.remainingPaymentLines([booking], session);
+            if (!line) throw new ConflictException('This balance is no longer payable. Refresh My Events to check its status.');
+            const [payment] = await this.paymentModel.create([{
+                currency: line.currency, vendorOrderId: booking._id, orderId: order._id, organizerId: order.organizerId,
+                vendorId: booking.vendorId, amount: line.amount, type: 'REMAINING', status: 'PENDING', sendReceipt, method,
+            }], { session });
+            return payment;
+        });
     }
 
     // ===== Booking financial summary =====

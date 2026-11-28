@@ -7,13 +7,15 @@ export default async function createPayment(
     vendorOrderId: string,
     method: "card" | "jazzcash" | "easypaisa",
     sendReceipt?: boolean,
-    quoteKey?: string
+    quoteKey?: string,
+    remaining = false
 ) {
-    const url = `https://eventify-hub.onrender.com/payment/vendor-order/${vendorOrderId}/${quoteKey ? "combined-down-payment" : "initiate"}`;
+    const url = `https://eventify-hub.onrender.com/payment/vendor-order/${vendorOrderId}/${quoteKey ? (remaining ? "combined-remaining-payment" : "combined-down-payment") : "initiate"}`;
     const token = await getSecureData("token");
 
 const config: AxiosRequestConfig = {
     method: "POST",
+    timeout: 20000,
     url,
     headers: token
         ? {

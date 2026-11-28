@@ -8,7 +8,7 @@ export type VendorDownPaymentQuote = {
   organizerId: string;
   vendorOrderId: string;
   quoteKey: string;
-  packages: { vendorOrderId: string; name: string; amount: number; total: number; deadline: string }[];
+  packages: { vendorOrderId: string; name: string; amount: number; total: number; deadline?: string; vendorName?: string }[];
   totalAmount: number;
   downPaymentAmount: number;
   remainingAmount: number;
@@ -20,12 +20,13 @@ export type VendorDownPaymentQuote = {
   eventTimeZone: string;
 };
 
-export default async function getVendorDownPaymentQuote(vendorOrderId: string): Promise<VendorDownPaymentQuote> {
+export default async function getVendorDownPaymentQuote(vendorOrderId: string, remaining = false): Promise<VendorDownPaymentQuote> {
   const token = await getSecureData('token');
   if (!token) throw new Error('Please sign in again.');
   try {
-    const response = await axios.get(`${API_BASE_URL}/payment/vendor-order/${encodeURIComponent(vendorOrderId)}/down-payment-quote`, {
+    const response = await axios.get(`${API_BASE_URL}/payment/vendor-order/${encodeURIComponent(vendorOrderId)}/${remaining ? 'event-remaining-quote' : 'down-payment-quote'}`, {
       headers: { Authorization: `Bearer ${token}` },
+      timeout: 15000,
     });
     return response.data;
   } catch (error) {

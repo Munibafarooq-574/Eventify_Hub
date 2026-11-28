@@ -62,14 +62,14 @@ const EasyPaisaPaymentScreen = () => {
   try {
     setSubmitting(true);
     if (quoteKey) {
-      const quote = await getVendorDownPaymentQuote(vendorOrderId);
-      if (quote.quoteKey !== quoteKey || quote.downPaymentAmount !== amountPayable) {
+      const quote = await getVendorDownPaymentQuote(vendorOrderId, paymentType === 'REMAINING');
+      if (quote.quoteKey !== quoteKey || (paymentType === 'REMAINING' ? quote.outstandingAmount : quote.downPaymentAmount) !== amountPayable) {
         throw new Error('Packages or payment amounts changed. Go back and review the checkout again.');
       }
     }
 
     const payment =
-      paymentType === 'REMAINING'
+      paymentType === 'REMAINING' && !quoteKey
         ? await payRemainingAmount(
             vendorOrderId,
             'easypaisa',
@@ -79,6 +79,7 @@ const EasyPaisaPaymentScreen = () => {
             'easypaisa',
             undefined,
             quoteKey,
+            paymentType === 'REMAINING',
           );
 
     console.log(

@@ -36,6 +36,7 @@ type AdminPaymentRow = {
 
   type: "DOWN_PAYMENT" | "REMAINING";
   amount: number;
+  combinedPayment?: { amount: number; count: number; canResolve: boolean };
 
   paidSoFar: number;
   outstandingAmount: number;
@@ -491,6 +492,11 @@ export default async function PaymentsPage({
                               {money(
                                 payment.amount, currencyOf(payment)
                               )}
+                              {payment.combinedPayment && (
+                                <p className="text-xs font-normal text-slate-500">
+                                  Combined total {money(payment.combinedPayment.amount, currencyOf(payment))} · {payment.combinedPayment.count} packages
+                                </p>
+                              )}
                             </td>
 
                             <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-slate-700">
@@ -566,10 +572,11 @@ export default async function PaymentsPage({
                             </td>
 
                             <td className="px-5 py-4">
-                              <BookingPaymentActions
-                                paymentId={payment.paymentId}
-                                status={payment.status}
-                              />
+                              {payment.combinedPayment && !payment.combinedPayment.canResolve ? (
+                                <span className="text-xs text-slate-500">Combined allocation</span>
+                              ) : (
+                                <BookingPaymentActions paymentId={payment.paymentId} status={payment.status} />
+                              )}
                             </td>
                           </tr>
                         ),

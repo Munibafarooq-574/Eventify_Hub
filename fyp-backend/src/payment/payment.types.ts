@@ -1,3 +1,13 @@
+export type CombinedPaymentReceipt = {
+    groupId: string;
+    amount: number;
+    packages: { name: string; vendorName?: string; amount: number }[];
+    method?: string | null;
+    transactionRef?: string | null;
+    paidAt?: Date | null;
+    verificationUrl: string;
+};
+
 // fyp-backend/src/payment/payment.types.ts
 export interface PaymentBreakdown {
     currency?: 'PKR' | 'USD';
@@ -35,15 +45,8 @@ pendingPayment: {
     method: string;
 } | null;
 
-combinedDownPaymentReceipt?: {
-    groupId: string;
-    amount: number;
-    packages: { name: string; amount: number }[];
-    method?: string | null;
-    transactionRef?: string | null;
-    paidAt?: Date | null;
-    verificationUrl: string;
-};
+combinedDownPaymentReceipt?: CombinedPaymentReceipt;
+combinedRemainingReceipt?: CombinedPaymentReceipt;
 
 latestSuccessfulPayment: {
     paymentId: string;

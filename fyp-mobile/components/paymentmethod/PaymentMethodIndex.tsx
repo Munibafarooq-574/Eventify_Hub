@@ -233,7 +233,7 @@ const PaymentMethodScreen = () => {
     setLoading(true);
 
     try {
-      const data = combined === 'true' ? await getVendorDownPaymentQuote(vendorOrderId) : await getBookingFinancials(vendorOrderId);
+      const data = combined === 'true' || combined === 'remaining' ? await getVendorDownPaymentQuote(vendorOrderId, combined === 'remaining') : await getBookingFinancials(vendorOrderId);
       setFinancials(data);
     } catch (err) {
       console.error('Error fetching booking financials:', err);
@@ -367,7 +367,7 @@ const PaymentMethodScreen = () => {
 
       {financials.packages?.map(pkg => (
         <Text key={pkg.vendorOrderId} style={styles.breakdownLabel}>
-          {pkg.name} · {formatCurrency(pkg.amount)} down payment
+          {pkg.vendorName ? `${pkg.vendorName} · ` : ''}{pkg.name} · {formatCurrency(pkg.amount)} {!isRemainingPayment ? 'down payment' : 'remaining'}
         </Text>
       ))}
 
@@ -395,20 +395,22 @@ const PaymentMethodScreen = () => {
         <Text style={styles.breakdownValue}>{formatCurrency(financials.totalAmount)}</Text>
       </View>
 
-      <View style={styles.breakdownRow}>
-        <View style={styles.labelWithBadge}>
-          <Text style={styles.breakdownLabel}>Down Payment</Text>
-          {downPaymentSettled && (
-            <View style={styles.paidBadge}>
-              <Ionicons name="checkmark" size={10} color="#278A4B" />
-              <Text style={styles.paidBadgeText}>Paid</Text>
-            </View>
-          )}
+      {combined !== 'remaining' && (
+        <View style={styles.breakdownRow}>
+          <View style={styles.labelWithBadge}>
+            <Text style={styles.breakdownLabel}>Down Payment</Text>
+            {downPaymentSettled && (
+              <View style={styles.paidBadge}>
+                <Ionicons name="checkmark" size={10} color="#278A4B" />
+                <Text style={styles.paidBadgeText}>Paid</Text>
+              </View>
+            )}
+          </View>
+          <Text style={[styles.breakdownValue, downPaymentSettled && styles.breakdownValuePaid]}>
+            {formatCurrency(financials.downPaymentAmount)}
+          </Text>
         </View>
-        <Text style={[styles.breakdownValue, downPaymentSettled && styles.breakdownValuePaid]}>
-          {formatCurrency(financials.downPaymentAmount)}
-        </Text>
-      </View>
+      )}
 
       <View style={styles.breakdownDivider} />
 
