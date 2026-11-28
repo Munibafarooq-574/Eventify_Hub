@@ -1370,8 +1370,9 @@ Current order total: ${currencySymbol(cartCurrency(cartData))} ${formatCurrency(
           position: 'bottom',
         });
 
-        await cancelCartReminder();
-        if (!draft.isCurrent()) return;
+        void cancelCartReminder().catch(error =>
+          reportMarketplaceLoadError('Could not clear the cart reminder', error),
+        );
 
         const chatVendors = new Map<string, { id: string; name: string; avatar: string }>();
         for (const { vendor, vendorName } of cartData.vendors) {
