@@ -291,10 +291,16 @@ const MyEventsScreen = () => {
         setEvents([]);
         return;
       }
-      let fetchedEvents = await getVendorOrders('Organizer', user._id);
+      const [ordersResult, requestsResult] = await Promise.allSettled([
+        getVendorOrders('Organizer', user._id),
+        getRescheduleRequests(),
+      ]);
+      if (ordersResult.status === 'rejected') throw ordersResult.reason;
+      let fetchedEvents = ordersResult.value;
       const failures: Record<string, string> = {};
       try {
-        let requests = await getRescheduleRequests();
+        if (requestsResult.status === 'rejected') throw requestsResult.reason;
+        let requests = requestsResult.value;
         const groups = new Map<string, any[]>();
         const ownedOrders = new Set((fetchedEvents || []).map((event: any) => String(event._id)));
         for (const request of Array.isArray(requests) ? requests : []) {
@@ -316,8 +322,9 @@ const MyEventsScreen = () => {
           }
         }
         if (attempted) {
-          requests = await getRescheduleRequests();
-          fetchedEvents = await getVendorOrders('Organizer', user._id);
+          [requests, fetchedEvents] = await Promise.all([
+            getRescheduleRequests(), getVendorOrders('Organizer', user._id),
+          ]);
         }
         setRescheduleRequests(Array.isArray(requests) ? requests : []);
       } catch (error) {
