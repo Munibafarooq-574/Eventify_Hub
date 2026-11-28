@@ -160,7 +160,7 @@ const isActiveVendorOrder = (vendor: any) => {
 const EVENT_TABS = [
   { key: 'today', label: 'Today', empty: 'No events today.' },
   { key: 'upcoming', label: 'Upcoming', empty: 'No upcoming events.' },
-  { key: 'past', label: 'Past', empty: 'No past events.' },
+  { key: 'past', label: 'History', empty: 'No past events.' },
 ] as const;
 
 type EventTab = (typeof EVENT_TABS)[number]['key'];
@@ -619,16 +619,6 @@ const MyEventsScreen = () => {
               <Text style={styles.retryButtonText}>Try Again</Text>
             </TouchableOpacity>
           </View>
-        ) : events.length === 0 ? (
-          <View style={styles.centerState}>
-            <View style={styles.stateIconWrap}>
-              <Ionicons name="calendar-outline" size={40} color={COLORS.primary} />
-            </View>
-            <Text style={styles.emptyTitle}>No events yet</Text>
-            <Text style={styles.centerStateText}>
-              Events you organize will show up here once created.
-            </Text>
-          </View>
         ) : (
           <>
             {/* Hero summary */}
@@ -668,7 +658,16 @@ const MyEventsScreen = () => {
                 </TouchableOpacity>
               ))}
             </View>
-            {!visibleEvents.length && <Text style={styles.packageText}>{paymentFilter ? 'No payments due.' : EVENT_TABS.find(tab => tab.key === eventTab)?.empty}</Text>}
+            {visibleEvents.length === 0 && (
+              <View style={styles.tabEmptyCard}>
+                <View style={styles.tabEmptyIcon}>
+                  <Ionicons name={paymentFilter ? 'wallet-outline' : 'calendar-outline'} size={25} color={COLORS.primary} />
+                </View>
+                <Text style={[styles.emptyTitle, styles.tabEmptyTitle]}>
+                  {paymentFilter ? 'No payments due.' : EVENT_TABS.find(tab => tab.key === eventTab)?.empty}
+                </Text>
+              </View>
+            )}
             {visibleEvents.map(({ event, groups: vendorGroups, actions }, eventIndex) => {
               const timeZone = bookingTimeZone(event);
               const eventExpanded = expandedEvents[event._id] ?? paymentFilter;
@@ -1965,6 +1964,29 @@ const styles = StyleSheet.create({
   },
 
   // ── States
+  tabEmptyCard: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#EBDCE7',
+  },
+  tabEmptyIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F4E7F1',
+  },
+  tabEmptyTitle: {
+    marginTop: 12,
+    textAlign: 'center',
+  },
   centerState: {
     alignItems: 'center',
     justifyContent: 'center',
