@@ -365,11 +365,19 @@ const PaymentMethodScreen = () => {
         </View>
       </View>
 
-      {financials.packages?.map(pkg => (
-        <Text key={pkg.vendorOrderId} style={styles.breakdownLabel}>
-          {pkg.vendorName ? `${pkg.vendorName} · ` : ''}{pkg.name} · {formatCurrency(pkg.amount)} {!isRemainingPayment ? 'down payment' : 'remaining'}
-        </Text>
-      ))}
+      {!!financials.packages?.length && (
+        <View style={styles.packageBreakdown}>
+          {financials.packages.map((pkg, index) => (
+            <View key={pkg.vendorOrderId} style={[styles.packageRow, index > 0 && styles.packageRowDivider]}>
+              <View style={styles.packageDescription}>
+                {!!pkg.vendorName && <Text style={styles.packageVendor}>{pkg.vendorName}</Text>}
+                <Text style={pkg.vendorName ? styles.packageName : styles.packageVendor}>{pkg.name}</Text>
+              </View>
+              <Text style={[styles.breakdownValue, styles.alignedAmount]}>{formatCurrency(pkg.amount)}</Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Progress */}
       <View style={styles.progressTrack}>
@@ -392,7 +400,7 @@ const PaymentMethodScreen = () => {
 
       <View style={styles.breakdownRow}>
         <Text style={styles.breakdownLabel}>Total</Text>
-        <Text style={styles.breakdownValue}>{formatCurrency(financials.totalAmount)}</Text>
+        <Text style={[styles.breakdownValue, styles.alignedAmount]}>{formatCurrency(financials.totalAmount)}</Text>
       </View>
 
       {combined !== 'remaining' && (
@@ -416,7 +424,7 @@ const PaymentMethodScreen = () => {
 
       <View style={styles.breakdownRow}>
         <Text style={styles.breakdownLabelBold}>Remaining</Text>
-        <Text style={styles.breakdownValueBold}>
+        <Text style={[styles.breakdownValueBold, styles.alignedAmount]}>
   {formatCurrency(
     normalizedPaymentStatus ===
       'PARTIALLY_PAID'
@@ -797,6 +805,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
+  packageBreakdown: { marginBottom: 14, borderRadius: 12 },
+  packageRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  packageRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#EBDCE7' },
+  packageDescription: { flex: 1, minWidth: 0, gap: 2 },
+  packageVendor: { fontSize: 13, color: '#1A1A1A', fontWeight: '700' },
+  packageName: { fontSize: 12, color: '#665963', lineHeight: 17 },
+  alignedAmount: { textAlign: 'right', fontVariant: ['tabular-nums'] },
   breakdownRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
