@@ -1429,6 +1429,38 @@ const MyEventsScreen = () => {
                                         <Text style={[styles.receiptButtonText, { flexShrink: 1 }]}>Shared down payment receipt · {formatMoney(combinedReceipt.amount, currencyOf(vendor))}</Text>
                                       </TouchableOpacity>
                                     )}
+                                  {isRemainingDue && paymentDeadline && (
+                                    <View style={styles.deadlineRow}>
+                                      <Ionicons name="alarm-outline" size={12} color="#B8860B" />
+                                      <Text style={styles.paymentDeadlineText}>
+                                        {countdown(paymentDeadline.getTime())} · {paymentOverdue ? 'Remaining payment overdue since ' : 'Remaining payment due by '}
+                                        {paymentDeadline.toLocaleString('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
+                                      </Text>
+                                    </View>
+                                  )}
+
+                                  {isRemainingDue && hasPendingPayment && (
+                                    <View style={styles.paymentPendingBox}>
+                                      <Text style={styles.paymentPendingText}>Remaining payment is awaiting confirmation.</Text>
+
+                                      <Text style={styles.paymentPendingSubtext}>
+                                        {currencySymbol(currencyOf(vendor))} {Number(pendingPayment?.amount || 0).toLocaleString()}
+                                        {' • '}
+                                        {String(pendingPayment?.method || '').toUpperCase()}
+                                      </Text>
+                                    </View>
+                                  )}
+
+                                  {isRemainingDue && !hasPendingPayment && (
+                                      <TouchableOpacity
+                                        style={styles.payNowButton}
+                                        activeOpacity={0.85}
+                                        onPress={() => goToPayment(vendor._id)}
+                                      >
+                                        <Ionicons name="card-outline" size={15} color="#fff" />
+                                        <Text style={styles.payNowButtonText}>Pay Remaining Amount</Text>
+                                      </TouchableOpacity>
+                                    )}
                                   </View>
                                 )}
 
@@ -1530,11 +1562,11 @@ const MyEventsScreen = () => {
                                 {/* ───── Payment panel ───── */}
                                 {(vendorStatus === 'accepted' || vendorStatus === 'completed') && (
                                   <View style={styles.paymentBox}>
-                                    {paymentDeadline && (
+                                    {paymentDeadline && !isRemainingDue && (
                                       <View style={styles.deadlineRow}>
                                         <Ionicons name="alarm-outline" size={12} color="#B8860B" />
                                         <Text style={styles.paymentDeadlineText}>
-                                          {countdown(paymentDeadline.getTime())} · {isRemainingDue ? (paymentOverdue ? 'Remaining payment overdue since ' : 'Remaining payment due by ') : 'Down payment due by '}
+                                          {countdown(paymentDeadline.getTime())} · Down payment due by 
                                           {paymentDeadline.toLocaleString('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
                                         </Text>
                                       </View>
@@ -1544,7 +1576,7 @@ const MyEventsScreen = () => {
                                       <View style={styles.paymentPendingBox}><Text style={styles.paymentPendingText}>The down-payment deadline has passed. This unpaid vendor booking is no longer available for payment.</Text></View>
                                     )}
 
-                                    {hasPendingPayment && (
+                                    {hasPendingPayment && !isRemainingDue && (
                                       <View style={styles.paymentPendingBox}>
                                         <Text style={styles.paymentPendingText}>
                                           {String(pendingPayment?.type || '').toUpperCase() === 'REMAINING'
@@ -1600,19 +1632,6 @@ const MyEventsScreen = () => {
                                         </Text>
                                       </View>
                                     )}
-
-                                    {paymentStatus === 'PARTIALLY_PAID' &&
-                                      vendorStatus === 'completed' &&
-                                      !hasPendingPayment && (
-                                        <TouchableOpacity
-                                          style={styles.payNowButton}
-                                          activeOpacity={0.85}
-                                          onPress={() => goToPayment(vendor._id)}
-                                        >
-                                          <Ionicons name="card-outline" size={15} color="#fff" />
-                                          <Text style={styles.payNowButtonText}>Pay Remaining Amount</Text>
-                                        </TouchableOpacity>
-                                      )}
 
                                     {paymentStatus === 'PAID' && (
                                       <View style={styles.paidInfoBox}>
