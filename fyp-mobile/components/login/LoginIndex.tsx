@@ -6,26 +6,23 @@ import { connectSocket, registerUser } from '@/utils/socketService';
 import { Ionicons } from '@expo/vector-icons';
 import { Asset } from 'expo-asset';
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 export default function LoginScreen() {
   const resetDashboard = useDashboardStack();
-  const [isDisabled, setIsDisabled] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const google = Asset.fromModule(require('@/assets/images/google-icon.png')).uri;
   const facebook = Asset.fromModule(require('@/assets/images/facebook-icon.png')).uri;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  useEffect(() => {
-    if (email.length > 0 && password.length > 0) {
-      setIsDisabled(false);
-    } else {
-      setIsDisabled(true);
-    }
-  }, [email, password])
+  const isDisabled = isLoading || !email.trim() || !password;
+
+  const openDashboard = (route: '/dashboard' | '/vendordashboard') => {
+    if (!resetDashboard(route)) router.replace(route);
+  };
 
   const handleGoogleLogin = () => {
     console.log('Google Login pressed!');
@@ -36,11 +33,10 @@ export default function LoginScreen() {
   };
 
  const handleLogin = async () => {
+  if (isDisabled) return;
+  setIsLoading(true);
   try {
-    setIsLoading(true);
-    setIsDisabled(true);
-
-    const response = await Login(email, password);
+    const response = await Login(email.trim(), password);
 
     // Save authenticated session first
     await startUserSession(response.token, response.user);
@@ -52,11 +48,6 @@ export default function LoginScreen() {
       connectSocket();
       registerUser(String(response.user._id));
     }
-
-    console.log(response.user.role);
-
-    setIsLoading(false);
-    reset();
 
     if (response.user.role === "Vendor") {
   try {
@@ -103,9 +94,9 @@ export default function LoginScreen() {
       !access.subscriptionRequired &&
       isWithinSubscriptionPeriod
     ) {
-      resetDashboard("/vendordashboard");
+      openDashboard("/vendordashboard");
     } else {
-  resetDashboard("/vendordashboard");
+  openDashboard("/vendordashboard");
 }
   } catch (subscriptionError) {
     console.error(
@@ -143,13 +134,10 @@ export default function LoginScreen() {
     router.replace("/vendorprofilepending");
   }
 } else {
-  resetDashboard("/dashboard");
+  openDashboard("/dashboard");
 }
   } catch (e: any) {
     console.log(e);
-
-    setIsLoading(false);
-    setIsDisabled(false);
 
     Toast.show({
       type: "error",
@@ -159,13 +147,10 @@ export default function LoginScreen() {
           ? e
           : e?.message || "Unable to login. Please try again.",
     });
+  } finally {
+    setIsLoading(false);
   }
 };
-
-  const reset = async () => {
-    setEmail("");
-    setPassword("");
-  }
 
   const handleForgotPassword = () => {
     console.log('Forgot Password pressed!');
