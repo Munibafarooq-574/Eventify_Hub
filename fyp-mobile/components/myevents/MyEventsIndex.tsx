@@ -160,12 +160,13 @@ const isActiveVendorOrder = (vendor: any) => {
 const EVENT_TABS = [
   { key: 'today', label: 'Today', empty: 'No events today.' },
   { key: 'upcoming', label: 'Upcoming', empty: 'No upcoming events.' },
+  { key: 'payments', label: 'Payments', empty: 'No payments to make or verify.' },
   { key: 'past', label: 'History', empty: 'No past events.' },
 ] as const;
 
 type EventTab = (typeof EVENT_TABS)[number]['key'];
 
-const getEventTab = (event: any, now: number): EventTab => {
+const getEventTab = (event: any, now: number): Exclude<EventTab, 'payments'> => {
   const timeZone = bookingTimeZone(event);
   const today = bookingDateKey(new Date(now), timeZone);
   const start = new Date(event.eventStartDateTime).getTime();
@@ -291,8 +292,17 @@ const MyEventsScreen = () => {
         setEvents([]);
         return;
       }
+      const loadOrders = async () => {
+        const pageSize = 50;
+        const orders = await getVendorOrders('Organizer', user._id, undefined, pageSize);
+        for (let offset = pageSize; orders.length === offset; offset += pageSize) {
+          const page = await getVendorOrders('Organizer', user._id, undefined, pageSize, offset);
+          orders.push(...page);
+        }
+        return orders;
+      };
       const [ordersResult, requestsResult] = await Promise.allSettled([
-        getVendorOrders('Organizer', user._id),
+        loadOrders(),
         getRescheduleRequests(),
       ]);
       if (ordersResult.status === 'rejected') throw ordersResult.reason;
@@ -323,7 +333,7 @@ const MyEventsScreen = () => {
         }
         if (attempted) {
           [requests, fetchedEvents] = await Promise.all([
-            getRescheduleRequests(), getVendorOrders('Organizer', user._id),
+            getRescheduleRequests(), loadOrders(),
           ]);
         }
         setRescheduleRequests(Array.isArray(requests) ? requests : []);
@@ -497,7 +507,6 @@ const MyEventsScreen = () => {
       params: { vendorOrderId },
     });
 
-  const [paymentFilter, setPaymentFilter] = useState(false);
   const [eventTab, setEventTab] = useState<EventTab>('today');
 
   const paymentActions = (event: any, vendorGroups: ReturnType<typeof groupBookingsByVendor>) => {
@@ -528,28 +537,42 @@ const MyEventsScreen = () => {
     });
   };
 
+  const bookingPayment = (booking: any) => {
+    const payment = paymentBreakdowns[booking._id];
+    const status = String(payment?.paymentStatus ?? booking.paymentStatus ?? 'UNPAID').toUpperCase();
+    const bookingStatus = String(booking.status).toLowerCase();
+    const remainingAmount = Number(payment?.remainingAmount ?? booking.remainingAmount ??
+      Math.max(Number(booking.finalAmount ?? booking.price ?? 0) - Number(booking.downPaymentAmount ?? 0), 0));
+    return {
+      pending: payment?.pendingPayment,
+      remainingAmount,
+      remainingDue: bookingStatus === 'completed' && status === 'PARTIALLY_PAID' &&
+        Number.isFinite(remainingAmount) && remainingAmount > 0,
+    };
+  };
+
   const eventRows = events.map(event => {
     const bookings = Array.isArray(event.vendorOrders) ? event.vendorOrders.filter(isActiveVendorOrder) : [];
     const groups = groupBookingsByVendor(bookings);
     const actions = paymentActions(event, groups);
-    return { event, groups, actions, tab: getEventTab(event, paymentNow) };
+    const payments = bookings.map(bookingPayment);
+    const due = actions.length > 0 || payments.some(payment => payment.remainingDue && !payment.pending);
+    const inPayments = due || payments.some(payment => !!payment.pending);
+    return { event, groups, actions, due, inPayments, tab: getEventTab(event, paymentNow) };
   });
-  const paymentsDue = eventRows.reduce((sum, row) => sum + row.actions.length, 0);
+  const paymentsDue = eventRows.filter(row => row.due).length;
+  const targetRow = eventRows.find(row => String(row.event._id) === targetOrderId);
+  const targetTab = targetRow?.inPayments && targetRow.tab === 'past' ? 'payments' : targetRow?.tab;
   useEffect(() => {
-    if (!targetOrderId) return;
-    const target = events.find(event => String(event._id) === targetOrderId);
-    if (!target) return;
-    setEventTab(getEventTab(target, Date.now()));
-    setPaymentFilter(false);
-  }, [targetOrderId, events]);
+    if (targetTab) setEventTab(targetTab);
+  }, [targetOrderId, targetTab]);
   const eventsByTab = {
     today: eventRows.filter(row => row.tab === 'today'),
     upcoming: eventRows.filter(row => row.tab === 'upcoming'),
-    past: eventRows.filter(row => row.tab === 'past'),
+    payments: eventRows.filter(row => row.inPayments),
+    past: eventRows.filter(row => row.tab === 'past' && !row.inPayments),
   };
-  const visibleEvents = paymentFilter
-    ? eventRows.filter(row => row.actions.length > 0)
-    : eventsByTab[eventTab];
+  const visibleEvents = eventsByTab[eventTab];
   const countdown = (deadline: number) =>
     deadline <= paymentNow ? 'Overdue' : `${Math.ceil((deadline - paymentNow) / 3600000)} hrs left`;
   const paidFor = (booking: any) => {
@@ -640,19 +663,19 @@ const MyEventsScreen = () => {
 
                 <View style={styles.heroStatDivider} />
                 <TouchableOpacity style={styles.heroStat} accessibilityRole="button"
-                  accessibilityState={{ selected: paymentFilter }} onPress={() => setPaymentFilter(value => !value)}>
+                  accessibilityState={{ selected: eventTab === 'payments' }} onPress={() => setEventTab('payments')}>
                   <Text style={styles.heroStatValue}>{paymentsDue}</Text>
-                  <Text style={styles.heroStatLabel}>{paymentFilter ? 'Clear payments filter' : 'Payments due'}</Text>
+                  <Text style={styles.heroStatLabel}>Payments due</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
             <View style={styles.eventTabs}>
               {EVENT_TABS.map(({ key: tab, label }) => (
-                <TouchableOpacity key={tab} style={[styles.eventTab, !paymentFilter && eventTab === tab && styles.eventTabSelected]}
-                  accessibilityRole="tab" accessibilityState={{ selected: !paymentFilter && eventTab === tab }}
-                  onPress={() => { setEventTab(tab); setPaymentFilter(false); }}>
-                  <Text style={[styles.totalLabel, styles.eventTabText, !paymentFilter && eventTab === tab && styles.eventTabSelectedText]}>
+                <TouchableOpacity key={tab} style={[styles.eventTab, eventTab === tab && styles.eventTabSelected]}
+                  accessibilityRole="tab" accessibilityState={{ selected: eventTab === tab }}
+                  onPress={() => setEventTab(tab)}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.totalLabel, styles.eventTabText, eventTab === tab && styles.eventTabSelectedText]}>
                     {label} ({eventsByTab[tab].length})
                   </Text>
                 </TouchableOpacity>
@@ -661,16 +684,16 @@ const MyEventsScreen = () => {
             {visibleEvents.length === 0 && (
               <View style={styles.tabEmptyCard}>
                 <View style={styles.tabEmptyIcon}>
-                  <Ionicons name={paymentFilter ? 'wallet-outline' : 'calendar-outline'} size={25} color={COLORS.primary} />
+                  <Ionicons name={eventTab === 'payments' ? 'wallet-outline' : 'calendar-outline'} size={25} color={COLORS.primary} />
                 </View>
                 <Text style={[styles.emptyTitle, styles.tabEmptyTitle]}>
-                  {paymentFilter ? 'No payments due.' : EVENT_TABS.find(tab => tab.key === eventTab)?.empty}
+                  {EVENT_TABS.find(tab => tab.key === eventTab)?.empty}
                 </Text>
               </View>
             )}
             {visibleEvents.map(({ event, groups: vendorGroups, actions }, eventIndex) => {
               const timeZone = bookingTimeZone(event);
-              const eventExpanded = expandedEvents[event._id] ?? paymentFilter;
+              const eventExpanded = expandedEvents[event._id] ?? (eventTab === 'payments');
               const badge = getDateBadge(event.eventDate);
               const allVendorOrders: any[] = Array.isArray(event.vendorOrders)
                 ? event.vendorOrders
@@ -694,7 +717,6 @@ const MyEventsScreen = () => {
                 ? new Date(event.eventStartDateTime).getTime()
                 : eventLocalDateTime(String(event.eventDate ?? '').slice(0, 10), String(event.eventTime ?? '').padStart(5, '0'), timeZone).getTime();
               const startsIn = formatBookingCountdown(start, paymentNow);
-              const actionIds = new Set(actions.flatMap(action => action.eligible.map(row => String(row.booking._id))));
               const paidTotal = vendorOrders.reduce((sum, booking) => sum + paidFor(booking), 0);
               const hasSuccessfulVendorPayment = vendorOrders.some((vendor: any) =>
                 ['PARTIALLY_PAID', 'PAID'].includes(String(vendor?.paymentStatus || 'UNPAID').toUpperCase()),
@@ -1288,7 +1310,7 @@ const MyEventsScreen = () => {
                           )}
                         </>
                       );
-                      const visiblePackages = paymentFilter ? packages.filter(booking => actionIds.has(String(booking._id))) : packages;
+                      const visiblePackages = packages;
                       if (!visiblePackages.length) return null;
                       const packageRows = visiblePackages.map((vendor, index) => {
                             const vendorStatus = String(vendor?.status || 'pending').toLowerCase();
@@ -1313,19 +1335,13 @@ const MyEventsScreen = () => {
 
                             const downPaymentAmount = Number(vendor?.downPaymentAmount ?? 0);
 
-                            const remainingAmount = Number(
-                              paymentBreakdowns[vendor._id]?.remainingAmount ?? vendor?.remainingAmount ?? Math.max(finalAmount - downPaymentAmount, 0),
-                            );
-
+                            const { remainingAmount, remainingDue: isRemainingDue, pending: pendingPayment } = bookingPayment(vendor);
                             const paymentBreakdown = paymentBreakdowns[vendor._id];
-                            const isRemainingDue = paymentStatus === 'PARTIALLY_PAID' && vendorStatus === 'completed';
                             const deadlineValue = isRemainingDue ? vendor?.remainingPaymentDeadline
                               : ['PAYMENT_REQUIRED', 'PAYMENT_FAILED'].includes(paymentStatus) ? (paymentBreakdown?.paymentDeadline ?? vendor?.paymentDeadline) : null;
                             const paymentDeadline = deadlineValue && Number.isFinite(new Date(deadlineValue).getTime())
                               ? new Date(deadlineValue) : null;
                             const paymentOverdue = !!paymentDeadline && paymentDeadline.getTime() <= paymentNow;
-
-                            const pendingPayment = paymentBreakdown?.pendingPayment;
 
                             const hasPendingPayment = !!pendingPayment;
 
@@ -1438,7 +1454,7 @@ const MyEventsScreen = () => {
                                     </View>
                                   )}
 
-                                  {isRemainingDue && hasPendingPayment && (
+                                  {vendorStatus === 'completed' && hasPendingPayment && (
                                     <View style={styles.paymentPendingBox}>
                                       <Text style={styles.paymentPendingText}>Remaining payment is awaiting confirmation.</Text>
 
@@ -1575,7 +1591,7 @@ const MyEventsScreen = () => {
                                       <View style={styles.paymentPendingBox}><Text style={styles.paymentPendingText}>The down-payment deadline has passed. This unpaid vendor booking is no longer available for payment.</Text></View>
                                     )}
 
-                                    {hasPendingPayment && !isRemainingDue && (
+                                    {hasPendingPayment && vendorStatus !== 'completed' && (
                                       <View style={styles.paymentPendingBox}>
                                         <Text style={styles.paymentPendingText}>
                                           {String(pendingPayment?.type || '').toUpperCase() === 'REMAINING'
@@ -1690,7 +1706,7 @@ const MyEventsScreen = () => {
                     });
                     })()}
 
-                    {!paymentFilter && inactiveVendorOrders.length > 0 && (
+                    {inactiveVendorOrders.length > 0 && (
                       <View style={styles.inactiveHistoryBox}>
                         <View style={styles.inactiveHistoryHeader}>
                           <Ionicons name="time-outline" size={14} color={COLORS.muted} />
@@ -1795,7 +1811,7 @@ export default MyEventsScreen;
 
 const styles = StyleSheet.create({
   eventTabs: { flexDirection: 'row', gap: 8, marginHorizontal: 16, marginBottom: 12 },
-  eventTab: { flex: 1, alignItems: 'center', padding: 10, borderRadius: 12, backgroundColor: '#FFFFFF' },
+  eventTab: { flex: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4, borderRadius: 12, backgroundColor: '#FFFFFF' },
   eventTabText: { textAlign: 'center', flexShrink: 1 },
   eventTabSelected: { backgroundColor: COLORS.primary },
   eventTabSelectedText: { color: '#FFFFFF' },
