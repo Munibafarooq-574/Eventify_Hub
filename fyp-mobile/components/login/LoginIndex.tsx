@@ -1,4 +1,3 @@
-import { useDashboardStack } from '@/utils/useDashboardStack';
 import Login from '@/services/login';
 import { getSubscriptionAccessState } from '@/services/getSubscriptionAccessState';
 import { startUserSession } from '@/store';
@@ -11,7 +10,6 @@ import { ActivityIndicator, Image, StyleSheet, Text, TextInput, TouchableOpacity
 import Toast from 'react-native-toast-message';
 
 export default function LoginScreen() {
-  const resetDashboard = useDashboardStack();
   const [isLoading, setIsLoading] = useState(false);
   const google = Asset.fromModule(require('@/assets/images/google-icon.png')).uri;
   const facebook = Asset.fromModule(require('@/assets/images/facebook-icon.png')).uri;
@@ -19,10 +17,6 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
 
   const isDisabled = isLoading || !email.trim() || !password;
-
-  const openDashboard = (route: '/dashboard' | '/vendordashboard') => {
-    if (!resetDashboard(route)) router.replace(route);
-  };
 
   const handleGoogleLogin = () => {
     console.log('Google Login pressed!');
@@ -94,9 +88,9 @@ export default function LoginScreen() {
       !access.subscriptionRequired &&
       isWithinSubscriptionPeriod
     ) {
-      openDashboard("/vendordashboard");
+      router.replace("/vendordashboard");
     } else {
-  openDashboard("/vendordashboard");
+  router.replace("/vendordashboard");
 }
   } catch (subscriptionError) {
     console.error(
@@ -134,7 +128,7 @@ export default function LoginScreen() {
     router.replace("/vendorprofilepending");
   }
 } else {
-  openDashboard("/dashboard");
+  router.replace("/dashboard");
 }
   } catch (e: any) {
     console.log(e);
