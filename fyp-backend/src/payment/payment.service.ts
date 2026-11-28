@@ -99,7 +99,7 @@ private createPaymentVerificationToken(
     return `${payload}.${signature}`;
 }
 
-private buildPaymentVerificationUrl(
+buildPaymentVerificationUrl(
     paymentId: string,
     vendorOrderId: string,
 ): string {
@@ -1823,6 +1823,7 @@ try {
         }
 
         payment.status = 'FAILED';
+        payment.failedAt = new Date();
         payment.failureReason = reason || null;
 
         await payment.save({session});

@@ -112,6 +112,16 @@ getRecentTransactions(
   });
 }
 
+  @Get('booking-payment-events')
+  getBookingPaymentEvents(@Query('status') status?: string, @Query('page') page = 1) {
+    return this.service.getBookingPaymentEvents(status, page);
+  }
+
+  @Get('booking-payment-events/:id')
+  getBookingPaymentEvent(@Param('id') id: string) {
+    return this.service.getBookingPaymentEvent(id);
+  }
+
   @Get('payments')
   getPayments(
     @Query('status')

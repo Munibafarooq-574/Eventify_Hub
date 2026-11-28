@@ -1,3 +1,5 @@
+import { RescheduleRequest, RescheduleRequestSchema } from '../schemas/reschedule-request.schema';
+import { PaymentModule } from '../payment/payment.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 ﻿// fyp-backend/src/admin/admin.module.ts
 
@@ -142,10 +144,12 @@ import {
   imports: [
 
     NotificationsModule,
+    PaymentModule,
     AuthModule,
     CategoryModule,
     VendorGrowthModule,
     MongooseModule.forFeature([
+      { name: RescheduleRequest.name, schema: RescheduleRequestSchema },
       {
         name:
           VendorOrder.name,

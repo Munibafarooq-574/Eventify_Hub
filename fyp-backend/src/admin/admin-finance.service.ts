@@ -1,4 +1,8 @@
-import { Currency, currencyOf, currencyMatch, currencySymbol } from '../common/utils/currency';
+import { Currency, currencyOf, currencyMatch, currencySymbol, roundMoney } from '../common/utils/currency';
+import { effectiveDownPaymentDeadline } from '../common/utils/booking-payment-window';
+import { Order } from '../schemas/order.schema';
+import { RescheduleRequest } from '../schemas/reschedule-request.schema';
+import { PaymentService } from '../payment/payment.service';
 import { NotificationService } from '../notifications/notifications.service';
 // fyp-backend/src/admin/admin-finance.service.ts
 
@@ -6,6 +10,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   Optional,
 } from '@nestjs/common';
 
@@ -65,6 +70,7 @@ export class AdminFinanceService {
     private readonly subscriptionService:
       SubscriptionService,
     @Optional() private readonly notifications?: NotificationService,
+    @Optional() private readonly payments?: PaymentService,
   ) {}
 
     private getFinanceDateRange(
@@ -1006,6 +1012,190 @@ if (status !== 'ALL') {
     },
   };
 }
+  async getBookingPaymentEvents(status?: string, page = 1) {
+    const normalized = String(status || '').toUpperCase();
+    if (normalized && !['ALL', 'PENDING', 'SUCCESS', 'FAILED'].includes(normalized)) {
+      throw new BadRequestException('Invalid payment status.');
+    }
+    const pageNumber = Number(page);
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1 || pageNumber > 1000000) {
+      throw new BadRequestException('Invalid page.');
+    }
+    const limit = 25;
+    const orderModel = this.paymentModel.db.model<Order>(Order.name);
+    const skip = (pageNumber - 1) * limit;
+    let ids: Types.ObjectId[];
+    let total: number;
+    if (normalized && normalized !== 'ALL') {
+      const [result] = await this.paymentModel.aggregate<{ rows: { _id: Types.ObjectId }[]; count: { total: number }[] }>([
+        { $match: { status: normalized } },
+        { $group: { _id: { $convert: { input: '$orderId', to: 'objectId', onError: null, onNull: null } }, latest: { $max: '$createdAt' } } },
+        { $match: { _id: { $ne: null } } },
+        { $lookup: { from: orderModel.collection.name, localField: '_id', foreignField: '_id', as: 'order' } },
+        { $match: { 'order.0': { $exists: true } } },
+        { $sort: { latest: -1, _id: -1 } },
+        { $facet: { rows: [{ $skip: skip }, { $limit: limit }, { $project: { _id: 1 } }], count: [{ $count: 'total' }] } },
+      ]);
+      ids = (result?.rows ?? []).map(row => row._id);
+      total = result?.count[0]?.total ?? 0;
+    } else {
+      const [rows, count] = await Promise.all([
+        orderModel.find().select('_id').sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+        orderModel.countDocuments(),
+      ]);
+      ids = rows.map(row => row._id);
+      total = count;
+    }
+    const events = await this.bookingPaymentEvents(ids, false);
+    const byId = new Map(events.map(event => [event.id, event]));
+    return { events: ids.flatMap(id => byId.get(String(id)) ?? []),
+      page: pageNumber, totalPages: Math.ceil(total / limit) };
+  }
+
+  async getBookingPaymentEvent(id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new BadRequestException('Invalid booking reference.');
+    const [event] = await this.bookingPaymentEvents([new Types.ObjectId(id)], true);
+    if (!event) throw new NotFoundException('Booking not found.');
+    return event;
+  }
+
+  private async bookingPaymentEvents(ids: Types.ObjectId[], details: boolean) {
+    if (!ids.length) return [];
+    const orders = await this.paymentModel.db.model<Order>(Order.name).find({ _id: { $in: ids } })
+      .populate('organizerId', 'name email').populate('eventCityId', 'timeZone').lean();
+    const activeIds = orders.flatMap(order => order.vendorOrders ?? []);
+    const [bookings, payments, blockedOrders] = await Promise.all([
+      this.vendorOrderModel.find({ $or: [{ orderId: { $in: ids } }, { _id: { $in: activeIds } }] })
+        .populate('vendorId', 'name contactDetails.brandName').lean(),
+      this.paymentModel.find({ orderId: { $in: ids.flatMap(id => [id, String(id)]) } }).sort({ createdAt: 1, _id: 1 }).lean(),
+      details ? this.paymentModel.db.model<RescheduleRequest>(RescheduleRequest.name).distinct('orderId', {
+        orderId: { $in: ids }, resolutionStatus: { $in: ['PENDING', 'REPLACEMENT_REQUIRED'] },
+      }) : [],
+    ]);
+    const blocked = new Set(blockedOrders.map(String));
+    const orderByBooking = new Map(orders.flatMap(order => (order.vendorOrders ?? []).map(id => [String(id), String(order._id)] as const)));
+    const bookingsByOrder = new Map<string, typeof bookings>();
+    for (const booking of bookings) {
+      const key = orderByBooking.get(String(booking._id)) ?? String(booking.orderId);
+      const rows = bookingsByOrder.get(key) ?? [];
+      rows.push(booking);
+      bookingsByOrder.set(key, rows);
+    }
+    const paymentsByOrder = new Map<string, typeof payments>();
+    const paymentsByBooking = new Map<string, typeof payments>();
+    for (const payment of payments) {
+      const orderId = String(payment.orderId);
+      const bookingId = String(payment.vendorOrderId);
+      const orderRows = paymentsByOrder.get(orderId) ?? [];
+      const bookingRows = paymentsByBooking.get(bookingId) ?? [];
+      orderRows.push(payment);
+      bookingRows.push(payment);
+      paymentsByOrder.set(orderId, orderRows);
+      paymentsByBooking.set(bookingId, bookingRows);
+    }
+    const now = Date.now();
+    return orders.map(order => {
+      const id = String(order._id);
+      const client = order.organizerId as unknown as { name?: string; email?: string } | null;
+      const orderBookings = bookingsByOrder.get(id) ?? [];
+      const zone = orderBookings.find(booking => booking.bookingChatTimeZone)?.bookingChatTimeZone
+        || (order.eventCityId as unknown as { timeZone?: string } | null)?.timeZone || 'UTC';
+      const totals = new Map<Currency, { currency: Currency; total: number; paid: number; remaining: number; pending: number; available: number }>();
+      const active = new Set((order.vendorOrders ?? []).map(String));
+      const lines = orderBookings.map(booking => {
+        const bookingId = String(booking._id);
+        const currency = currencyOf(booking);
+        const total = roundMoney(Number(booking.finalAmount ?? booking.price ?? 0));
+        const records = paymentsByBooking.get(bookingId) ?? [];
+        const relevant = records.filter(record => currencyOf(record) === currency);
+        const paid = roundMoney(relevant.reduce((sum, record) => sum + (record.status === 'SUCCESS' ? record.amount : 0), 0));
+        const pending = roundMoney(relevant.reduce((sum, record) => sum + (record.status === 'PENDING' ? record.amount : 0), 0));
+        const remaining = Math.max(roundMoney(total - paid), 0);
+        const isActive = (active.size === 0 || active.has(bookingId)) &&
+          !['cancelled', 'cancelled_by_vendor', 'rejected', 'expired'].includes(booking.status) &&
+          booking.replacementOutcome !== 'NO_LONGER_ASSIGNED';
+        const deadline = effectiveDownPaymentDeadline(booking);
+        const canPayDown = booking.status === 'accepted' && ['PAYMENT_REQUIRED', 'PAYMENT_FAILED'].includes(booking.paymentStatus) &&
+          !blocked.has(id) && !!deadline && +deadline > now && !relevant.some(record => record.type === 'DOWN_PAYMENT' && record.status === 'SUCCESS');
+        const canPayRemaining = booking.status === 'completed' && booking.paymentStatus === 'PARTIALLY_PAID' &&
+          !relevant.some(record => record.type === 'REMAINING' && record.status === 'SUCCESS');
+        const available = isActive && !relevant.some(record => record.status === 'PENDING')
+          ? (canPayRemaining ? remaining : canPayDown ? Math.min(remaining, Number(booking.downPaymentAmount ?? 0)) : 0) : 0;
+        const sums = totals.get(currency) ?? { currency, total: 0, paid: 0, remaining: 0, pending: 0, available: 0 };
+        if (isActive) {
+          sums.total += total;
+          sums.paid += paid;
+          sums.remaining += remaining;
+          sums.pending += pending;
+          sums.available += available;
+        }
+        totals.set(currency, sums);
+        const vendor = booking.vendorId as unknown as { _id?: Types.ObjectId; name?: string; contactDetails?: { brandName?: string } } | null;
+        let runningPaid = 0;
+        const milestones = new Map<string, string>();
+        if (details) {
+          for (const record of relevant.filter(row => row.status === 'SUCCESS' && row.paidAt && row.amount > 0)
+            .sort((a, b) => +a.paidAt! - +b.paidAt! || String(a._id).localeCompare(String(b._id)))) {
+            const before = runningPaid;
+            runningPaid = roundMoney(runningPaid + record.amount);
+            if (total > 0 && runningPaid >= total && before < total) milestones.set(String(record._id), 'Fully paid');
+            else if (before === 0 && runningPaid < total) milestones.set(String(record._id), 'Partially paid');
+          }
+        }
+        return { id: bookingId, vendorId: String(vendor?._id ?? booking.vendorId ?? ''), vendorName: vendor?.contactDetails?.brandName || vendor?.name || 'Vendor',
+          name: booking.serviceName, currency, status: booking.status, paymentStatus: booking.paymentStatus,
+          total, paid, remaining, pending, available, isActive, requestedAt: (booking as typeof booking & { createdAt?: Date }).createdAt,
+          acceptedAt: booking.acceptedAt, securedAt: booking.confirmationTime, completedAt: booking.completedAt,
+          start: booking.eventStartDateTime, end: booking.eventEndDateTime,
+          cancelledAt: booking.cancelledAt, cancellationReason: booking.cancellationReason,
+          downPaymentDeadline: deadline, remainingPaymentDeadline: booking.remainingPaymentDeadline,
+          payments: details ? records.map(record => {
+            const timestamps = record as typeof record & { createdAt?: Date; updatedAt?: Date };
+            return { id: String(record._id), transactionId: String(record.checkoutGroupId ?? record._id),
+              currency: currencyOf(record), amount: record.amount, type: record.type, status: record.status,
+              submittedAt: timestamps.createdAt, confirmedAt: record.paidAt,
+              failedAt: record.status === 'FAILED' ? record.failedAt ?? timestamps.updatedAt : undefined,
+              failureReason: record.failureReason, method: record.method, reference: record.transactionRef, milestone: milestones.get(String(record._id)) };
+          }) : [],
+        };
+      });
+      const groups = new Map<string, typeof payments>();
+      for (const payment of details ? paymentsByOrder.get(id) ?? [] : []) {
+        const key = String(payment.checkoutGroupId ?? payment._id);
+        const rows = groups.get(key) ?? [];
+        rows.push(payment);
+        groups.set(key, rows);
+      }
+      const lineById = new Map(lines.map(line => [line.id, line]));
+      const transactions = Array.from(groups, ([key, rows]) => {
+        const first = rows[0];
+        const timestamps = first as typeof first & { createdAt?: Date; updatedAt?: Date };
+        const homogeneous = rows.every(row => row.status === first.status && row.currency === first.currency && row.type === first.type && row.method === first.method);
+        const status = homogeneous ? first.status : 'MIXED';
+        const latest = (dates: (Date | null | undefined)[]) => dates.filter((date): date is Date => !!date)
+          .reduce<Date | undefined>((value, date) => !value || date > value ? date : value, undefined);
+        return { id: key, paymentId: String(first._id), combined: !!first.checkoutGroupId, type: first.type,
+          status, method: first.method, currency: currencyOf(first), reference: first.transactionRef,
+          amount: homogeneous ? roundMoney(rows.reduce((sum, row) => sum + row.amount, 0)) : null,
+          submittedAt: timestamps.createdAt, confirmedAt: status === 'SUCCESS' ? latest(rows.map(row => row.paidAt)) : undefined,
+          failedAt: status === 'FAILED' ? latest(rows.map(row => row.failedAt ?? (row as typeof timestamps).updatedAt)) : undefined, failureReason: first.failureReason,
+          receiptUrl: status === 'SUCCESS' ? this.payments?.buildPaymentVerificationUrl(String(first._id), String(first.vendorOrderId)) : undefined,
+          allocations: rows.map(row => {
+            const line = lineById.get(String(row.vendorOrderId));
+            return { id: String(row._id), name: line?.name || 'Package unavailable', vendorName: line?.vendorName || 'Vendor',
+              vendorId: line?.vendorId || String(row.vendorId), amount: row.amount, currency: currencyOf(row), status: row.status };
+          }) };
+      }).reverse();
+      const requestedAt = (order as typeof order & { createdAt?: Date }).createdAt;
+      return { id, name: order.eventName, clientName: client?.name || 'Client', clientEmail: client?.email,
+        date: order.eventDate, localTime: order.eventTime, start: order.eventStartDateTime, end: order.eventEndDateTime,
+        zone, requestedAt,
+        totals: Array.from(totals.values(), sums => ({ ...sums, total: roundMoney(sums.total), paid: roundMoney(sums.paid),
+          remaining: roundMoney(sums.remaining), pending: roundMoney(sums.pending), available: roundMoney(sums.available) })),
+        ...(details ? { packages: lines, transactions } : {}) };
+    });
+  }
+
   async getPayments(
     status?: string,
     limit = 20,

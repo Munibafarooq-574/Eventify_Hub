@@ -49,6 +49,9 @@ export class Payment extends Document {
 
     @Prop({ type: String, default: null })
     failureReason?: string | null;
+
+    @Prop({ type: Date, default: null })
+    failedAt?: Date | null;
 }
 
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
