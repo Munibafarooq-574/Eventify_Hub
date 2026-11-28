@@ -123,37 +123,7 @@ export default function PaymentDetails({ event }: { event: BookingPaymentDetails
           </table>
         </div>
       ) : (
-        <section aria-label="Payment transactions" className="space-y-4">
-          {event.transactions.length === 0 && <p className={muted}>No transactions recorded.</p>}
-          {event.transactions.map(transaction => (
-            <article key={transaction.id} id={`transaction-${transaction.id}`} tabIndex={-1} className={`${panel} scroll-mt-6 p-4 sm:p-5`}>
-              <header className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="flex flex-wrap items-baseline gap-x-3 font-semibold">
-                    <span className="capitalize">{transaction.combined && 'Combined '}{readable(transaction.type)}{transaction.type === 'REMAINING' && ' payment'}</span>
-                    {transaction.amount !== null && <span className="text-lg tabular-nums">{formatMoney(transaction.amount, transaction.currency)}</span>}
-                  </h2>
-                  {transaction.combined && <p className={`mt-1 text-sm ${muted}`}>{new Set(transaction.allocations.map(row => row.vendorId)).size} vendors · {transaction.allocations.length} packages</p>}
-                </div>
-                <Badge status={transaction.status} />
-              </header>
-              <div className={`mt-3 space-y-1 text-sm ${muted}`}>
-                {transaction.submittedAt && <p>Submitted {time(transaction.submittedAt)}{transaction.method && ` · ${readable(transaction.method)}`}</p>}
-                {transaction.confirmedAt && <p>Confirmed {time(transaction.confirmedAt)}</p>}
-                {transaction.failedAt && <p>Failed {time(transaction.failedAt)}</p>}
-                {transaction.failureReason && <p>{transaction.failureReason}</p>}
-                {transaction.reference && <p className="break-all">Reference {transaction.reference}</p>}
-              </div>
-              <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
-                {transaction.allocations.map(row => <li key={row.id} className="flex justify-between gap-3 px-3 py-2 text-sm"><span>{row.vendorName} · {row.name}{transaction.status === 'MIXED' && ` · ${labels[row.status] ?? row.status}`}</span><span className="shrink-0 font-medium tabular-nums">{formatMoney(row.amount, row.currency)}</span></li>)}
-              </ul>
-              {(transaction.receiptUrl || transaction.status === 'PENDING') && <div className="mt-3">
-                {transaction.receiptUrl && <a className={control} href={transaction.receiptUrl}><span aria-hidden="true">▤</span> Receipt</a>}
-                {transaction.status === 'PENDING' && <BookingPaymentActions paymentId={transaction.paymentId} status={transaction.status} />}
-              </div>}
-            </article>
-          ))}
-        </section>
+        <TransactionTable event={event} time={time} zone={zone} />
       )}
 
       <dialog ref={drawer} aria-labelledby="package-title" onClose={() => {
@@ -212,5 +182,80 @@ export default function PaymentDetails({ event }: { event: BookingPaymentDetails
         )}
       </dialog>
     </div>
+  );
+}
+
+
+function TransactionTable({ event, time, zone }: { event: BookingPaymentDetails; time: (value?: string) => string; zone: string }) {
+  const [filter, setFilter] = useState('All');
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [copied, setCopied] = useState('');
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(''), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const transactions = [...event.transactions].sort((a, b) => (Date.parse(b.confirmedAt || '') || 0) - (Date.parse(a.confirmedAt || '') || 0));
+  type Transaction = (typeof transactions)[number];
+  const remaining = (t: Transaction) => t.type === 'REMAINING';
+  const combined = (t: Transaction) => t.allocations.length > 1;
+  const matches = (t: Transaction, f: string) => f === 'All' || (f === 'Combined' ? combined(t) : f === 'Remaining' ? remaining(t) : !remaining(t));
+  const confirmed = transactions.filter(t => t.status === 'SUCCESS');
+  const visible = transactions.filter(t => matches(t, filter));
+  const filteredConfirmed = visible.filter(t => t.status === 'SUCCESS');
+  const total = (rows: Transaction[]) => rows.length ? formatMoneyTotals(rows, t => t.amount ?? 0) : formatMoney(0, event.totals[0]?.currency);
+  const toggle = (id: string) => setExpanded(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
+  const compactDate = (value?: string) => value ? new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value)) : '—';
+  const grid = 'sm:grid sm:grid-cols-[1.15fr_1.65fr_.65fr_1.55fr_.85fr_.9fr_.75fr] sm:items-center sm:gap-2 sm:px-3';
+  const pill = 'inline-block whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold';
+  return (
+    <section aria-label="Payment transactions" className="min-w-0 space-y-4">
+      <header><h2 className="text-xl font-semibold">Payment Transactions</h2><p className={`mt-1 text-sm ${muted}`}>{event.name} · {transactions.length} {transactions.length === 1 ? 'payment' : 'payments'} · latest first</p></header>
+      <div className={`${panel} flex flex-wrap items-center gap-3 p-4 sm:gap-5`}>
+        {([['Down payments', confirmed.filter(t => !remaining(t))], ['Remaining payments', confirmed.filter(remaining)], ['Total paid', confirmed]] as const).map(([label, rows], i) => (
+          <div key={label} className="flex items-center gap-3 sm:gap-5">
+            {i > 0 && <span aria-hidden="true" className={muted}>{i === 1 ? '→' : '='}</span>}
+            <div><p className={`text-xs ${muted}`}>{label}</p><p className="text-lg font-bold tabular-nums">{total(rows)}</p></div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" aria-label="Filter payments">
+        {['All', 'Down Payment', 'Remaining', 'Combined'].map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`rounded-full border px-3 py-2 text-sm ${filter === f ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900' : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'}`}>{f} {transactions.filter(t => matches(t, f)).length}</button>)}
+      </div>
+      <div className={`${panel} overflow-x-auto`}>
+        <div role="table" aria-label="Payment transactions" className="sm:min-w-[860px]">
+          <div role="row" className={`hidden ${grid} bg-slate-50 py-3 text-xs font-semibold dark:bg-slate-800 ${muted}`}>
+            {['Confirmed', 'Type', 'Reference', 'Vendors / Packages', 'Amount', 'Status', 'Action'].map((h, i) => <div role="columnheader" key={h} className={i === 4 || i === 6 ? 'text-right' : ''}>{h}</div>)}
+          </div>
+          {visible.map(t => {
+            const open = expanded.includes(t.id);
+            const vendors = new Map(t.allocations.map(a => [a.vendorId, a.vendorName]));
+            const count = t.allocations.length;
+            return <div key={t.id} role="rowgroup" className="border-t border-slate-200 dark:border-slate-700">
+              <div role="row" id={`transaction-${t.id}`} tabIndex={0} aria-expanded={open} onClick={() => toggle(t.id)} onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(t.id); } }} className={`${grid} grid cursor-pointer grid-cols-2 gap-2 p-3 text-sm hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-slate-800 sm:h-[52px] sm:py-0`}>
+                <div role="cell" className="order-3 whitespace-nowrap sm:order-none"><span aria-hidden="true" className={`mr-2 inline-block text-slate-500 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>{compactDate(t.confirmedAt)}</div>
+                <div role="cell" className="order-1 flex flex-wrap gap-1 sm:order-none sm:flex-nowrap"><span className={`${pill} ${remaining(t) ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'}`}>{remaining(t) ? 'Remaining' : 'Down Payment'}</span>{combined(t) && <span className={`${pill} bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200`}>Combined</span>}</div>
+                <div role="cell" className={`order-5 font-mono text-xs sm:order-none ${muted}`}>{t.reference ? '…' + t.reference.slice(-4) : '—'}</div>
+                <div role="cell" className="order-4 truncate sm:order-none" title={Array.from(vendors.values()).join(', ')}>{vendors.size === 1 ? Array.from(vendors.values())[0] : `${vendors.size} vendors`} · {count} {count === 1 ? 'package' : 'packages'}</div>
+                <div role="cell" className="order-2 whitespace-nowrap text-right font-bold tabular-nums sm:order-none">{t.amount === null ? '—' : formatMoney(t.amount, t.currency)}</div>
+                <div role="cell" className="order-6 sm:order-none"><Badge status={t.status} /></div>
+                <div role="cell" className="order-7 col-span-2 text-right sm:order-none sm:col-span-1" onClick={e => e.stopPropagation()}>{t.receiptUrl && <a className={control} href={t.receiptUrl}>Receipt</a>}</div>
+              </div>
+              {open && <div className="bg-slate-50 text-sm dark:bg-slate-800/60">
+                {t.allocations.map(a => <div role="row" key={a.id} className={`${grid} flex justify-between border-t border-slate-200 py-2 dark:border-slate-700`}><div role="cell" className="pl-5 sm:col-span-4">└ {a.vendorName} · {a.name}{t.status === 'MIXED' && ` · ${labels[a.status] ?? a.status}`}</div><div role="cell" className="pr-3 text-right font-medium tabular-nums sm:pr-0">{formatMoney(a.amount, a.currency)}</div></div>)}
+                <div className={`flex flex-wrap items-center gap-2 break-all px-5 py-3 text-xs ${muted}`}>
+                  {t.submittedAt && <span>Submitted {time(t.submittedAt)}</span>}{t.method && <span className="capitalize">· {readable(t.method)}</span>}{t.reference && <><span>· {t.reference}</span><button type="button" className="font-medium text-indigo-700 dark:text-indigo-300" onClick={async () => { try { await navigator.clipboard.writeText(t.reference!); setCopied('Reference copied'); } catch { setCopied('Could not copy reference'); } }}>Copy reference</button></>}
+                  {t.failedAt && <span>Failed {time(t.failedAt)}</span>}{t.failureReason && <span>{t.failureReason}</span>}
+                  {t.status === 'PENDING' && <BookingPaymentActions paymentId={t.paymentId} status={t.status} />}
+                </div>
+              </div>}
+            </div>;
+          })}
+          {!visible.length && <p className={`p-5 text-sm ${muted}`}>No payments match this filter.</p>}
+          <div role="row" className={`${grid} flex justify-between gap-3 border-t border-slate-200 bg-slate-50 p-3 text-sm font-bold dark:border-slate-700 dark:bg-slate-800`}><div role="cell" className="sm:col-span-4">Total confirmed ({filteredConfirmed.length} {filteredConfirmed.length === 1 ? 'payment' : 'payments'})</div><div role="cell" className="text-right tabular-nums">{total(filteredConfirmed)}</div></div>
+        </div>
+      </div>
+      {copied && <div role="status" className="fixed bottom-5 right-5 z-50 rounded-lg bg-slate-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">{copied}</div>}
+    </section>
   );
 }
