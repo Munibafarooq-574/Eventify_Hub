@@ -47,14 +47,13 @@ export class NotificationService {
         return user.pushToken;
     }
 
-    async sendPushNotification(title: string, body: string, userId: string, timeout?: number, data?: Record<string, string>) {
+    async sendPushNotification(title: string, body: string, userId: string, timeout?: number) {
         const token = await this.getUserPushToken(userId);
         const message = {
             to: token,
             sound: 'default',
             title,
             body,
-            ...(data ? { data } : {}),
         };
 
         try {
@@ -74,13 +73,7 @@ export class NotificationService {
     // Keep the in-app update even when a device has no push token or Expo is unavailable.
     async notifyUser(userId: string, title: string, body: string, type: string, booking?: { orderId?: string; vendorOrderId?: string }) {
         const notification = await this.notificationModel.create({ userId, title, body, type, ...(booking ? { orderId: booking.orderId, vendorOrderId: booking.vendorOrderId } : {}) });
-        try {
-            if (type === 'REMAINING_PAYMENT_DUE' && booking?.orderId && booking.vendorOrderId) {
-                await this.sendPushNotification(title, body, userId, 10000, { type, userId, orderId: booking.orderId, vendorOrderId: booking.vendorOrderId });
-            } else {
-                await this.sendPushNotification(title, body, userId, 10000);
-            }
-        }
+        try { await this.sendPushNotification(title, body, userId, 10000); }
         catch { /* The persisted notification remains available in the app. */ }
         return notification;
     }

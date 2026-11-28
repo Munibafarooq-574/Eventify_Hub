@@ -1,7 +1,7 @@
 //import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-navigation";
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { useFonts } from 'expo-font';
-import { Stack, router, useNavigationContainerRef, usePathname } from 'expo-router';
+import { Stack, router, useNavigationContainerRef } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { CART_REMINDER } from '@/services/cartReminder';
@@ -27,7 +27,6 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const navigation = useNavigationContainerRef();
-  const pathname = usePathname();
   const colorScheme = useColorScheme();
   const [loaded] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
@@ -41,18 +40,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!loaded) return;
-    const openNotification = async (response: Notifications.NotificationResponse) => {
+    const openCart = async (response: Notifications.NotificationResponse) => {
       const data = response.notification.request.content.data;
-      if (data?.type === 'REMAINING_PAYMENT_DUE' && typeof data.orderId === 'string' && typeof data.vendorOrderId === 'string') {
-        if (['/', '/splashscreen', '/login'].includes(pathname)) return;
-        const draft = createBookingDraftStore();
-        const session = await draft.getSession();
-        if (session?.userId === data.userId && navigation.isReady() && draft.isCurrent()) {
-          await Notifications.clearLastNotificationResponseAsync();
-          router.navigate({ pathname: '/myevents', params: { orderId: data.orderId, vendorOrderId: data.vendorOrderId } });
-        }
-        return;
-      }
       if (data?.type !== CART_REMINDER) return;
       const draft = createBookingDraftStore();
       await Notifications.clearLastNotificationResponseAsync();
@@ -65,14 +54,14 @@ export default function RootLayout() {
       }
     };
     const handle = (response: Notifications.NotificationResponse) => {
-      void openNotification(response).catch(error => console.warn('Could not open notification', error));
+      void openCart(response).catch(error => console.warn('Could not open saved cart', error));
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(handle);
     void Notifications.getLastNotificationResponseAsync().then(response => {
       if (response) handle(response);
     }).catch(error => console.warn('Could not read notification response', error));
     return () => subscription.remove();
-  }, [loaded, navigation, pathname]);
+  }, [loaded, navigation]);
 
   if (!loaded) {
     return null;

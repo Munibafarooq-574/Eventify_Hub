@@ -78,9 +78,7 @@ export const bookingGuides: Record<BookingGuideKind, BookingGuide> = {
         'Choose the available payment method, enter the requested details, review and submit once. Awaiting confirmation means the payment is still pending; do not submit another payment.',
         'A successful advance shows Partially Paid. View Receipt opens recorded payment details. A failed payment can be retried only while the payment window remains open and no payment is pending.',
         'A zero down payment has no advance-payment button or deadline. Paid may still be zero, with the full booking amount remaining.',
-        'Tap Payments due at the top of My Events to see payable advances and remaining balances across Today, Upcoming and History.',
-        'When a vendor marks a service Completed, open the remaining-payment notification or find the package under Payments due. Check its amount and deadline, then tap Pay Remaining Amount.',
-        'Past events stay in History. A payment awaiting confirmation leaves Payments due while it is being verified. Open the package in History to check its status or view its receipt after confirmation.',
+        'After the vendor marks the service Completed, use Pay Remaining Amount when shown. Check the remaining-payment due date on the booking; it is separate from the advance deadline.',
       ] }, timing,
       { id: 'expiry', title: 'If a request or payment expires', summary: 'Know when the booking is no longer secured.', steps: [
         'A pending request cannot be accepted after its service has started. An accepted booking with no successful advance can expire when its payment deadline passes.',
