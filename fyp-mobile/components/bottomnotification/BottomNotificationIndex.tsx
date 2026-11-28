@@ -35,8 +35,11 @@ const NotificationsScreen: React.FC = () => {
     }, [loadNotifications]));
 
     const renderNotification = ({ item }: { item: any }) => {
+        const paymentDue = item.type === 'REMAINING_PAYMENT_DUE';
+        const opensBooking = Boolean(item.orderId) && (paymentDue || item.type === 'REFUND_UPDATE');
         let icon;
         switch (item.type) {
+            case 'REMAINING_PAYMENT_DUE':
             case 'REFUND_UPDATE':
                 icon = <Ionicons name="receipt-outline" size={24} color="#7B2869" />;
                 break;
@@ -54,7 +57,7 @@ const NotificationsScreen: React.FC = () => {
         }
 
         return (
-            <TouchableOpacity key={item._id} style={styles.notificationContainer} disabled={item.type !== 'REFUND_UPDATE'} accessibilityRole={item.type === 'REFUND_UPDATE' ? 'button' : undefined} onPress={() => router.push({ pathname: '/myevents', params: { orderId: item.orderId || '' } })}>
+            <TouchableOpacity key={item._id} style={styles.notificationContainer} disabled={!opensBooking} accessibilityRole={opensBooking ? 'button' : undefined} onPress={() => router.push({ pathname: '/myevents', params: { orderId: item.orderId, ...(paymentDue && item.vendorOrderId ? { vendorOrderId: item.vendorOrderId } : {}) } })}>
                 <View style={styles.iconContainer}>{icon}</View>
                 <View style={styles.textContainer}>
                     <Text style={styles.notificationType}>{item.title || item.type}</Text>

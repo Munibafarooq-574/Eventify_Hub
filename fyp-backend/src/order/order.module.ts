@@ -1,3 +1,4 @@
+import { NotificationsModule } from '../notifications/notifications.module';
 import { CancellationModule } from '../cancellation/cancellation.module';
 import { MongooseModule } from "@nestjs/mongoose";
 import { Order, OrderSchema } from "../schemas/order.schema";
@@ -22,6 +23,7 @@ import { ChatModule } from '../chat/chat.module';
 @Module({
     imports: [
         CancellationModule,
+        NotificationsModule,
         MongooseModule.forFeature([
             { name: Order.name, schema: OrderSchema },
             { name: User.name, schema: UserSchema },

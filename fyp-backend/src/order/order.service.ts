@@ -2,6 +2,7 @@ import { checkServiceCapacity } from '../common/utils/service-capacity';
 import { countryCurrency, currencyOf, roundForCurrency, roundMoney } from '../common/utils/currency';
 import { legacyPricingMethod, quotePackage, resolvePackageUnitPrice } from '../common/utils/package-pricing';
 import { BOOKING_DRAFT_COLLECTION, BookingDraft } from '../cart/booking-draft';
+import { NotificationService } from '../notifications/notifications.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import { DELIVERY_FIELDS, deliveryDescription, quoteDelivery } from '../common/utils/delivery-booking';
 import { getVendorDownPaymentConfig, effectiveDownPaymentDeadline, snapshotDownPaymentWindow, withBookingPaymentLock, applyLegacyPaymentWindow, paymentVerificationOverdue } from '../common/utils/booking-payment-window';
@@ -13,6 +14,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import axios from 'axios';
@@ -78,6 +80,7 @@ export class OrderService {
     private readonly chatService: ChatService,
     private readonly cancellationService: CancellationService,
     private readonly chatGateway: ChatGateway,
+    @Optional() private readonly notifications?: NotificationService,
 ) { }
 
 
@@ -2770,9 +2773,14 @@ async completeVendorOrder(vendorOrderId: string) {
     }
 
     try {
-        if (this.chatGateway) {
-            const order = await this.orderModel.findOne({ vendorOrders: saved._id });
-            if (order) await this.chatGateway.sendBookingNotice(order, saved, 'completed');
+        const order = await this.orderModel.findOne({ vendorOrders: saved._id });
+        if (order) {
+            const notice = saved.paymentStatus === 'PARTIALLY_PAID' && saved.remainingPaymentDeadline
+                ? this.notifications?.notifyUser(String(order.organizerId), 'Remaining payment due',
+                    `${saved.serviceName || 'Your booked service'} was marked completed. Open My Events to pay the remaining balance.`,
+                    'REMAINING_PAYMENT_DUE', { orderId: String(order._id), vendorOrderId: String(saved._id) })
+                : undefined;
+            await Promise.all([notice, this.chatGateway?.sendBookingNotice(order, saved, 'completed')]);
         }
     } catch (error) {
         console.warn('Could not publish booking completion notice:', error);
