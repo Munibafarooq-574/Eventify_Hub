@@ -1,10 +1,10 @@
-import { useDashboardStack, type DashboardTabRoute } from '@/utils/useDashboardStack';
+import type { DashboardTabRoute } from '@/utils/useDashboardStack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Notifications from 'expo-notifications';
-import { useFocusEffect, usePathname, type Href } from 'expo-router';
+import { router, useFocusEffect, usePathname, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,7 +67,6 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
   onNotificationCountChange?: (count: number) => void;
 }) {
   const pathname = usePathname();
-  const resetDashboard = useDashboardStack();
   const viewingNotifications = pathname === '/bottomnotification' || pathname === '/vendornotifications';
   const { bottom } = useSafeAreaInsets();
   const [user, setUser] = useState<{ id: string; vendor: boolean }>();
@@ -79,7 +78,6 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
   const [reduceMotion, setReduceMotion] = useState(false);
   const position = useRef(new Animated.Value(0)).current;
   const transition = useRef<Animated.CompositeAnimation | null>(null);
-  const navigating = useRef(false);
   const tabs = (user?.vendor ?? (pathname.startsWith('/vendor') && pathname !== '/vendormessages'))
     ? vendorTabs : organizerTabs;
   const activeTab = tabs.findIndex(tab => tab.route === pathname);
@@ -109,7 +107,6 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
     return () => {
       transition.current?.stop();
       transition.current = null;
-      navigating.current = false;
     };
   }, [activeTab, pathname, position]));
 
@@ -223,12 +220,16 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
   }, [user, viewedNotifications]));
 
   const navigate = (tab: Tab) => {
-    if (navigating.current || tab.route === pathname || !user) return;
-    navigating.current = true;
+    if (tab.route === pathname) return;
+    const home = tabs === vendorTabs ? '/vendordashboard' : '/dashboard';
     tabTransition = !reduceMotion && activeTab >= 0 ? { route: tab.route, from: activeTab } : undefined;
-    if (!resetDashboard(user.vendor ? '/vendordashboard' : '/dashboard', tab.route, true)) {
-      navigating.current = false;
-      tabTransition = undefined;
+
+    if (tab.route === home) {
+      router.dismissTo(home);
+    } else if (pathname === home) {
+      router.navigate(tab.route);
+    } else {
+      router.replace(tab.route);
     }
   };
 
@@ -284,7 +285,7 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
 }
 
 const styles = StyleSheet.create({
-  footer: { position: 'absolute', left: 10, right: 10 },
+  footer: { position: 'absolute', left: 10, right: 10, zIndex: 10, elevation: 5 },
   dock: {
     flexDirection: 'row', height: 60, borderRadius: 21,
     borderWidth: StyleSheet.hairlineWidth, borderColor: '#FFFFFFCF',
