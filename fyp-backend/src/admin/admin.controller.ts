@@ -142,6 +142,16 @@ getVendors(
 // Logged-in Admin ID reviewedBy mein save hoga.
 // ============================================================
 
+@Patch('vendors/:id/access')
+setVendorAccess(
+  @Param('id') vendorId: string,
+  @Body() body: { status?: unknown; reason?: unknown },
+  @Request() req: { user: { id: string } },
+) {
+  this.validateObjectId(vendorId, 'vendor');
+  return this.adminService.setVendorAccess(vendorId, body?.status, body?.reason, req.user.id);
+}
+
 @Patch('vendors/:id/approval')
 reviewVendorProfile(
   @Param('id')
