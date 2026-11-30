@@ -129,7 +129,7 @@ type PageProps = {
   params: Promise<{
     id: string;
   }>;
-  searchParams: Promise<{ from?: string | string[] }>;
+  searchParams: Promise<{ from?: string | string[]; client?: string | string[]; event?: string | string[] }>;
 };
 
 const money = (value?: number | null, currency?: unknown) =>
@@ -256,7 +256,10 @@ export default async function BookingDetailsPage({
 
   const vendorOrder = data.vendorOrder;
   const order = data.order;
-  const { from } = await searchParams;
+  const { from, client: sourceClient, event: sourceEvent } = await searchParams;
+  const clientHistoryHref = from === 'client-history' && typeof sourceClient === 'string' && /^[a-f\d]{24}$/i.test(sourceClient)
+    && sourceClient === order?.organizerId?._id && typeof sourceEvent === 'string' && sourceEvent === order?._id
+    ? `/clients/${sourceClient}?event=${sourceEvent}#event-${sourceEvent}` : null;
   const fromPaymentPackages = from === 'payment-packages' || from === 'payment-packages-from-bookings';
   const backHref = !order?._id ? '/bookings' : fromPaymentPackages
     ? `/payments/${order._id}${from === 'payment-packages-from-bookings' ? '?from=booking-packages' : ''}`
@@ -298,10 +301,10 @@ export default async function BookingDetailsPage({
             <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
               <div>
                 <Link
-                  href={backHref}
+                  href={clientHistoryHref ?? backHref}
                   className="text-sm font-semibold text-slate-500 transition hover:text-slate-900"
                 >
-                  ← {backLabel}
+                  ← {clientHistoryHref ? 'Back to Client Details' : backLabel}
                 </Link>
 
                 <h2 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">

@@ -91,6 +91,7 @@ type PageProps = {
   params: Promise<{
     id: string;
   }>;
+  searchParams: Promise<{ from?: string | string[]; client?: string | string[]; event?: string | string[] }>;
 };
 
 function formatDateTime(
@@ -248,7 +249,13 @@ function approvalLabel(
 
 export default async function VendorDetailPage({
   params,
+  searchParams,
 }: PageProps) {
+  const { from, client, event } = await searchParams;
+  const clientHistoryHref = from === 'client-history' && typeof client === 'string' && /^[a-f\d]{24}$/i.test(client)
+    && typeof event === 'string' && /^[a-f\d]{24}$/i.test(event)
+    ? `/clients/${client}?event=${event}#event-${event}` : null;
+
   const token =
     await getAdminToken();
 
@@ -408,10 +415,10 @@ export default async function VendorDetailPage({
             <div className="mx-auto flex max-w-[1400px] items-center justify-between">
               <div>
                 <Link
-                  href="/vendors"
+                  href={clientHistoryHref ?? "/vendors"}
                   className="text-sm font-semibold text-slate-500 transition hover:text-slate-900"
                 >
-                  ← Back to Vendors
+                  {clientHistoryHref ? '← Back to Client Details' : '← Back to Vendors'}
                 </Link>
 
                 <h2 className="mt-2 text-2xl font-bold">
