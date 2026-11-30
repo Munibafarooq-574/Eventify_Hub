@@ -117,6 +117,13 @@ getVendors(
   // GET /admin/vendors/:id
   // ============================================================
 
+  @Get('vendors/:id/packages/:packageId')
+  getVendorPackage(@Param('id') vendorId: string, @Param('packageId') packageId: string) {
+    this.validateObjectId(vendorId, 'vendor');
+    this.validateObjectId(packageId, 'package');
+    return this.adminService.getVendorPackage(vendorId, packageId);
+  }
+
   @Get('vendors/:id')
   getVendorDetail(
     @Param('id') vendorId: string,

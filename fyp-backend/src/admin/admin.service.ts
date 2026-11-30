@@ -10,7 +10,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, PipelineStage } from 'mongoose';
+import { Model, PipelineStage, Types } from 'mongoose';
 import { RescheduleRequest } from '../schemas/reschedule-request.schema';
 import { eventLocalToUtc } from '../common/utils/event-timezone';
 
@@ -1106,6 +1106,26 @@ export class AdminService {
                 };
             },
         );
+    }
+
+    async getVendorPackage(vendorId: string, packageId: string) {
+        const packageObjectId = new Types.ObjectId(packageId);
+        const vendor = await this.userModel.findOne({
+            _id: vendorId,
+            role: 'Vendor',
+            'packages._id': packageObjectId,
+        }).select({
+            name: 1,
+            'contactDetails.brandName': 1,
+            packages: { $elemMatch: { _id: packageObjectId } },
+        }).lean();
+        const pkg = vendor?.packages?.[0];
+        if (!vendor || !pkg) throw new NotFoundException('Vendor package not found.');
+
+        return {
+            vendorName: vendor.contactDetails?.brandName || vendor.name,
+            package: pkg,
+        };
     }
 
     async getVendorDetail(vendorId: string) {

@@ -262,6 +262,9 @@ export default async function VendorDetailPage({
     && typeof event === 'string' && /^[a-f\d]{24}$/i.test(event)
     ? `/clients/${client}?event=${event}#event-${event}` : null;
 
+  const packageSource = clientHistoryHref && typeof client === 'string' && typeof event === 'string'
+    ? `?${new URLSearchParams({ from: 'client-history', client, event })}` : '';
+
   const token =
     await getAdminToken();
 
@@ -780,25 +783,13 @@ export default async function VendorDetailPage({
                           <td className="px-4 py-3 capitalize">{pkg.pricingMethod?.toLowerCase().replaceAll('_', ' ') || 'Legacy fixed'}</td>
                           <td className="px-4 py-3 capitalize">{pkg.bookingType?.toLowerCase().replaceAll('_', ' ') || '—'}</td>
                           <td className="max-w-sm px-4 py-3">
-                            <details>
-                              <summary className="cursor-pointer font-medium text-indigo-700">Package information</summary>
-                              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
-                                {([
-                                  ['Service unit', pkg.capacityUnit?.toLowerCase().replaceAll('_', ' ')],
-                                  ['People per group', pkg.groupSize],
-                                  ['Maximum people', pkg.maxPeoplePerBooking],
-                                  ['Maximum units', pkg.maxUnitsPerBooking],
-                                  ['Parallel resources', pkg.availableParallelUnits],
-                                  ['Included duration', pkg.baseIncludedDurationMinutes == null ? null : `${pkg.baseIncludedDurationMinutes} minutes`],
-                                  ['Custom duration', pkg.allowCustomDuration && pkg.customDurationRate != null
-                                    ? `${money(pkg.customDurationRate, currencyOf(pkg))} / ${pkg.customDurationUnit?.toLowerCase() || 'unit'}` : null],
-                                  ['Duration options', pkg.durations?.map(d => `${d.value} ${d.unit.toLowerCase()} · ${money(d.price, currencyOf(pkg))}`).join(' · ')],
-                                ] as const).filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-                                  <div key={label} className="contents"><dt>{label}</dt><dd>{value}</dd></div>
-                                ))}
-                              </dl>
-                              {pkg.services && <p className="mt-2 whitespace-pre-line break-words text-xs leading-relaxed text-slate-600">{pkg.services}</p>}
-                            </details>
+                            {pkg._id ? (
+                              <Link href={`/vendors/${vendor.vendorId}/packages/${pkg._id}${packageSource}`}
+                                className="inline-flex whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-100"
+                                aria-label={`View package information for ${pkg.packageName || 'package'}`}>
+                                Package information
+                              </Link>
+                            ) : '—'}
                           </td>
                         </tr>
                       ))}
