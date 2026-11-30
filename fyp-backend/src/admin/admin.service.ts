@@ -1763,7 +1763,7 @@ async reviewVendorProfile(
                         'role',
                         'isOnline',
                         'clientAccessStatus',
-                        'clientBlockReason',
+                        '+clientBlockReason',
                         'clientBlockedAt',
                         'lastSeen',
                         'createdAt',

@@ -403,7 +403,7 @@ private readonly availabilityService: VendorAvailabilityService,
     const user =
       await this.userModel.findOne({
         email: normalizedEmail,
-      });
+      }).select('+clientBlockReason');
 
     if (!user) {
       throw new UnauthorizedException(
@@ -553,7 +553,7 @@ return {
     let user =
       await this.userModel.findOne({
         email,
-      });
+      }).select('+clientBlockReason');
 
     if (!user) {
       user =

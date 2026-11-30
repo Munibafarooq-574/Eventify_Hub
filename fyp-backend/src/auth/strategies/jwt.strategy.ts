@@ -50,7 +50,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
      */
     const user = await this.userModel
       .findById(payload.id)
-      .select('_id role clientCityId marketplaceCountryCode clientAccessStatus clientBlockReason clientSessionVersion')
+      .select('_id role clientCityId marketplaceCountryCode clientAccessStatus +clientBlockReason clientSessionVersion')
       .lean();
 
     if (!user) {

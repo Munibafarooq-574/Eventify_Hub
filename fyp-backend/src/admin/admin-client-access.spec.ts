@@ -30,7 +30,7 @@ describe('Client account access', () => {
     const password = await bcrypt.hash('valid-password', 4);
     const sign = jest.fn();
     const auth: AuthService = Object.assign(Object.create(AuthService.prototype), {
-      userModel: { findOne: async () => ({ password, clientAccessStatus: 'BLOCKED', clientBlockReason: 'Abuse reported' }) },
+      userModel: { findOne: () => ({ select: async () => ({ password, clientAccessStatus: 'BLOCKED', clientBlockReason: 'Abuse reported' }) }) },
       jwtService: { sign },
     });
     await expect(auth.login({ email: 'client@example.test', password: 'wrong' })).rejects.toMatchObject({ status: 401 });

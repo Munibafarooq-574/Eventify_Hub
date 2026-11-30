@@ -876,13 +876,13 @@ export class User extends Document {
   @Prop({ type: String, enum: ['ACTIVE', 'BLOCKED'], default: 'ACTIVE' })
   clientAccessStatus?: 'ACTIVE' | 'BLOCKED';
 
-  @Prop({ type: String })
+  @Prop({ type: String, select: false })
   clientBlockReason?: string;
 
   @Prop({ type: Date })
   clientBlockedAt?: Date;
 
-  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User', select: false })
   clientBlockedBy?: Types.ObjectId;
 
   @Prop({ type: Number, default: 0 })
