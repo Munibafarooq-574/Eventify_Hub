@@ -2,6 +2,7 @@ import { currencySymbol, currencyOf } from '@/lib/currency';
 // fyp-admin/app/vendors/[id]/page.tsx
 
 import ClientAccessControl from "@/components/ClientAccessControl";
+import ClientAvatar from "@/components/ClientAvatar";
 import Link from "next/link";
 import {
   notFound,
@@ -54,6 +55,7 @@ accountProfileImage: string | null;
   bookingEmail: string;
   phoneNumber: string;
   city: string;
+  country?: string | null;
   serviceCities?: string[];
   officialAddress: string;
   website: string | null;
@@ -444,6 +446,9 @@ export default async function VendorDetailPage({
               <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
+                    <ClientAvatar key={vendor.accountProfileImage || vendor.brandLogo || vendor.vendorId}
+                      url={vendor.accountProfileImage || vendor.brandLogo}
+                      initials={vendor.brandName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()} />
                     <h1 className="text-3xl font-bold tracking-tight">
                       {
                         vendor.brandName
@@ -673,6 +678,8 @@ export default async function VendorDetailPage({
                   }
                 />
 
+                <InfoRow label="Country" value={vendor.country || "—"} />
+
                 <InfoRow
                   label="Service Coverage Cities"
                   value={Array.isArray(vendor.serviceCities) && vendor.serviceCities.length
@@ -750,85 +757,55 @@ export default async function VendorDetailPage({
               </InfoSection>
             </div>
 
-            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="border-b border-slate-200 px-6 py-5">
-                <h2 className="text-lg font-bold">
-                  Packages
-                </h2>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  {
-                    vendor.packageCount
-                  }{" "}
-                  package(s)
-                </p>
-              </div>
-
-              {vendor.packages.length ===
-              0 ? (
-                <div className="px-6 py-12 text-center text-sm text-slate-500">
-                  Vendor has not
-                  created any
-                  packages yet.
+            <section aria-labelledby="vendor-packages" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                <h2 id="vendor-packages" className="text-lg font-bold">Packages</h2>
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{vendor.packages.length}</span>
+              </header>
+              {vendor.packages.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
+                      <tr>{['Package', 'Price', 'Pricing method', 'Booking type', 'Details'].map(label =>
+                        <th key={label} scope="col" className={`px-4 py-3 ${label === 'Price' ? 'text-right' : ''}`}>{label}</th>
+                      )}</tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {vendor.packages.map((pkg, index) => (
+                        <tr key={pkg._id || index} className="align-top hover:bg-slate-50/60">
+                          <td className="px-4 py-3 font-semibold">{pkg.packageName || 'Unnamed package'}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
+                            {pkg.price == null ? '—' : money(pkg.price, currencyOf(pkg))}
+                          </td>
+                          <td className="px-4 py-3 capitalize">{pkg.pricingMethod?.toLowerCase().replaceAll('_', ' ') || 'Legacy fixed'}</td>
+                          <td className="px-4 py-3 capitalize">{pkg.bookingType?.toLowerCase().replaceAll('_', ' ') || '—'}</td>
+                          <td className="max-w-sm px-4 py-3">
+                            <details>
+                              <summary className="cursor-pointer font-medium text-indigo-700">Package information</summary>
+                              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
+                                {([
+                                  ['Service unit', pkg.capacityUnit?.toLowerCase().replaceAll('_', ' ')],
+                                  ['People per group', pkg.groupSize],
+                                  ['Maximum people', pkg.maxPeoplePerBooking],
+                                  ['Maximum units', pkg.maxUnitsPerBooking],
+                                  ['Parallel resources', pkg.availableParallelUnits],
+                                  ['Included duration', pkg.baseIncludedDurationMinutes == null ? null : `${pkg.baseIncludedDurationMinutes} minutes`],
+                                  ['Custom duration', pkg.allowCustomDuration && pkg.customDurationRate != null
+                                    ? `${money(pkg.customDurationRate, currencyOf(pkg))} / ${pkg.customDurationUnit?.toLowerCase() || 'unit'}` : null],
+                                  ['Duration options', pkg.durations?.map(d => `${d.value} ${d.unit.toLowerCase()} · ${money(d.price, currencyOf(pkg))}`).join(' · ')],
+                                ] as const).filter(([, value]) => value != null && value !== '').map(([label, value]) => (
+                                  <div key={label} className="contents"><dt>{label}</dt><dd>{value}</dd></div>
+                                ))}
+                              </dl>
+                              {pkg.services && <p className="mt-2 whitespace-pre-line break-words text-xs leading-relaxed text-slate-600">{pkg.services}</p>}
+                            </details>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ) : (
-                <div className="grid gap-4 p-6 lg:grid-cols-2">
-                  {vendor.packages.map(
-                    (
-                      pkg,
-                      index,
-                    ) => (
-                      <article
-                        key={
-                          pkg._id ||
-                          `${pkg.packageName}-${index}`
-                        }
-                        className="rounded-xl border border-slate-200 p-5"
-                      >
-                        <div className="flex items-start justify-between gap-4">
-                          <div>
-                            <h3 className="font-bold">
-                              {pkg.packageName ||
-                                `Package ${
-                                  index +
-                                  1
-                                }`}
-                            </h3>
-
-                            <p className="mt-2 text-lg font-bold">
-                              {money(
-                                pkg.price, currencyOf(pkg),
-                              )}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600">
-                          <div>Pricing: {pkg.pricingMethod || 'Legacy fixed'}</div>
-                          <div>Booking: {pkg.bookingType || 'Not specified'}</div>
-                          {pkg.capacityUnit && <div>Service unit: {pkg.capacityUnit}</div>}
-                          {pkg.groupSize != null && <div>People per group: {pkg.groupSize}</div>}
-                          {pkg.maxPeoplePerBooking != null && <div>Maximum people: {pkg.maxPeoplePerBooking}</div>}
-                          {pkg.maxUnitsPerBooking != null && <div>Maximum units: {pkg.maxUnitsPerBooking}</div>}
-                          {pkg.availableParallelUnits != null && <div>Parallel resources: {pkg.availableParallelUnits}</div>}
-                          {pkg.baseIncludedDurationMinutes != null && <div>Included duration: {pkg.baseIncludedDurationMinutes} minutes</div>}
-                          {pkg.allowCustomDuration && <div>Custom duration: {money(pkg.customDurationRate, currencyOf(pkg))} / {pkg.customDurationUnit || 'unit'}</div>}
-                        </div>
-                        {!!pkg.durations?.length && <div className="mt-2 text-xs text-slate-600">
-                          Duration options: {pkg.durations.map(d => `${d.value} ${d.unit.toLowerCase()} — ${money(d.price, currencyOf(pkg))}`).join(' · ')}
-                        </div>}
-                        {pkg.services ? (
-                          <p className="mt-4 whitespace-pre-line text-sm leading-6 text-slate-600">
-                            {
-                              pkg.services
-                            }
-                          </p>
-                        ) : null}
-                      </article>
-                    ),
-                  )}
-                </div>
-              )}
+              ) : <p className="p-8 text-center text-sm text-slate-500">No packages yet.</p>}
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
