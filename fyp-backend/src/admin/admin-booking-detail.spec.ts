@@ -92,3 +92,24 @@ it('returns each stored request once and uses the selected package slot from ven
             requestedAt, respondedAt, reason: 'Vendor availability', oldStart, oldEnd, newStart, newEnd }),
     ]));
 });
+
+it('resolves booked categories for legacy orders without saved service selections', async () => {
+    const orderId = new Types.ObjectId();
+    const bookingId = new Types.ObjectId();
+    const category = (name: string) => ({ vendorId: { buisnessCategory: { name } } });
+    const find = jest.fn((filter) => query(filter.replacementOutcome
+        ? [category('Makeup'), category('Photography'), category('Makeup'), { vendorId: null }]
+        : []));
+    const service = new AdminService(
+        { findById: () => query({ _id: bookingId }), find } as any,
+        { findOne: () => query({ _id: orderId, vendorOrders: [bookingId] }) } as any,
+        { find: () => query([]) } as any, { findOne: () => query(null) } as any,
+        { findOne: () => query(null) } as any, {} as any, { find: () => query([]) } as any,
+    );
+    const detail = await service.getBookingDetail(String(bookingId));
+    expect(detail?.bookedServiceCategories).toEqual(['Makeup', 'Photography']);
+    expect(find).toHaveBeenCalledWith({
+        $or: [{ orderId }, { _id: { $in: [bookingId] } }],
+        replacementOutcome: { $ne: 'NO_LONGER_ASSIGNED' },
+    });
+});

@@ -662,6 +662,28 @@ export class AdminService {
             ? vendor.packages.find((pkg: any) => String(pkg._id) === String(vendorOrder.packageId))
             : undefined;
 
+        const selectedCategories = order?.selectedCategoryIds as unknown as
+            ({ name?: string } | null)[] | undefined;
+        const hasDesiredServices = selectedCategories?.some(category => category?.name?.trim());
+        // Older orders may have no saved selections. Resolve categories from their actual bookings.
+        const bookedServiceCategories = new Set<string>();
+        if (!hasDesiredServices && order?._id) {
+            const bookings = await this.vendorOrderModel.find({
+                $or: [{ orderId: order._id }, { _id: { $in: order.vendorOrders ?? [] } }],
+                replacementOutcome: { $ne: 'NO_LONGER_ASSIGNED' },
+            }).select('vendorId').populate<{
+                vendorId: { buisnessCategory?: { name?: string } | null } | null;
+            }>({
+                path: 'vendorId',
+                select: 'buisnessCategory',
+                populate: { path: 'buisnessCategory', select: 'name' },
+            }).lean();
+            for (const booking of bookings) {
+                const name = booking.vendorId?.buisnessCategory?.name?.trim();
+                if (name) bookedServiceCategories.add(name);
+            }
+        }
+
         return {
             vendorOrder: {
                 ...vendorOrder,
@@ -672,6 +694,7 @@ export class AdminService {
             payout,
             refund,
             rescheduleHistory,
+            bookedServiceCategories: [...bookedServiceCategories].sort(),
         };
     }
 

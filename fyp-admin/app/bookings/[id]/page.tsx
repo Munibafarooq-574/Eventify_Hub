@@ -124,6 +124,7 @@ type BookingDetailResponse = {
   payout?: Payout | null;
   refund?: Refund | null;
   rescheduleHistory?: ScheduleChange[];
+  bookedServiceCategories?: string[];
 };
 
 type PageProps = {
@@ -400,8 +401,8 @@ export default async function BookingDetailsPage({
                 />
 
                 <InfoRow
-                  label="Desired services"
-                  value={text(desiredServices.join(", "))}
+                  label={desiredServices.length ? "Desired services" : data.bookedServiceCategories?.length ? "Booked service categories" : "Desired services"}
+                  value={text((desiredServices.length ? desiredServices : data.bookedServiceCategories ?? []).join(", "))}
                 />
 
                 <InfoRow
