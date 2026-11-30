@@ -18,6 +18,7 @@ type VendorRow = {
   accountEmail: string;
   phoneNumber: string;
   city: string;
+  country?: string | null;
   brandLogo: string | null;
   coverImage: string | null;
   categoryId: string | null;
@@ -577,39 +578,44 @@ export default async function VendorsPage({
                 </div>
               ) : (
                 <div className="divide-y divide-slate-200">
-                  <div aria-hidden="true" className="hidden gap-3 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600 xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_6.5rem_6.5rem]">
-                    {['Vendor', 'Market', 'Profile & approval', 'Availability', 'Packages', 'Account status', 'Action'].map(label => <span key={label}>{label}</span>)}
+                  <div aria-hidden="true" className="hidden gap-3 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600 2xl:grid 2xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,.9fr)_minmax(0,.95fr)_minmax(0,.95fr)_minmax(0,1.05fr)_minmax(0,.9fr)_minmax(0,.7fr)_minmax(0,.9fr)_5rem_6.5rem]">
+                    {['Vendor name', 'Brand name', 'Phone number', 'City', 'Country', 'Category', 'Profile & approval', 'Availability', 'Packages', 'Joined', 'Account status', 'Action'].map(label => <span key={label}>{label}</span>)}
                   </div>
                   {vendors.map(vendor => {
                     const blocked = vendor.accountAccessStatus === 'BLOCKED';
                     const approvalLabels = { APPROVED: 'Approved', REJECTED: 'Rejected', PENDING_REVIEW: 'Pending review', INCOMPLETE: 'Incomplete' };
                     return (
                       <article key={vendor.vendorId} aria-label={vendor.brandName}
-                        className="grid min-w-0 grid-cols-1 items-start gap-x-3 gap-y-3 px-4 py-4 text-sm hover:bg-slate-50/70 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_6.5rem_6.5rem] xl:items-center">
+                        className="grid min-w-0 grid-cols-1 items-start gap-x-3 gap-y-3 px-4 py-4 text-sm hover:bg-slate-50/70 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,.9fr)_minmax(0,.95fr)_minmax(0,.95fr)_minmax(0,1.05fr)_minmax(0,.9fr)_minmax(0,.7fr)_minmax(0,.9fr)_5rem_6.5rem] 2xl:items-center">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <ClientAvatar key={vendor.profileImage || vendor.brandLogo || vendor.vendorId}
                             url={vendor.profileImage || vendor.brandLogo} initials={getInitials(vendor.brandName, vendor.name)} />
                           <div className="min-w-0 break-words">
-                            <p className="font-semibold text-slate-900">{vendor.brandName}</p>
-                            {vendor.name !== vendor.brandName && <p className="text-xs text-slate-600">{vendor.name}</p>}
+                            <p className="font-semibold text-slate-900">{vendor.name}</p>
                             <p className="text-xs text-slate-600 [overflow-wrap:anywhere]">{vendor.email}</p>
-                            <p className="text-xs text-slate-600">{vendor.phoneNumber}</p>
                           </div>
                         </div>
-                        <div className="min-w-0 break-words">
-                          <p className="text-xs text-slate-500 xl:hidden">Market</p>
-                          <p>{vendor.city}</p>
-                          <p className="text-xs text-slate-600">{vendor.categoryId ? categoryMap.get(vendor.categoryId) ?? '—' : '—'}</p>
-                        </div>
+                        {[
+                          ['Brand name', vendor.brandName],
+                          ['Phone number', vendor.phoneNumber],
+                          ['City', vendor.city],
+                          ['Country', vendor.country ?? '—'],
+                          ['Category', vendor.categoryId ? categoryMap.get(vendor.categoryId) ?? '—' : '—'],
+                        ].map(([label, value]) => (
+                          <div key={label} className="min-w-0 [overflow-wrap:anywhere]">
+                            <p className="text-xs text-slate-500 2xl:hidden">{label}</p>
+                            <p>{value}</p>
+                          </div>
+                        ))}
                         <div className="min-w-0 space-y-1">
-                          <p className="text-xs text-slate-500 xl:hidden">Profile & approval</p>
+                          <p className="text-xs text-slate-500 2xl:hidden">Profile & approval</p>
                           <p className="text-xs font-semibold">{vendor.profileComplete ? 'Complete profile' : 'Incomplete profile'}</p>
                           <p className={`text-xs font-medium ${vendor.approvalStatus === 'APPROVED' ? 'text-emerald-700' : vendor.approvalStatus === 'REJECTED' ? 'text-rose-700' : 'text-slate-600'}`}>
                             {approvalLabels[vendor.approvalStatus] ?? '—'}
                           </p>
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs text-slate-500 xl:hidden">Availability</p>
+                          <p className="text-xs text-slate-500 2xl:hidden">Availability</p>
                           <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${vendor.isOnline ? 'text-emerald-700' : 'text-slate-600'}`}>
                             <span aria-hidden="true" className={`size-1.5 rounded-full ${vendor.isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
                             {vendor.isOnline ? 'Online' : 'Offline'}
@@ -619,10 +625,13 @@ export default async function VendorsPage({
                         <div className="min-w-0 text-xs text-slate-600">
                           <p className="font-semibold text-slate-900">{vendor.packageCount} packages</p>
                           <p>{vendor.imageCount} images</p>
-                          <p>Joined {formatDate(vendor.createdAt)}</p>
+                        </div>
+                        <div className="min-w-0 text-xs text-slate-600">
+                          <p className="text-slate-500 2xl:hidden">Joined</p>
+                          <p>{formatDate(vendor.createdAt)}</p>
                         </div>
                         <div>
-                          <p className="mb-1 text-xs text-slate-500 xl:hidden">Account status</p>
+                          <p className="mb-1 text-xs text-slate-500 2xl:hidden">Account status</p>
                           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${blocked ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
                             {blocked ? 'Blocked' : 'Active'}
                           </span>
