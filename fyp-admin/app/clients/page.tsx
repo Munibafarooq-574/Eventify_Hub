@@ -228,7 +228,7 @@ export default async function ClientsPage({
         </div>
 
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-[1600px]">
 
             {/* HEADER */}
             <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -324,7 +324,7 @@ export default async function ClientsPage({
             {/* CLIENT TABLE */}
             <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1100px] divide-y divide-slate-200 text-left">
+                <table className="w-full min-w-[1260px] divide-y divide-slate-200 text-left">
                   <thead className="bg-slate-50">
                     <tr>
                       <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -351,8 +351,16 @@ export default async function ClientsPage({
                         Booking Value
                       </th>
 
-                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Activity
+                      <th scope="col" className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Presence
+                      </th>
+
+                      <th scope="col" className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Last seen
+                      </th>
+
+                      <th scope="col" className="whitespace-nowrap px-3 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Last event
                       </th>
 
                       <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -409,35 +417,17 @@ export default async function ClientsPage({
                           <BookingValue pkr={client.totalSpent} usd={client.totalSpentUSD ?? 0} />
                         </td>
 
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col gap-1">
-                            <span
-                              className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                client.isOnline
-                                  ? "bg-emerald-100 text-emerald-700"
-                                  : "bg-slate-100 text-slate-600"
-                              }`}
-                            >
-                              {client.isOnline ? "Online" : "Offline"}
-                            </span>
-
-                            {client.clientAccessStatus !== "BLOCKED" && !client.isOnline &&
-                            client.lastSeen ? (
-                              <span className="text-xs text-slate-500">
-                                Last seen:{" "}
-                                {formatDateTime(
-                                  client.lastSeen,
-                                )}
-                              </span>
-                            ) : null}
-
-                            <span className="text-xs text-slate-500">
-                              Last event:{" "}
-                              {formatDate(
-                                client.lastEventAt,
-                              )}
-                            </span>
-                          </div>
+                        <td className="px-3 py-3">
+                          <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${client.isOnline ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                            <span aria-hidden="true" className={`size-1.5 rounded-full ${client.isOnline ? "bg-emerald-500" : "bg-slate-400"}`} />
+                            {client.isOnline ? "Online" : "Offline"}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600 tabular-nums">
+                          {client.lastSeen ? formatDateTime(client.lastSeen) : <span aria-label="Last seen unavailable">—</span>}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600 tabular-nums">
+                          {client.lastEventAt ? formatDate(client.lastEventAt) : <span aria-label="Last event unavailable">—</span>}
                         </td>
 
                         <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
@@ -465,7 +455,7 @@ export default async function ClientsPage({
                     {clients.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={10}
+                          colSpan={12}
                           className="px-5 py-16 text-center"
                         >
                           <p className="font-semibold text-slate-700">
