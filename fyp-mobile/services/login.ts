@@ -31,6 +31,10 @@ export default async function Login(email: string, password: string) {
 }>(config);
         return response.data;
     } catch (error: any) {
+        const data = error.response?.data;
+        if (data?.code === 'CLIENT_ACCOUNT_BLOCKED') {
+            throw Object.assign(new Error(data.message || 'Your account is blocked.'), { code: data.code });
+        }
         if (error.response && error.response.data && error.response.data.message) {
             throw error.response.data.message;
         } else {

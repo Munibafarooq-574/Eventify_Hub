@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Asset } from 'expo-asset';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 
 export default function LoginScreen() {
@@ -131,6 +131,10 @@ export default function LoginScreen() {
   router.replace("/dashboard");
 }
   } catch (e: any) {
+    if (e?.code === 'CLIENT_ACCOUNT_BLOCKED') {
+      Alert.alert('Account blocked', e.message);
+      return;
+    }
     console.log(e);
 
     Toast.show({

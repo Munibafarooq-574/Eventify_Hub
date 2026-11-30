@@ -873,6 +873,21 @@ export enum VendorApprovalStatus {
 
 @Schema({ timestamps: true })
 export class User extends Document {
+  @Prop({ type: String, enum: ['ACTIVE', 'BLOCKED'], default: 'ACTIVE' })
+  clientAccessStatus?: 'ACTIVE' | 'BLOCKED';
+
+  @Prop({ type: String })
+  clientBlockReason?: string;
+
+  @Prop({ type: Date })
+  clientBlockedAt?: Date;
+
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'User' })
+  clientBlockedBy?: Types.ObjectId;
+
+  @Prop({ type: Number, default: 0 })
+  clientSessionVersion?: number;
+
 
   @Prop()
   user_id: string;
