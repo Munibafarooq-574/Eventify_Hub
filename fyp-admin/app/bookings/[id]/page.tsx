@@ -67,7 +67,9 @@ type VendorOrder = {
 };
 
 type Order = {
-  eventCityId?: City | string;
+  eventCityId?: City | string | null;
+  eventAddress?: string | null;
+  selectedCategoryIds?: ({ name?: string | null } | string | null)[];
   _id?: string;
   organizerId?: Person;
 
@@ -255,6 +257,10 @@ export default async function BookingDetailsPage({
 
   const vendorOrder = data.vendorOrder;
   const order = data.order;
+  const desiredServices = [...new Set((order?.selectedCategoryIds ?? []).flatMap((category) => {
+    const name = typeof category === 'object' ? category?.name?.trim() : undefined;
+    return name ? [name] : [];
+  }))];
   const { from } = await searchParams;
   const fromPaymentPackages = from === 'payment-packages' || from === 'payment-packages-from-bookings';
   const backHref = !order?._id ? '/bookings' : fromPaymentPackages
@@ -384,7 +390,22 @@ export default async function BookingDetailsPage({
                 />
 
                 <InfoRow
-                  label="Service / Package"
+                  label="Event city"
+                  value={text(cityLabel(order?.eventCityId))}
+                />
+
+                <InfoRow
+                  label="Event address"
+                  value={<span className="whitespace-pre-wrap">{text(order?.eventAddress)}</span>}
+                />
+
+                <InfoRow
+                  label="Desired services"
+                  value={text(desiredServices.join(", "))}
+                />
+
+                <InfoRow
+                  label="Booked package"
                   value={text(vendorOrder.serviceName)}
                 />
 

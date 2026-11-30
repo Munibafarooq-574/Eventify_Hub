@@ -536,7 +536,8 @@ export class AdminService {
         const findOrder = (filter: { vendorOrders: typeof vendorOrder._id } | { _id: typeof vendorOrder.orderId }) =>
             this.orderModel.findOne(filter)
                 .populate('organizerId', 'name email phone_number')
-                .populate({ path: 'eventCityId', select: 'name timeZone' })
+                .populate({ path: 'eventCityId', select: 'name stateProvinceName countryName timeZone' })
+                .populate({ path: 'selectedCategoryIds', select: 'name' })
                 .lean();
         const order = await findOrder({ vendorOrders: vendorOrder._id }) ??
             (vendorOrder.orderId ? await findOrder({ _id: vendorOrder.orderId }) : null);
