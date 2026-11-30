@@ -69,7 +69,6 @@ type VendorOrder = {
 type Order = {
   eventCityId?: City | string | null;
   eventAddress?: string | null;
-  selectedCategoryIds?: ({ name?: string | null } | string | null)[];
   _id?: string;
   organizerId?: Person;
 
@@ -124,7 +123,6 @@ type BookingDetailResponse = {
   payout?: Payout | null;
   refund?: Refund | null;
   rescheduleHistory?: ScheduleChange[];
-  bookedServiceCategories?: string[];
 };
 
 type PageProps = {
@@ -258,10 +256,6 @@ export default async function BookingDetailsPage({
 
   const vendorOrder = data.vendorOrder;
   const order = data.order;
-  const desiredServices = [...new Set((order?.selectedCategoryIds ?? []).flatMap((category) => {
-    const name = typeof category === 'object' ? category?.name?.trim() : undefined;
-    return name ? [name] : [];
-  }))];
   const { from } = await searchParams;
   const fromPaymentPackages = from === 'payment-packages' || from === 'payment-packages-from-bookings';
   const backHref = !order?._id ? '/bookings' : fromPaymentPackages
@@ -273,6 +267,8 @@ export default async function BookingDetailsPage({
   const formatDateTime = (value?: string | null, zone = eventTimeZone) => formatInTimeZone(value, zone);
 
   const vendor = vendorOrder.vendorId;
+  const category = vendor?.buisnessCategory;
+  const categoryName = typeof category === "object" ? category?.name : undefined;
   const client = order?.organizerId;
 
   const vendorPhone =
@@ -401,8 +397,8 @@ export default async function BookingDetailsPage({
                 />
 
                 <InfoRow
-                  label={desiredServices.length ? "Desired services" : data.bookedServiceCategories?.length ? "Booked service categories" : "Desired services"}
-                  value={text((desiredServices.length ? desiredServices : data.bookedServiceCategories ?? []).join(", "))}
+                  label="Package category"
+                  value={text(categoryName)}
                 />
 
                 <InfoRow
@@ -495,7 +491,7 @@ export default async function BookingDetailsPage({
                 <p className="mb-4 text-xs text-slate-500">Current vendor profile and contact details.</p>
                 <InfoRow label="Vendor name" value={text(vendor?.name)} />
                 <InfoRow label="Brand name" value={text(vendor?.contactDetails?.brandName)} />
-                <InfoRow label="Category" value={text(typeof vendor?.buisnessCategory === "object" ? vendor.buisnessCategory?.name : undefined)} />
+                <InfoRow label="Category" value={text(categoryName)} />
                 <InfoRow label="Service cities" value={(vendor?.serviceLocationCityIds ?? []).map(cityLabel).filter(Boolean).join("; ") || "N/A"} />
                 <InfoRow label="Business city" value={cityLabel(vendor?.businessCityId) || text(vendor?.contactDetails?.city)} />
                 <InfoRow label="Phone" value={vendorPhone} />
