@@ -1483,6 +1483,7 @@ async reviewVendorProfile(
                         '_id',
                         'name',
                         'email',
+                        'profileImage',
                         'phone_number',
                         'role',
                         'isOnline',
@@ -1668,6 +1669,7 @@ async reviewVendorProfile(
                             ?.trim?.() ||
                         'N/A',
 
+                    profileImage: typeof client.profileImage === 'string' ? client.profileImage : null,
                     clientAccessStatus: client.clientAccessStatus ?? 'ACTIVE',
                     isOnline: client.clientAccessStatus !== 'BLOCKED' && Boolean(client.isOnline),
 
