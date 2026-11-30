@@ -10,6 +10,8 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, PipelineStage } from 'mongoose';
+import { RescheduleRequest } from '../schemas/reschedule-request.schema';
+import { eventLocalToUtc } from '../common/utils/event-timezone';
 
 import { VendorOrder } from 'src/schemas/vendor-order.schema';
 import { Order } from 'src/schemas/order.schema';
@@ -77,6 +79,9 @@ export class AdminService {
 
         @InjectModel(User.name)
         private readonly userModel: Model<User>,
+
+        @InjectModel(RescheduleRequest.name)
+        private readonly rescheduleRequestModel: Model<RescheduleRequest>,
     ) {}
 
     // ============================================================
@@ -560,6 +565,97 @@ export class AdminService {
                 })
                 .lean();
 
+        const zone = (order?.eventCityId as unknown as { timeZone?: string } | null)?.timeZone;
+        const serviceZone = vendorOrder.bookingChatTimeZone || vendorOrder.delivery?.timeZone || zone;
+        const packageId = String(vendorOrder._id);
+        const [requests, proposalAnchors] = await Promise.all([
+            this.rescheduleRequestModel.find({ vendorOrderId: vendorOrder._id })
+                .select('createdAt requestedBy reason status respondedAt responseMessage resolutionStatus appliedAt oldEventDate oldStartTime oldEndTime newEventDate newStartTime newEndTime oldServiceStartDateTime oldServiceEndDateTime newServiceStartDateTime newServiceEndDateTime')
+                .sort({ createdAt: -1, _id: -1 }).lean(),
+            this.vendorOrderModel.find({
+                $or: [
+                    { 'vendorScheduleProposal.slots.bookingId': vendorOrder._id },
+                    { 'vendorScheduleProposalHistory.slots.bookingId': vendorOrder._id },
+                ],
+                ...(order ? { $and: [{ $or: [{ orderId: order._id }, { _id: { $in: order.vendorOrders ?? [] } }] }] } : { _id: vendorOrder._id }),
+            }).select('vendorScheduleProposal vendorScheduleProposalHistory').lean(),
+        ]);
+        const client = order?.organizerId;
+        const clientId = (client as unknown as { _id?: unknown } | null)?._id ?? client;
+        const localStart = (date?: Date, time?: string) => {
+            if (!date || !time || !zone) return undefined;
+            try {
+                return eventLocalToUtc(new Date(date).toISOString().slice(0, 10), time, zone);
+            } catch {
+                return undefined;
+            }
+        };
+        const history = new Map<string, {
+            id: string;
+            requestedBy: string;
+            reason?: string | null;
+            status?: string;
+            requestedAt?: Date;
+            respondedAt?: Date | null;
+            respondedBy?: string;
+            responseMessage?: string | null;
+            resolution?: string;
+            appliedAt?: Date | null;
+            timeZone?: string;
+            schedule: 'Event' | 'Package';
+            oldStart?: Date | null;
+            oldEnd?: Date | null;
+            newStart?: Date | null;
+            newEnd?: Date | null;
+        }>();
+        for (const request of requests) {
+            const id = String(request._id);
+            const actor = clientId && String(clientId) === String(request.requestedBy) ? 'Client' : 'Unknown';
+            const clientAgreed = vendorOrder.laterTimeRequest?.clientAcceptedSuggestion &&
+                request.responseMessage === 'The client agreed to the vendor’s suggested time.';
+            const packageSlots = Boolean(request.oldServiceStartDateTime || request.newServiceStartDateTime);
+            history.set(id, {
+                id, requestedBy: actor, reason: request.reason, status: request.status,
+                requestedAt: (request as typeof request & { createdAt?: Date }).createdAt,
+                respondedAt: request.respondedAt, respondedBy: request.respondedAt ? (clientAgreed ? 'Client' : 'Vendor') : undefined,
+                responseMessage: request.responseMessage, resolution: request.resolutionStatus, appliedAt: request.appliedAt,
+                schedule: packageSlots ? 'Package' : 'Event', timeZone: packageSlots ? serviceZone : zone,
+                oldStart: packageSlots ? request.oldServiceStartDateTime : localStart(request.oldEventDate, request.oldStartTime),
+                oldEnd: packageSlots ? request.oldServiceEndDateTime : request.oldEndTime,
+                newStart: packageSlots ? request.newServiceStartDateTime : localStart(request.newEventDate, request.newStartTime),
+                newEnd: packageSlots ? request.newServiceEndDateTime : request.newEndTime,
+            });
+        }
+        for (const anchor of proposalAnchors) {
+            for (const proposal of [...(anchor.vendorScheduleProposalHistory ?? []), anchor.vendorScheduleProposal]) {
+                const slot = proposal?.slots?.find(item => String(item.bookingId) === packageId);
+                if (!proposal || !slot) continue;
+                history.set(proposal.id, {
+                    id: proposal.id, requestedBy: 'Vendor', reason: proposal.reason, status: proposal.status,
+                    requestedAt: proposal.requestedAt, respondedAt: proposal.resolvedAt,
+                    respondedBy: proposal.resolvedAt ? 'Client' : undefined,
+                    appliedAt: proposal.status === 'ACCEPTED' ? proposal.resolvedAt : undefined,
+                    schedule: 'Package', timeZone: serviceZone,
+                    oldStart: slot.currentStart, oldEnd: slot.currentEnd, newStart: slot.proposedStart, newEnd: slot.proposedEnd,
+                });
+            }
+        }
+        const later = vendorOrder.laterTimeRequest;
+        if (later) {
+            const id = `later-time-${packageId}`;
+            history.set(id, {
+                id, requestedBy: 'Vendor', reason: later.reason, status: later.status,
+                requestedAt: later.requestedAt, respondedAt: later.resolvedAt,
+                respondedBy: later.resolvedAt ? 'Client' : undefined,
+                responseMessage: later.clientAcceptedSuggestion ? 'Client agreed to the suggested time.' : undefined,
+                schedule: 'Event', timeZone: zone,
+                oldStart: later.originalEventStart, oldEnd: later.originalEventEnd,
+                newStart: later.suggestedEventStart, newEnd: later.suggestedEventEnd,
+            });
+        }
+        const rescheduleHistory = [...history.values()].sort((a, b) =>
+            Number(b.requestedAt ?? 0) - Number(a.requestedAt ?? 0));
+
         const vendor = (vendorOrder as any).vendorId;
         const selectedPackage = Array.isArray(vendor?.packages)
             ? vendor.packages.find((pkg: any) => String(pkg._id) === String(vendorOrder.packageId))
@@ -574,6 +670,7 @@ export class AdminService {
             payments,
             payout,
             refund,
+            rescheduleHistory,
         };
     }
 

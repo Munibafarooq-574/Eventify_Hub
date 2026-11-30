@@ -1460,7 +1460,17 @@ export class OrderService {
                 suggestedEventStart = eventLocalToUtc(body.suggestedDate, body.suggestedTime, zone);
                 if (suggestedEventStart.getTime() <= Math.max(Date.now(), new Date(order.eventStartDateTime).getTime())) throw new BadRequestException('Suggest a time later than the current event.');
             }
-            booking.laterTimeRequest = { status: 'PENDING', reason, requestedAt: new Date(), suggestedEventStart };
+            const originalEventStart = order.eventStartDateTime;
+            const originalEventEnd = order.eventEndDateTime;
+            const duration = originalEventStart && originalEventEnd
+                ? new Date(originalEventEnd).getTime() - new Date(originalEventStart).getTime()
+                : Number(order.eventDurationMinutes) * 60000;
+            booking.laterTimeRequest = {
+                status: 'PENDING', reason, requestedAt: new Date(), suggestedEventStart,
+                originalEventStart, originalEventEnd,
+                suggestedEventEnd: suggestedEventStart && duration > 0
+                    ? new Date(suggestedEventStart.getTime() + duration) : undefined,
+            };
             await booking.save({ session });
             return { booking, order, created: true };
         });
@@ -2221,8 +2231,14 @@ async getOrderStats(type: string, userId: string) {
                 { $inc: { __v: 1 } },
                 { session },
             );
+            const previous = bookings[0].vendorScheduleProposal;
             await this.vendorOrderModel.updateOne(
-                { _id: bookings[0]._id }, { $set: { vendorScheduleProposal: proposal } }, { session },
+                { _id: bookings[0]._id },
+                {
+                    $set: { vendorScheduleProposal: proposal },
+                    ...(previous ? { $push: { vendorScheduleProposalHistory: previous } } : {}),
+                },
+                { session },
             );
             return { order, proposal, slots };
         });

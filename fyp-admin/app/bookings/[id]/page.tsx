@@ -1,6 +1,7 @@
 import { currencySymbol, currencyOf } from '@/lib/currency';
 import { eventDurationLabel, formatEventTime, serviceTimingRows } from '@/lib/booking-time';
 import Link from "next/link";
+import RescheduleHistory, { type ScheduleChange } from "./RescheduleHistory";
 import BookingPolicySnapshot, { type SavedBookingPolicy } from "@/components/BookingPolicySnapshot";
 import { notFound, redirect } from "next/navigation";
 
@@ -120,6 +121,7 @@ type BookingDetailResponse = {
   payments?: Payment[];
   payout?: Payout | null;
   refund?: Refund | null;
+  rescheduleHistory?: ScheduleChange[];
 };
 
 type PageProps = {
@@ -284,14 +286,14 @@ export default async function BookingDetailsPage({
             <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
               <div>
                 <Link
-                  href="/bookings"
+                  href={order?._id ? `/bookings/orders/${order._id}` : "/bookings"}
                   className="text-sm font-semibold text-slate-500 transition hover:text-slate-900"
                 >
-                  ← Back to bookings
+                  {order?._id ? "← Back to packages" : "← Back to bookings"}
                 </Link>
 
                 <h2 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">
-                  Booking Details
+                  Package Details
                 </h2>
 
                 <p className="mt-1 text-sm text-slate-500">
@@ -429,6 +431,8 @@ export default async function BookingDetailsPage({
                 />
               </Card>
             </div>
+
+            <RescheduleHistory changes={data.rescheduleHistory ?? []} />
 
             <BookingPolicySnapshot snapshot={vendorOrder.policySnapshot} />
 
