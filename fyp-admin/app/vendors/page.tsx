@@ -414,7 +414,7 @@ export default async function VendorsPage({
               <form
                 method="GET"
                 action="/vendors"
-                className="grid gap-4 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]"
+                className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]"
               >
                 <div>
                   <label
@@ -577,7 +577,7 @@ export default async function VendorsPage({
                 </div>
               ) : (
                 <div className="divide-y divide-slate-200">
-                  <div aria-hidden="true" className="hidden gap-3 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600 xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+                  <div aria-hidden="true" className="hidden gap-3 bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600 xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_6.5rem_6.5rem]">
                     {['Vendor', 'Market', 'Profile & approval', 'Availability', 'Packages', 'Account status', 'Action'].map(label => <span key={label}>{label}</span>)}
                   </div>
                   {vendors.map(vendor => {
@@ -585,7 +585,7 @@ export default async function VendorsPage({
                     const approvalLabels = { APPROVED: 'Approved', REJECTED: 'Rejected', PENDING_REVIEW: 'Pending review', INCOMPLETE: 'Incomplete' };
                     return (
                       <article key={vendor.vendorId} aria-label={vendor.brandName}
-                        className="grid min-w-0 grid-cols-1 items-start gap-x-3 gap-y-3 px-4 py-4 text-sm hover:bg-slate-50/70 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:items-center">
+                        className="grid min-w-0 grid-cols-1 items-start gap-x-3 gap-y-3 px-4 py-4 text-sm hover:bg-slate-50/70 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_6.5rem_6.5rem] xl:items-center">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <ClientAvatar key={vendor.profileImage || vendor.brandLogo || vendor.vendorId}
                             url={vendor.profileImage || vendor.brandLogo} initials={getInitials(vendor.brandName, vendor.name)} />
