@@ -10,3 +10,17 @@ export function adminVendorCity(vendor: {
     ? vendor.contactDetails.city.trim() : '';
   return populatedName || legacyName || 'N/A';
 }
+
+/** A legacy city name can identify a country only when all matching records agree. */
+export function adminVendorCountriesByCity(
+  cities: { name: string; countryName?: string | null }[],
+): Map<string, string | null> {
+  const countries = new Map<string, string | null>();
+  for (const city of cities) {
+    const name = city.name.trim().toLowerCase();
+    const country = city.countryName?.trim() || null;
+    const previous = countries.get(name);
+    countries.set(name, previous === undefined || previous === country ? country : null);
+  }
+  return countries;
+}

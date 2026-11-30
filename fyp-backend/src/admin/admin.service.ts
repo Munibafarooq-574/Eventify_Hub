@@ -1,5 +1,6 @@
+import { City } from '../schemas/city.schema';
 import { adminVendorServiceCities } from './vendor-service-cities';
-import { adminVendorCity } from './admin-city-display';
+import { adminVendorCity, adminVendorCountriesByCity } from './admin-city-display';
 import { currencyOf } from '../common/utils/currency';
 // fyp-backend/src/admin/admin.service.ts
 
@@ -912,12 +913,27 @@ export class AdminService {
                 .limit(
                     safeLimit,
                 )
-                .populate({ path: 'businessCityId', select: 'name stateProvinceName countryName' })
+                .populate<{ businessCityId: Pick<City, 'name' | 'stateProvinceName' | 'countryName'> | null }>({
+                    path: 'businessCityId', select: 'name stateProvinceName countryName',
+                })
                 .lean();
 
         // --------------------------------------------------------
         // SAFE ADMIN RESPONSE
         // --------------------------------------------------------
+
+        const legacyCityNames = [...new Set(vendors.flatMap(vendor => {
+            const city = vendor.businessCityId;
+            const name = adminVendorCity(vendor);
+            return !city?.countryName?.trim() && name !== 'N/A' ? [name.toLowerCase()] : [];
+        }))];
+        const cityMatches = legacyCityNames.length
+            ? await this.userModel.db.model<City>(City.name).find({
+                name: { $in: legacyCityNames.map(name =>
+                    new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i')) },
+            }).select('name countryName').lean()
+            : [];
+        const countriesByCity = adminVendorCountriesByCity(cityMatches);
 
         return vendors.map(
             (vendor: any) => {
@@ -983,7 +999,8 @@ export class AdminService {
                         'N/A',
 
                     city: adminVendorCity(vendor),
-                    country: vendor.businessCityId?.countryName ?? null,
+                    country: vendor.businessCityId?.countryName?.trim() ||
+                        countriesByCity.get(adminVendorCity(vendor).toLowerCase()) || null,
 
                     brandLogo:
                         vendor
