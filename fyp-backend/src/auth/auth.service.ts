@@ -19,6 +19,7 @@ import { Category } from '../schemas/category.schema';
 import { Review, ReviewModerationStatus } from '../schemas/review.schema';
 
 import { RegisterDto } from './dto/register.dto';
+import { assertClientAccess } from './client-access';
 import { LoginDto } from './dto/login.dto';
 import { UpdateUserProfileDto } from './dto/update-profile.dto';
 import { UpdatePushTokenDto } from './dto/update-push-token.dto';
@@ -349,6 +350,11 @@ private readonly availabilityService: VendorAvailabilityService,
       password,
       providerId,
       pushToken,
+      clientAccessStatus,
+      clientBlockReason,
+      clientBlockedAt,
+      clientBlockedBy,
+      clientSessionVersion,
       address,
       ...safeUser
     } = rawUser;
@@ -397,7 +403,7 @@ private readonly availabilityService: VendorAvailabilityService,
     const user =
       await this.userModel.findOne({
         email: normalizedEmail,
-      });
+      }).select('+clientBlockReason');
 
     if (!user) {
       throw new UnauthorizedException(
@@ -419,6 +425,11 @@ private readonly availabilityService: VendorAvailabilityService,
       }
     }
 
+    if (user.clientAccessStatus === 'BLOCKED' && !user.password) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    assertClientAccess(user);
+
     // =====================================================
     // JWT
     // role included for backend authorization
@@ -428,6 +439,7 @@ private readonly availabilityService: VendorAvailabilityService,
   this.jwtService.sign({
     id: user._id,
     role: user.role,
+    ...(user.clientSessionVersion ? { clientSessionVersion: user.clientSessionVersion } : {}),
   });
 
 // =====================================================
@@ -541,7 +553,7 @@ return {
     let user =
       await this.userModel.findOne({
         email,
-      });
+      }).select('+clientBlockReason');
 
     if (!user) {
       user =
@@ -562,11 +574,13 @@ return {
     // JWT
     // Include role when one exists on the User.
     // =====================================================
+    assertClientAccess(user);
 
     const token =
       this.jwtService.sign({
         id: user._id,
         role: user.role,
+        ...(user.clientSessionVersion ? { clientSessionVersion: user.clientSessionVersion } : {}),
       });
 
     return {

@@ -1,4 +1,5 @@
 import { currencyOf, formatMoney } from '@/lib/currency';
+import ClientAccessControl from "@/components/ClientAccessControl";
 import Link from "next/link";
 import {
   notFound,
@@ -47,6 +48,9 @@ type ClientDetail = {
   email: string;
   phoneNumber: string;
   isOnline: boolean;
+  clientAccessStatus?: 'ACTIVE' | 'BLOCKED';
+  clientBlockReason?: string | null;
+  clientBlockedAt?: string | null;
   lastSeen: string | null;
   totalEvents: number;
   totalVendorBookings: number;
@@ -281,12 +285,13 @@ export default async function ClientDetailPage({
                   : "bg-slate-200 text-slate-600"
               }`}
             >
-              {client.isOnline
-                ? "Online"
-                : "Offline"}
+              {client.clientAccessStatus === "BLOCKED" ? "Blocked" : client.isOnline ? "Online" : "Offline"}
             </span>
           </div>
         </div>
+
+        <ClientAccessControl key={client.clientAccessStatus ?? 'ACTIVE'} clientId={client.clientId} blocked={client.clientAccessStatus === "BLOCKED"}
+          reason={client.clientBlockReason} blockedAt={client.clientBlockedAt ? formatDate(client.clientBlockedAt) : null} />
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">

@@ -1383,6 +1383,32 @@ async reviewVendorProfile(
     // Existing database role compatibility = Organizer
     // ============================================================
 
+    async setClientAccess(clientId: string, status: unknown, reason: unknown, adminId: string) {
+        if (status !== 'BLOCKED' && status !== 'ACTIVE') {
+            throw new BadRequestException('Invalid client access status.');
+        }
+        const note = typeof reason === 'string' ? reason.trim() : '';
+        if (status === 'BLOCKED' && (!note || note.length > 500)) {
+            throw new BadRequestException('Enter a block reason of 1 to 500 characters.');
+        }
+        const identity = { _id: clientId, role: 'Organizer' };
+        const update = status === 'BLOCKED'
+            ? {
+                $set: { clientAccessStatus: status, clientBlockReason: note, clientBlockedAt: new Date(),
+                    clientBlockedBy: adminId, isOnline: false },
+                $inc: { clientSessionVersion: 1 },
+            }
+            : { $set: { clientAccessStatus: status }, $unset: { clientBlockReason: 1, clientBlockedAt: 1, clientBlockedBy: 1 } };
+        const client = await this.userModel.findOneAndUpdate(
+            { ...identity, clientAccessStatus: status === 'BLOCKED' ? { $ne: 'BLOCKED' } : 'BLOCKED' },
+            update,
+            { new: true },
+        ).select('clientAccessStatus').lean();
+        if (client) return { status: client.clientAccessStatus };
+        if (!await this.userModel.exists(identity)) throw new NotFoundException('Client not found.');
+        throw new BadRequestException('Client access has already changed. Refresh and try again.');
+    }
+
     async getClients(
         search?: string,
         limit = 20,
@@ -1460,6 +1486,7 @@ async reviewVendorProfile(
                         'phone_number',
                         'role',
                         'isOnline',
+                        'clientAccessStatus',
                         'lastSeen',
                         'createdAt',
                         'updatedAt',
@@ -1641,10 +1668,8 @@ async reviewVendorProfile(
                             ?.trim?.() ||
                         'N/A',
 
-                    isOnline:
-                        Boolean(
-                            client.isOnline,
-                        ),
+                    clientAccessStatus: client.clientAccessStatus ?? 'ACTIVE',
+                    isOnline: client.clientAccessStatus !== 'BLOCKED' && Boolean(client.isOnline),
 
                     lastSeen:
                         client.lastSeen ||
@@ -1737,6 +1762,9 @@ async reviewVendorProfile(
                         'phone_number',
                         'role',
                         'isOnline',
+                        'clientAccessStatus',
+                        '+clientBlockReason',
+                        'clientBlockedAt',
                         'lastSeen',
                         'createdAt',
                         'updatedAt',
@@ -2096,10 +2124,10 @@ async reviewVendorProfile(
                     ?.trim?.() ||
                 'N/A',
 
-            isOnline:
-                Boolean(
-                    data.isOnline,
-                ),
+            clientAccessStatus: data.clientAccessStatus ?? 'ACTIVE',
+            clientBlockReason: data.clientBlockReason ?? null,
+            clientBlockedAt: data.clientBlockedAt ?? null,
+            isOnline: data.clientAccessStatus !== 'BLOCKED' && Boolean(data.isOnline),
 
             lastSeen:
                 data.lastSeen ||

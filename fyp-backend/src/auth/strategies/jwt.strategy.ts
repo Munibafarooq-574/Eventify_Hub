@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Model, Types } from 'mongoose';
 
+import { assertClientAccess } from '../client-access';
 import { User } from '../../schemas/user.schema';
 
 @Injectable()
@@ -49,13 +50,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
      */
     const user = await this.userModel
       .findById(payload.id)
-      .select('_id role clientCityId marketplaceCountryCode')
+      .select('_id role clientCityId marketplaceCountryCode clientAccessStatus +clientBlockReason clientSessionVersion')
       .lean();
 
     if (!user) {
       throw new UnauthorizedException(
         'Authenticated user no longer exists',
       );
+    }
+
+    assertClientAccess(user);
+    if ((payload.clientSessionVersion ?? 0) !== (user.clientSessionVersion ?? 0)) {
+      throw new UnauthorizedException('Session expired. Please sign in again.');
     }
 
     return {

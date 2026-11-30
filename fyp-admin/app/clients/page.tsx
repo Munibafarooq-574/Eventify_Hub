@@ -16,6 +16,7 @@ type ClientRow = {
   email: string;
   phoneNumber: string;
   isOnline: boolean;
+  clientAccessStatus?: 'ACTIVE' | 'BLOCKED';
   lastSeen: string | null;
   totalEvents: number;
   totalVendorBookings: number;
@@ -237,35 +238,22 @@ export default async function ClientsPage({
             {/* HEADER */}
             <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-sm font-medium text-slate-500">
-                  Core Management
-                </p>
-
                 <h2 className="mt-1 text-3xl font-bold tracking-tight">
                   Clients
                 </h2>
 
                 <p className="mt-2 max-w-2xl text-sm text-slate-500">
-                  View Client accounts, event activity and
-                  vendor booking history.
+                  Review client accounts, bookings and access.
                 </p>
               </div>
 
-              <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                </span>
-
-                Auto refresh: 10s
-              </div>
             </div>
 
             {/* SUMMARY */}
             <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm text-slate-500">
-                  Showing Clients
+                  Clients on this page
                 </p>
 
                 <p className="mt-2 text-3xl font-bold">
@@ -275,7 +263,7 @@ export default async function ClientsPage({
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm text-slate-500">
-                  Events on Page
+                  Events
                 </p>
 
                 <p className="mt-2 text-3xl font-bold">
@@ -314,6 +302,7 @@ export default async function ClientsPage({
                 <input
                   type="search"
                   name="search"
+                  aria-label="Search clients"
                   defaultValue={search}
                   placeholder="Search by name, email or phone"
                   className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-slate-500"
@@ -340,38 +329,38 @@ export default async function ClientsPage({
             {/* CLIENT TABLE */}
             <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left">
+                <table className="w-full min-w-[960px] divide-y divide-slate-200 text-left">
                   <thead className="bg-slate-50">
                     <tr>
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Client
                       </th>
 
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Phone
                       </th>
 
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Events
                       </th>
 
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Vendor Bookings
                       </th>
 
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Booking Value
                       </th>
 
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Activity
                       </th>
 
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Joined
                       </th>
 
-                      <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Action
                       </th>
                     </tr>
@@ -383,8 +372,8 @@ export default async function ClientsPage({
                         key={client.clientId}
                         className="transition hover:bg-slate-50"
                       >
-                        <td className="px-5 py-4">
-                          <div className="flex min-w-[220px] items-center gap-3">
+                        <td className="px-4 py-3">
+                          <div className="flex min-w-[190px] items-center gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-700">
                               {initials(client.name)}
                             </div>
@@ -401,11 +390,11 @@ export default async function ClientsPage({
                           </div>
                         </td>
 
-                        <td className="px-5 py-4 text-sm text-slate-600">
+                        <td className="px-4 py-3 text-sm text-slate-600">
                           {client.phoneNumber}
                         </td>
 
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-3">
                           <div className="text-sm font-semibold">
                             {client.totalEvents}
                           </div>
@@ -415,11 +404,11 @@ export default async function ClientsPage({
                           </div>
                         </td>
 
-                        <td className="px-5 py-4 text-sm font-semibold">
+                        <td className="px-4 py-3 text-sm font-semibold">
                           {client.totalVendorBookings}
                         </td>
 
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-3">
                           <p className="text-sm font-semibold">
                             {formatCurrency(client.totalSpent)}{client.totalSpentUSD ? ' · ' + formatMoney(client.totalSpentUSD, 'USD') : ''}
                           </p>
@@ -429,21 +418,19 @@ export default async function ClientsPage({
                           </p>
                         </td>
 
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-3">
                           <div className="flex flex-col gap-1">
                             <span
                               className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                client.isOnline
+                                client.clientAccessStatus === "BLOCKED" ? "bg-red-100 text-red-800" : client.isOnline
                                   ? "bg-emerald-100 text-emerald-700"
                                   : "bg-slate-100 text-slate-600"
                               }`}
                             >
-                              {client.isOnline
-                                ? "Online"
-                                : "Offline"}
+                              {client.clientAccessStatus === "BLOCKED" ? "Blocked" : client.isOnline ? "Online" : "Offline"}
                             </span>
 
-                            {!client.isOnline &&
+                            {client.clientAccessStatus !== "BLOCKED" && !client.isOnline &&
                             client.lastSeen ? (
                               <span className="text-xs text-slate-500">
                                 Last seen:{" "}
@@ -462,16 +449,16 @@ export default async function ClientsPage({
                           </div>
                         </td>
 
-                        <td className="px-5 py-4 text-sm text-slate-600">
+                        <td className="px-4 py-3 text-sm text-slate-600">
                           {formatDate(client.createdAt)}
                         </td>
 
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-3">
                           <Link
                             href={`/clients/${encodeURIComponent(
                               client.clientId,
                             )}`}
-                            className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                            className="inline-flex whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
                           >
                             View details
                           </Link>
@@ -500,7 +487,7 @@ export default async function ClientsPage({
               </div>
 
               {/* PAGINATION */}
-              <div className="flex flex-col gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-sm text-slate-600">
                     Page{" "}

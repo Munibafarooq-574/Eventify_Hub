@@ -199,6 +199,16 @@ reviewVendorProfile(
   // GET /admin/clients/:id
   // ============================================================
 
+  @Patch('clients/:id/access')
+  setClientAccess(
+    @Param('id') clientId: string,
+    @Body() body: { status?: unknown; reason?: unknown },
+    @Request() req: { user: { id: string } },
+  ) {
+    this.validateObjectId(clientId, 'client');
+    return this.adminService.setClientAccess(clientId, body?.status, body?.reason, req.user.id);
+  }
+
   @Get('clients/:id')
   getClientDetail(
     @Param('id') clientId: string,
