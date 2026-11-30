@@ -703,6 +703,16 @@ export class AdminService {
     // ADMIN VENDORS
     // ============================================================
 
+    private async getVendorCountriesByCity(cityNames: string[]) {
+        const cityMatches = cityNames.length
+            ? await this.userModel.db.model<City>(City.name).find({
+                name: { $in: cityNames.map(name =>
+                    new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i')) },
+            }).select('name countryName').lean()
+            : [];
+        return adminVendorCountriesByCity(cityMatches);
+    }
+
     async getVendors(
   search?: string,
   categoryId?: string,
@@ -927,13 +937,7 @@ export class AdminService {
             const name = adminVendorCity(vendor);
             return !city?.countryName?.trim() && name !== 'N/A' ? [name.toLowerCase()] : [];
         }))];
-        const cityMatches = legacyCityNames.length
-            ? await this.userModel.db.model<City>(City.name).find({
-                name: { $in: legacyCityNames.map(name =>
-                    new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i')) },
-            }).select('name countryName').lean()
-            : [];
-        const countriesByCity = adminVendorCountriesByCity(cityMatches);
+        const countriesByCity = await this.getVendorCountriesByCity(legacyCityNames);
 
         return vendors.map(
             (vendor: any) => {
@@ -1158,6 +1162,10 @@ export class AdminService {
     }
 
     const data = vendor as any;
+    const city = adminVendorCity(data);
+    const country = data.businessCityId?.countryName?.trim() || (city !== 'N/A'
+        ? (await this.getVendorCountriesByCity([city.toLowerCase()])).get(city.toLowerCase())
+        : null) || null;
 
     const businessDetails =
         data.photographerBusinessDetails ??
@@ -1204,7 +1212,8 @@ export class AdminService {
             data.phone_number?.trim?.() ||
             'N/A',
 
-        city: adminVendorCity(data),
+        city,
+        country,
 
         serviceCities: adminVendorServiceCities(data),
 
