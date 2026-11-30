@@ -43,23 +43,30 @@ export default async function PaymentsPage({ searchParams }: {
         <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">No events match this payment filter.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
-              <tr>{['Client · Event', 'Event date', 'Booking total', 'Confirmed paid', 'Remaining', 'Awaiting confirmation'].map((title, index) => (
-                <th key={title} scope="col" className={`px-4 py-3 ${index >= 2 ? 'text-right' : ''}`}>{title}</th>
+              <tr>{['Client name', 'Event name', 'Event date', 'Booking total', 'Confirmed paid', 'Remaining', 'Awaiting confirmation', 'Action'].map((title, index) => (
+                <th key={title} scope="col" className={`px-4 py-3 ${index >= 3 && index <= 6 ? 'text-right' : ''}`}>{title}</th>
               ))}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {result.events.map(event => (
-                <tr key={event.id} className="relative hover:bg-slate-50 focus-within:bg-slate-50">
+                <tr key={event.id} className="hover:bg-slate-50 focus-within:bg-slate-50">
                   <td className="px-4 py-4">
-                    <Link className="font-semibold text-indigo-800 after:absolute after:inset-0 hover:underline" href={`/payments/${event.id}`}>{event.clientName} · {event.name}</Link>
+                    <div className="font-medium">{event.clientName}</div>
                     {event.clientEmail && <div className="mt-1 break-all text-xs text-slate-500">{event.clientEmail}</div>}
                   </td>
+                  <td className="px-4 py-4 font-semibold">{event.name}</td>
                   <td className="whitespace-nowrap px-4 py-4">{paymentDate(event.date, event.zone, true)}</td>
                   {(['total', 'paid', 'remaining', 'pending'] as const).map(field => (
                     <td key={field} className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{formatMoneyTotals(event.totals, row => row[field])}</td>
                   ))}
+                  <td className="px-4 py-4">
+                    <Link href={`/payments/${event.id}`} aria-label={`View payment details for ${event.name}`}
+                      className="inline-flex whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100">
+                      View details
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>

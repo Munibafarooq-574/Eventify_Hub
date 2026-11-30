@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import BookingPaymentActions from '@/components/BookingPaymentActions';
 import { formatMoney, formatMoneyTotals } from '@/lib/currency';
@@ -102,23 +103,37 @@ export default function PaymentDetails({ event }: { event: BookingPaymentDetails
 
       {tab === 'packages' ? (
         <div className={`${panel} overflow-x-auto`}>
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-[780px] text-left text-sm">
             <thead className={`bg-slate-50 dark:bg-slate-800 ${muted}`}>
-              <tr>{['Vendor', 'Package', 'Status', 'Total', 'Paid', 'Remaining'].map((heading, index) => (
-                <th key={heading} scope="col" className={`px-4 py-3 ${index >= 3 ? 'text-right' : ''}`}>{heading}</th>
+              <tr>{['Package', 'Vendor', 'Status', 'Total', 'Paid', 'Remaining', 'Booking'].map((heading, index) => (
+                <th key={heading} scope="col" className={`px-4 py-3 ${index >= 3 && index <= 5 ? 'text-right' : ''}`}>{heading}</th>
               ))}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {packages.map(pkg => (
-                <tr key={pkg.id} className="relative hover:bg-slate-50 focus-within:bg-slate-50 dark:hover:bg-slate-800 dark:focus-within:bg-slate-800">
-                  <td className="px-4 py-3 font-medium">{pkg.vendorName}</td>
-                  <td className="px-4 py-3"><button type="button" aria-haspopup="dialog" className="text-left font-medium text-indigo-700 after:absolute after:inset-0 dark:text-indigo-300"
-                    onClick={e => { trigger.current = e.currentTarget; setPackageId(pkg.id); }}>{pkg.name || 'Package'}</button></td>
+                <tr key={pkg.id} className="hover:bg-slate-50 focus-within:bg-slate-50 dark:hover:bg-slate-800 dark:focus-within:bg-slate-800">
+                  <td className="px-4 py-3">
+                    <Link href={`/bookings/${pkg.id}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">
+                      {pkg.name || 'Package'}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">{pkg.vendorName}</td>
                   <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><Badge status={pkg.status} /><Badge status={pkg.pending > 0 ? 'PENDING' : pkg.paymentStatus} /></div></td>
                   {(['total', 'paid', 'remaining'] as const).map(field => <td key={field} className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{formatMoney(pkg[field], pkg.currency)}</td>)}
+                  <td className="px-4 py-3">
+                    <Link href={`/bookings/${pkg.id}`} aria-label={`View package details for ${pkg.name}`}
+                      className={`${control} whitespace-nowrap`}>
+                      View details
+                    </Link>
+                    <button type="button" aria-haspopup="dialog" aria-label={`Payment breakdown for ${pkg.name}`}
+                      className="mt-1 block whitespace-nowrap text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+                      onClick={e => { trigger.current = e.currentTarget; setPackageId(pkg.id); }}>
+                      Payment breakdown
+                    </button>
+                  </td>
                 </tr>
               ))}
-              {packages.length === 0 && <tr><td colSpan={6} className={`px-4 py-5 ${muted}`}>No packages recorded.</td></tr>}
+              {packages.length === 0 && <tr><td colSpan={7} className={`px-4 py-5 ${muted}`}>No packages recorded.</td></tr>}
             </tbody>
           </table>
         </div>
