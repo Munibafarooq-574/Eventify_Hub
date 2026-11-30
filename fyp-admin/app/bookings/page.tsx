@@ -1,4 +1,5 @@
-import { currencySymbol, currencyOf } from '@/lib/currency';
+import { eventDurationLabel, formatEventTime } from '@/lib/booking-time';
+import { bookingDate, bookingDateTime } from './booking-display';
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import AdminSidebar from "@/components/AdminSidebar";
@@ -6,20 +7,22 @@ import { getAdminToken } from "@/lib/auth";
 import { backendFetch } from "@/lib/backend";
 
 type AdminBookingRow = {
-  bookingId: string;
+  orderId: string;
   organizerName?: string;
-  vendorName?: string;
   eventName?: string;
+  createdAt?: string;
   eventDate?: string;
   eventTime?: string;
-  amount?: number;
-  downPayment?: number;
-  remaining?: number;
-  commission?: number;
-  vendorNet?: number;
-  bookingStatus?: string;
-  paymentStatus?: string;
-  payoutStatus?: string | null;
+  timeZone?: string;
+  eventStartDateTime?: string;
+  eventEndDateTime?: string;
+  eventDurationMinutes?: number;
+  eventDuration?: string | number;
+  packageCount: number;
+  completed: number;
+  remaining: number;
+  cancelled: number;
+  closed: number;
 };
 
 type PageProps = {
@@ -63,74 +66,6 @@ const BOOKING_FILTERS = [
 
 type BookingFilter = (typeof BOOKING_FILTERS)[number];
 
-const money = (value?: number, currency?: unknown) =>
-  `${currencySymbol(currency)} ${Number(value || 0).toLocaleString("en-PK")}`;
-
-const formatDate = (value?: string) => {
-  if (!value) return "N/A";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "N/A";
-  }
-
-  return new Intl.DateTimeFormat("en-PK", {
-    timeZone: "UTC",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-};
-
-const statusClass = (status?: string) => {
-  const value = status?.toLowerCase();
-
-  if (value === "completed") {
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
-  }
-
-  if (value === "accepted") {
-    return "border-blue-200 bg-blue-50 text-blue-700";
-  }
-
-  if (value === "pending") {
-    return "border-amber-200 bg-amber-50 text-amber-700";
-  }
-
-  if (
-    value === "cancelled" ||
-    value === "cancelled_by_vendor" ||
-    value === "rejected" ||
-    value === "expired"
-  ) {
-    return "border-red-200 bg-red-50 text-red-700";
-  }
-
-  return "border-slate-200 bg-slate-50 text-slate-700";
-};
-
-const paymentStatusClass = (status?: string) => {
-  const value = status?.toUpperCase();
-
-  if (value === "PAID" || value === "SUCCESS") {
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
-  }
-
-  if (
-    value === "PAYMENT_REQUIRED" ||
-    value === "PENDING"
-  ) {
-    return "border-amber-200 bg-amber-50 text-amber-700";
-  }
-
-  if (value === "FAILED") {
-    return "border-red-200 bg-red-50 text-red-700";
-  }
-
-  return "border-slate-200 bg-slate-50 text-slate-700";
-};
-
 const normalizeFilter = (
   value?: string,
 ): BookingFilter => {
@@ -148,7 +83,8 @@ const normalizePage = (value?: string) => {
   const parsed = Number(value);
 
   if (
-    !Number.isInteger(parsed) ||
+    !Number.isSafeInteger(parsed) ||
+    !Number.isSafeInteger((parsed - 1) * PAGE_SIZE) ||
     parsed < 1
   ) {
     return 1;
@@ -216,7 +152,7 @@ export default async function BookingsPage({
   );
 
   const response = await backendFetch(
-    `/admin/bookings?${backendParams.toString()}`,
+    `/admin/booking-orders?${backendParams.toString()}`,
     {
       method: "GET",
       cache: "no-store",
@@ -415,188 +351,47 @@ export default async function BookingsPage({
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1400px] text-left">
+                  <table className="w-full min-w-[960px] text-left">
                     <thead className="bg-slate-50">
                       <tr className="border-b border-slate-200">
-                        <TableHead>
-                          Event
-                        </TableHead>
-
-                        <TableHead>
-                          Client
-                        </TableHead>
-
-                        <TableHead>
-                          Vendor
-                        </TableHead>
-
-                        <TableHead>
-                          Date & Time
-                        </TableHead>
-
-                        <TableHead>
-                          Amount
-                        </TableHead>
-
-                        <TableHead>
-                          Remaining
-                        </TableHead>
-
-                        <TableHead>
-                          Booking Status
-                        </TableHead>
-
-                        <TableHead>
-                          Payment
-                        </TableHead>
-
-                        <TableHead>
-                          Payout
-                        </TableHead>
-
-                        <TableHead>
-                          Action
-                        </TableHead>
+                        <TableHead>Event name</TableHead>
+                        <TableHead>Client</TableHead>
+                        <TableHead>Packages</TableHead>
+                        <TableHead>Created at</TableHead>
+                        <TableHead>Booking date &amp; time</TableHead>
+                        <TableHead>Event duration</TableHead>
+                        <TableHead>Booking status</TableHead>
+                        <TableHead>Action</TableHead>
                       </tr>
                     </thead>
-
                     <tbody>
-                      {bookings.map(
-                        (booking) => (
-                          <tr
-                            key={
-                              booking.bookingId
-                            }
-                            className="border-b border-slate-100 transition last:border-b-0 hover:bg-slate-50/70"
-                          >
-                            <TableCell>
-                              <div className="max-w-[220px]">
-                                <p className="truncate font-semibold text-slate-900">
-                                  {booking.eventName?.trim() ||
-                                    "Unnamed event"}
-                                </p>
-
-                                <p className="mt-1 truncate text-xs text-slate-400">
-                                  {
-                                    booking.bookingId
-                                  }
-                                </p>
-                              </div>
-                            </TableCell>
-
-                            <TableCell>
-                              <span className="font-medium text-slate-800">
-                                {booking.organizerName?.trim() ||
-                                  "N/A"}
-                              </span>
-                            </TableCell>
-
-                            <TableCell>
-                              <span className="font-medium text-slate-800">
-                                {booking.vendorName?.trim() ||
-                                  "N/A"}
-                              </span>
-                            </TableCell>
-
-                            <TableCell>
-                              <div>
-                                <p className="font-medium text-slate-800">
-                                  {formatDate(
-                                    booking.eventDate,
-                                  )}
-                                </p>
-
-                                <p className="mt-1 text-xs text-slate-500">
-                                  {booking.eventTime ||
-                                    "Time not provided"}
-                                </p>
-                              </div>
-                            </TableCell>
-
-                            <TableCell>
-                              <div>
-                                <p className="font-semibold text-slate-900">
-                                  {money(
-                                    booking.amount, currencyOf(booking)
-                                  )}
-                                </p>
-
-                                <p className="mt-1 text-xs text-slate-500">
-                                  Down:{" "}
-                                  {money(
-                                    booking.downPayment, currencyOf(booking)
-                                  )}
-                                </p>
-                              </div>
-                            </TableCell>
-
-                            <TableCell>
-                              <div>
-                                <p className="font-semibold text-slate-900">
-                                  {money(
-                                    booking.remaining, currencyOf(booking)
-                                  )}
-                                </p>
-
-                                <p className="mt-1 text-xs text-slate-500">
-                                  Vendor net:{" "}
-                                  {money(
-                                    booking.vendorNet, currencyOf(booking)
-                                  )}
-                                </p>
-                              </div>
-                            </TableCell>
-
-                            <TableCell>
-                              <span
-                                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold capitalize ${statusClass(
-                                  booking.bookingStatus,
-                                )}`}
-                              >
-                                {(
-                                  booking.bookingStatus ||
-                                  "unknown"
-                                ).replaceAll(
-                                  "_",
-                                  " ",
-                                )}
-                              </span>
-                            </TableCell>
-
-                            <TableCell>
-                              <span
-                                className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${paymentStatusClass(
-                                  booking.paymentStatus,
-                                )}`}
-                              >
-                                {(
-                                  booking.paymentStatus ||
-                                  "Not available"
-                                ).replaceAll(
-                                  "_",
-                                  " ",
-                                )}
-                              </span>
-                            </TableCell>
-
-                            <TableCell>
-                              <span className="text-sm font-medium text-slate-700">
-                                {booking.payoutStatus ||
-                                  "Not created"}
-                              </span>
-                            </TableCell>
-
-                            <TableCell>
-                              <Link
-                                href={`/bookings/${booking.bookingId}`}
-                                className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white"
-                              >
-                                View details
-                              </Link>
-                            </TableCell>
-                          </tr>
-                        ),
-                      )}
+                      {bookings.map((booking) => (
+                        <tr key={booking.orderId} className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70">
+                          <TableCell><span className="whitespace-normal font-semibold">{booking.eventName || "N/A"}</span></TableCell>
+                          <TableCell>{booking.organizerName || "N/A"}</TableCell>
+                          <TableCell>{booking.packageCount}</TableCell>
+                          <TableCell>{bookingDateTime(booking.createdAt, booking.timeZone)}</TableCell>
+                          <TableCell>
+                            {booking.eventStartDateTime
+                              ? bookingDateTime(booking.eventStartDateTime, booking.timeZone)
+                              : <>{bookingDate(booking.eventDate)} · {formatEventTime(booking.eventTime)}</>}
+                          </TableCell>
+                          <TableCell>{eventDurationLabel(booking)}</TableCell>
+                          <TableCell>
+                            <div>{booking.completed} completed · {booking.remaining} remaining</div>
+                            {booking.cancelled > 0 && <div>{booking.cancelled} cancelled</div>}
+                            {booking.closed > 0 && <div>{booking.closed} closed</div>}
+                          </TableCell>
+                          <TableCell>
+                            <Link
+                              href={`/bookings/orders/${booking.orderId}`}
+                              className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white"
+                            >
+                              View details
+                            </Link>
+                          </TableCell>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
@@ -687,7 +482,7 @@ function TableHead({
   children: React.ReactNode;
 }) {
   return (
-    <th className="whitespace-nowrap px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">
+    <th scope="col" className="px-4 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">
       {children}
     </th>
   );
@@ -699,7 +494,7 @@ function TableCell({
   children: React.ReactNode;
 }) {
   return (
-    <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-700">
+    <td className="px-4 py-4 text-sm text-slate-700">
       {children}
     </td>
   );

@@ -332,3 +332,5 @@ VendorOrderSchema.index({
     eventStartDateTime: 1,
     eventEndDateTime: 1,
 });
+
+VendorOrderSchema.index({ orderId: 1 });

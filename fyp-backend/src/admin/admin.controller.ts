@@ -233,6 +233,21 @@ reviewVendorProfile(
   // GET /admin/bookings/:id
   // ============================================================
 
+  @Get('booking-orders')
+  getBookingOrders(
+    @Query('filter') filter?: string,
+    @Query('limit') limit = 20,
+    @Query('skip') skip = 0,
+  ) {
+    return this.adminService.getBookingOrders(filter, limit, skip);
+  }
+
+  @Get('booking-orders/:id')
+  getBookingOrder(@Param('id') orderId: string) {
+    this.validateObjectId(orderId, 'order');
+    return this.adminService.getBookingOrder(orderId);
+  }
+
     @Get('bookings/:id')
   getBookingDetail(
     @Param('id') vendorOrderId: string,

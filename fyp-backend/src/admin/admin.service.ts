@@ -9,7 +9,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, PipelineStage } from 'mongoose';
 
 import { VendorOrder } from 'src/schemas/vendor-order.schema';
 import { Order } from 'src/schemas/order.schema';
@@ -197,12 +197,156 @@ export class AdminService {
     // ADMIN BOOKINGS
     // ============================================================
 
+    private async bookingFilter(filter?: string): Promise<Record<string, unknown>> {
+        if (filter === 'Refunded') {
+            const ids = await this.refundModel.find({ status: 'PAID' }).distinct('vendorOrderId');
+            return { _id: { $in: ids } };
+        }
+        if (filter === 'Payout Pending') {
+            const ids = await this.payoutModel.find({ status: { $in: ['PENDING', 'PROCESSING'] } })
+                .distinct('vendorOrderId');
+            return { _id: { $in: ids } };
+        }
+        if (typeof filter === 'string' && Object.prototype.hasOwnProperty.call(BOOKING_STATUS_FILTERS, filter)) {
+            return BOOKING_STATUS_FILTERS[filter];
+        }
+        return {};
+    }
+
+    async getBookingOrders(filter?: string, limit = 20, skip = 0) {
+        const safeLimit = Math.min(Math.max(Math.trunc(Number(limit)) || 20, 1), 100);
+        const safeSkip = Number(skip);
+        if (!Number.isSafeInteger(safeSkip) || safeSkip < 0) {
+            throw new BadRequestException('Invalid booking offset.');
+        }
+        const query = await this.bookingFilter(filter);
+        const from = this.vendorOrderModel.collection.name;
+        const pipeline: PipelineStage[] = [
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $lookup: {
+                from, localField: 'vendorOrders', foreignField: '_id', as: 'referencedPackages',
+                pipeline: [{ $project: { _id: 1 } }],
+            } },
+            { $lookup: {
+                from, localField: '_id', foreignField: 'orderId', as: 'linkedPackages',
+                pipeline: [{ $project: { _id: 1 } }],
+            } },
+            { $set: { packageIds: {
+                $setUnion: ['$referencedPackages._id', '$linkedPackages._id'],
+            } } },
+            { $lookup: {
+                from, localField: 'packageIds', foreignField: '_id', as: 'matches',
+                pipeline: [{ $match: query }, { $limit: 1 }, { $project: { _id: 1 } }],
+            } },
+            { $match: { 'matches.0': { $exists: true } } },
+            { $skip: safeSkip },
+            { $limit: safeLimit },
+            { $lookup: {
+                from, localField: 'packageIds', foreignField: '_id', as: 'packages',
+                pipeline: [{ $project: { status: 1, replacementOutcome: 1, bookingChatTimeZone: 1 } }],
+            } },
+            { $project: {
+                eventName: 1, organizerId: 1, eventCityId: 1, createdAt: 1, eventDate: 1,
+                eventTime: 1, eventStartDateTime: 1, eventEndDateTime: 1,
+                eventDurationMinutes: 1, eventDuration: 1, packages: 1,
+            } },
+        ];
+
+        const rows = await this.orderModel.aggregate<Order & {
+            createdAt?: Date;
+            eventDuration?: string | number;
+            packages: Pick<VendorOrder, 'status' | 'replacementOutcome' | 'bookingChatTimeZone'>[];
+        }>(pipeline);
+        await this.orderModel.populate(rows, [
+            { path: 'organizerId', select: 'name' },
+            { path: 'eventCityId', select: 'timeZone' },
+        ]);
+
+        return rows.map(({ packages, organizerId, eventCityId, _id, ...event }) => {
+            const completed = packages.filter(item => item.status === 'completed').length;
+            const cancelled = packages.filter(item =>
+                item.status === 'cancelled' || item.status === 'cancelled_by_vendor').length;
+            const closed = packages.filter(item =>
+                item.status === 'rejected' || item.status === 'expired' ||
+                (item.status === 'pending' && item.replacementOutcome === 'NO_LONGER_ASSIGNED')).length;
+
+            return {
+                ...event,
+                orderId: String(_id),
+                organizerName: (organizerId as unknown as { name?: string } | null)?.name,
+                timeZone: (eventCityId as unknown as { timeZone?: string } | null)?.timeZone ||
+                    packages.find(item => item.bookingChatTimeZone)?.bookingChatTimeZone,
+                packageCount: packages.length,
+                completed,
+                remaining: packages.length - completed - cancelled - closed,
+                cancelled,
+                closed,
+            };
+        });
+    }
+
+    async getBookingOrder(orderId: string) {
+        const order = await this.orderModel.findById(orderId)
+            .select('eventName organizerId eventCityId vendorOrders')
+            .populate<{ organizerId: { name?: string } | null }>('organizerId', 'name')
+            .populate<{ eventCityId: { timeZone?: string } | null }>('eventCityId', 'timeZone')
+            .lean();
+        if (!order) throw new NotFoundException('Booking order not found.');
+
+        const bookings = await this.vendorOrderModel.find({
+            $or: [{ orderId: order._id }, { _id: { $in: order.vendorOrders ?? [] } }],
+        }).select('vendorId serviceName status paymentStatus bookingType bookingChatTimeZone delivery.timeZone eventStartDateTime eventEndDateTime vendorScheduleProposal')
+            .populate<{ vendorId: { name?: string; contactDetails?: { brandName?: string } } | null }>(
+                'vendorId', 'name contactDetails.brandName',
+            ).sort({ createdAt: 1, _id: 1 }).lean();
+
+        const payouts = await this.payoutModel.find({
+            vendorOrderId: { $in: bookings.map(booking => booking._id) },
+        }).select('vendorOrderId status').sort({ createdAt: -1, _id: -1 }).lean();
+        const payoutByBooking = new Map<string, string>();
+        for (const payout of payouts) {
+            const id = String(payout.vendorOrderId);
+            if (!payoutByBooking.has(id)) payoutByBooking.set(id, payout.status);
+        }
+
+        // A vendor proposal is stored on one package, with slots for every affected package.
+        const proposedSlots = new Map(bookings.flatMap(({ vendorScheduleProposal }) =>
+            vendorScheduleProposal?.status === 'PENDING'
+                ? (vendorScheduleProposal.slots ?? []).map(slot => [String(slot.bookingId), slot] as const)
+                : [],
+        ));
+
+        return {
+            orderId: String(order._id),
+            eventName: order.eventName,
+            organizerName: order.organizerId?.name,
+            packages: bookings.map(booking => {
+                const id = String(booking._id);
+                const proposal = booking.status === 'pending' ? proposedSlots.get(id) : undefined;
+                return {
+                    bookingId: id,
+                    packageName: booking.serviceName,
+                    vendorName: booking.vendorId?.contactDetails?.brandName || booking.vendorId?.name,
+                    bookingStatus: booking.status,
+                    paymentStatus: booking.paymentStatus,
+                    payoutStatus: payoutByBooking.get(id),
+                    bookingType: booking.bookingType,
+                    timeZone: booking.bookingChatTimeZone || booking.delivery?.timeZone || order.eventCityId?.timeZone,
+                    serviceStart: booking.eventStartDateTime,
+                    serviceEnd: booking.eventEndDateTime,
+                    proposedStart: proposal?.proposedStart,
+                    proposedEnd: proposal?.proposedEnd,
+                };
+            }),
+        };
+    }
+
     async getBookings(
         filter?: string,
         limit = 20,
         skip = 0,
     ): Promise<AdminBookingRow[]> {
-        const query: any = {};
+        const query = await this.bookingFilter(filter);
 
         const safeLimit = Math.min(
             Math.max(
@@ -216,60 +360,6 @@ export class AdminService {
             Number(skip) || 0,
             0,
         );
-
-        if (
-            filter &&
-            filter !== 'All'
-        ) {
-            if (
-                filter === 'Refunded'
-            ) {
-                const refundedIds =
-                    await this.refundModel
-                        .find({
-                            status: 'PAID',
-                        })
-                        .distinct(
-                            'vendorOrderId',
-                        );
-
-                query._id = {
-                    $in: refundedIds,
-                };
-            } else if (
-                filter ===
-                'Payout Pending'
-            ) {
-                const payoutPendingIds =
-                    await this.payoutModel
-                        .find({
-                            status: {
-                                $in: [
-                                    'PENDING',
-                                    'PROCESSING',
-                                ],
-                            },
-                        })
-                        .distinct(
-                            'vendorOrderId',
-                        );
-
-                query._id = {
-                    $in: payoutPendingIds,
-                };
-            } else if (
-                BOOKING_STATUS_FILTERS[
-                    filter
-                ]
-            ) {
-                Object.assign(
-                    query,
-                    BOOKING_STATUS_FILTERS[
-                        filter
-                    ],
-                );
-            }
-        }
 
         const vendorOrders =
             await this.vendorOrderModel
@@ -438,22 +528,13 @@ export class AdminService {
             return null;
         }
 
-        const order =
-            await this.orderModel
-                .findOne({
-                    vendorOrders:
-                        vendorOrder._id,
-                })
-                .populate(
-                    'organizerId',
-                    [
-                        'name',
-                        'email',
-                        'phone_number',
-                    ].join(' '),
-                )
+        const findOrder = (filter: { vendorOrders: typeof vendorOrder._id } | { _id: typeof vendorOrder.orderId }) =>
+            this.orderModel.findOne(filter)
+                .populate('organizerId', 'name email phone_number')
                 .populate({ path: 'eventCityId', select: 'name timeZone' })
                 .lean();
+        const order = await findOrder({ vendorOrders: vendorOrder._id }) ??
+            (vendorOrder.orderId ? await findOrder({ _id: vendorOrder.orderId }) : null);
 
         const payments =
             await this.paymentModel
