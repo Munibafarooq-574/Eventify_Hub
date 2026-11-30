@@ -116,11 +116,7 @@ export default function PaymentDetails({ event, fromBookingPackages }: {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {packages.map(pkg => (
                 <tr key={pkg.id} className="hover:bg-slate-50 focus-within:bg-slate-50 dark:hover:bg-slate-800 dark:focus-within:bg-slate-800">
-                  <td className="px-4 py-3">
-                    <Link href={`/bookings/${pkg.id}?from=${packageSource}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">
-                      {pkg.name || 'Package'}
-                    </Link>
-                  </td>
+                  <td className="px-4 py-3">{pkg.name || 'Package'}</td>
                   <td className="px-4 py-3">{pkg.vendorName}</td>
                   <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><Badge status={pkg.status} /><Badge status={pkg.pending > 0 ? 'PENDING' : pkg.paymentStatus} /></div></td>
                   {(['total', 'paid', 'remaining'] as const).map(field => <td key={field} className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{formatMoney(pkg[field], pkg.currency)}</td>)}
