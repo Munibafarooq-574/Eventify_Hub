@@ -1762,6 +1762,10 @@ async reviewVendorProfile(
                         'name',
                         'email',
                         'phone_number',
+                        'profileImage',
+                        'city',
+                        'clientCityId',
+                        'marketplaceCountryCode',
                         'role',
                         'isOnline',
                         'clientAccessStatus',
@@ -1772,6 +1776,7 @@ async reviewVendorProfile(
                         'updatedAt',
                     ].join(' '),
                 )
+                .populate({ path: 'clientCityId', select: 'name stateProvinceName countryName' })
                 .lean();
 
         if (!client) {
@@ -2126,6 +2131,11 @@ async reviewVendorProfile(
                     ?.trim?.() ||
                 'N/A',
 
+            profileImage: data.profileImage ?? null,
+            clientCity: data.clientCityId?.name ?? data.city ?? null,
+            clientRegion: data.clientCityId?.stateProvinceName ?? null,
+            country: data.clientCityId?.countryName ?? null,
+            marketplaceCountryCode: data.marketplaceCountryCode ?? null,
             clientAccessStatus: data.clientAccessStatus ?? 'ACTIVE',
             clientBlockReason: data.clientBlockReason ?? null,
             clientBlockedAt: data.clientBlockedAt ?? null,
