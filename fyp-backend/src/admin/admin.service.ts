@@ -983,6 +983,7 @@ export class AdminService {
                         'N/A',
 
                     city: adminVendorCity(vendor),
+                    country: vendor.businessCityId?.countryName ?? null,
 
                     brandLogo:
                         vendor
