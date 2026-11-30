@@ -893,6 +893,8 @@ export class AdminService {
                         'availabilitySettings',
 
                         'isOnline',
+                        'profileImage',
+                        'clientAccessStatus',
 
                         'lastSeen',
 
@@ -1018,10 +1020,9 @@ export class AdminService {
                                   .length
                             : 0,
 
-                    isOnline:
-                        Boolean(
-                            vendor.isOnline,
-                        ),
+                    profileImage: vendor.profileImage ?? null,
+                    accountAccessStatus: vendor.clientAccessStatus ?? 'ACTIVE',
+                    isOnline: vendor.clientAccessStatus !== 'BLOCKED' && Boolean(vendor.isOnline),
 
                     lastSeen:
                         vendor.lastSeen ||
@@ -1121,6 +1122,10 @@ export class AdminService {
                 'genericBusinessDetails',
                 'availabilitySettings',
                 'isOnline',
+                'profileImage',
+                'clientAccessStatus',
+                '+clientBlockReason',
+                'clientBlockedAt',
                 'lastSeen',
                 'createdAt',
                 'updatedAt',
@@ -1247,8 +1252,10 @@ export class AdminService {
         availabilityConfigured:
             Boolean(data.availabilitySettings),
 
-        isOnline:
-            Boolean(data.isOnline),
+        accountAccessStatus: data.clientAccessStatus ?? 'ACTIVE',
+        accountBlockReason: data.clientBlockReason ?? null,
+        accountBlockedAt: data.clientBlockedAt ?? null,
+        isOnline: data.clientAccessStatus !== 'BLOCKED' && Boolean(data.isOnline),
 
         lastSeen:
             data.lastSeen ||
@@ -1383,7 +1390,16 @@ async reviewVendorProfile(
     // Existing database role compatibility = Organizer
     // ============================================================
 
-    async setClientAccess(clientId: string, status: unknown, reason: unknown, adminId: string) {
+    setClientAccess(clientId: string, status: unknown, reason: unknown, adminId: string) {
+        return this.setAccountAccess(clientId, 'Organizer', status, reason, adminId);
+    }
+
+    setVendorAccess(vendorId: string, status: unknown, reason: unknown, adminId: string) {
+        return this.setAccountAccess(vendorId, 'Vendor', status, reason, adminId);
+    }
+
+    private async setAccountAccess(id: string, role: 'Organizer' | 'Vendor', status: unknown, reason: unknown, adminId: string) {
+        // Keep the existing persisted access fields and JWT version compatible with client accounts.
         if (status !== 'BLOCKED' && status !== 'ACTIVE') {
             throw new BadRequestException('Invalid client access status.');
         }
@@ -1391,7 +1407,7 @@ async reviewVendorProfile(
         if (status === 'BLOCKED' && (!note || note.length > 500)) {
             throw new BadRequestException('Enter a block reason of 1 to 500 characters.');
         }
-        const identity = { _id: clientId, role: 'Organizer' };
+        const identity = { _id: id, role };
         const update = status === 'BLOCKED'
             ? {
                 $set: { clientAccessStatus: status, clientBlockReason: note, clientBlockedAt: new Date(),
@@ -1405,8 +1421,8 @@ async reviewVendorProfile(
             { new: true },
         ).select('clientAccessStatus').lean();
         if (client) return { status: client.clientAccessStatus };
-        if (!await this.userModel.exists(identity)) throw new NotFoundException('Client not found.');
-        throw new BadRequestException('Client access has already changed. Refresh and try again.');
+        if (!await this.userModel.exists(identity)) throw new NotFoundException('Account not found.');
+        throw new BadRequestException('Account access has already changed. Refresh and try again.');
     }
 
     async getClients(

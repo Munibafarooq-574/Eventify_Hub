@@ -3,8 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
-export default function ClientAccessControl({ clientId, blocked, reason, blockedAt }: {
+export default function ClientAccessControl({ clientId, blocked, reason, blockedAt, account = 'client' }: {
   clientId: string;
+  account?: 'client' | 'vendor';
   blocked: boolean;
   reason?: string | null;
   blockedAt?: string | null;
@@ -20,16 +21,16 @@ export default function ClientAccessControl({ clientId, blocked, reason, blocked
     setSaving(true);
     setError('');
     try {
-      const response = await fetch(`/api/admin/clients/${clientId}/access`, {
+      const response = await fetch(`/api/admin/${account}s/${clientId}/access`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: blocked ? 'ACTIVE' : 'BLOCKED', reason: note.trim() }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : 'Unable to update client access.');
+      if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : 'Unable to update account access.');
       router.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Unable to update client access.');
+      setError(failure instanceof Error ? failure.message : 'Unable to update account access.');
       setSaving(false);
     }
   }
@@ -49,13 +50,13 @@ export default function ClientAccessControl({ clientId, blocked, reason, blocked
         </div>
         {!editing && <button type="button" onClick={() => setEditing(true)}
           className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
-          {blocked ? 'Unblock client' : 'Block client'}
+          {blocked ? `Unblock ${account}` : `Block ${account}`}
         </button>}
       </div>
       {editing && <form onSubmit={submit} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-        {blocked ? <p className="text-sm text-slate-600">Restore sign-in access for this client?</p> : (
+        {blocked ? <p className="text-sm text-slate-600">Restore sign-in access for this {account}?</p> : (
           <label className="block max-w-xl text-sm font-medium">
-            Reason shown to the client
+            Reason shown to the {account}
             <textarea required rows={3} maxLength={500} value={note} disabled={saving}
               onChange={event => setNote(event.target.value)}
               className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" />

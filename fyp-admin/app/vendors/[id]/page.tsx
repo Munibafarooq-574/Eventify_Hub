@@ -1,6 +1,7 @@
 import { currencySymbol, currencyOf } from '@/lib/currency';
 // fyp-admin/app/vendors/[id]/page.tsx
 
+import ClientAccessControl from "@/components/ClientAccessControl";
 import Link from "next/link";
 import {
   notFound,
@@ -76,6 +77,9 @@ accountProfileImage: string | null;
   > | null;
   availabilityConfigured: boolean;
   isOnline: boolean;
+  accountAccessStatus?: 'ACTIVE' | 'BLOCKED';
+  accountBlockReason?: string | null;
+  accountBlockedAt?: string | null;
   lastSeen: string | null;
   profileComplete: boolean;
   approvalStatus?: VendorApprovalStatus;
@@ -433,6 +437,9 @@ export default async function VendorDetailPage({
           </header>
 
           <div className="mx-auto max-w-[1400px] space-y-6 p-5 sm:p-8">
+            <ClientAccessControl key={vendor.accountAccessStatus ?? 'ACTIVE'} account="vendor"
+              clientId={vendor.vendorId} blocked={vendor.accountAccessStatus === 'BLOCKED'}
+              reason={vendor.accountBlockReason} blockedAt={vendor.accountBlockedAt ? formatDateTime(vendor.accountBlockedAt) : null} />
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
                 <div>
