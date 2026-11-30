@@ -128,6 +128,7 @@ type PageProps = {
   params: Promise<{
     id: string;
   }>;
+  searchParams: Promise<{ from?: string | string[] }>;
 };
 
 const money = (value?: number | null, currency?: unknown) =>
@@ -212,6 +213,7 @@ const statusClass = (status?: string | null) => {
 
 export default async function BookingDetailsPage({
   params,
+  searchParams,
 }: PageProps) {
   const { id } = await params;
 
@@ -253,6 +255,13 @@ export default async function BookingDetailsPage({
 
   const vendorOrder = data.vendorOrder;
   const order = data.order;
+  const { from } = await searchParams;
+  const fromPaymentPackages = from === 'payment-packages' || from === 'payment-packages-from-bookings';
+  const backHref = !order?._id ? '/bookings' : fromPaymentPackages
+    ? `/payments/${order._id}${from === 'payment-packages-from-bookings' ? '?from=booking-packages' : ''}`
+    : `/bookings/orders/${order._id}`;
+  const backLabel = !order?._id ? 'Back to bookings' : fromPaymentPackages
+    ? 'Back to payment packages' : 'Back to booking packages';
   const eventTimeZone = typeof order?.eventCityId === 'object' ? order.eventCityId?.timeZone || 'UTC' : 'UTC';
   const formatDateTime = (value?: string | null, zone = eventTimeZone) => formatInTimeZone(value, zone);
 
@@ -286,10 +295,10 @@ export default async function BookingDetailsPage({
             <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
               <div>
                 <Link
-                  href={order?._id ? `/bookings/orders/${order._id}` : "/bookings"}
+                  href={backHref}
                   className="text-sm font-semibold text-slate-500 transition hover:text-slate-900"
                 >
-                  {order?._id ? "← Back to packages" : "← Back to bookings"}
+                  ← {backLabel}
                 </Link>
 
                 <h2 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">

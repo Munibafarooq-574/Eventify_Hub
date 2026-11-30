@@ -100,7 +100,7 @@ export default async function BookingOrderPage({ params }: { params: Promise<{ i
                         <td className="capitalize">{statusLabel(item.bookingStatus)}</td>
                         <td>
                           <div className="capitalize">{statusLabel(item.paymentStatus)}</div>
-                          <Link href={`/payments/${order.orderId}`} className="mt-1 inline-block font-medium text-indigo-800 hover:underline">
+                          <Link href={`/payments/${order.orderId}?from=booking-packages`} className="mt-1 inline-block font-medium text-indigo-800 hover:underline">
                             View booking payment
                           </Link>
                         </td>

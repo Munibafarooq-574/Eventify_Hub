@@ -26,7 +26,11 @@ function Badge({ status }: { status: string }) {
   return <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${color}`}>{labels[key] || readable(status) || 'Unknown'}</span>;
 }
 
-export default function PaymentDetails({ event }: { event: BookingPaymentDetails }) {
+export default function PaymentDetails({ event, fromBookingPackages }: {
+  event: BookingPaymentDetails;
+  fromBookingPackages: boolean;
+}) {
+  const packageSource = fromBookingPackages ? 'payment-packages-from-bookings' : 'payment-packages';
   const [tab, setTab] = useState<'packages' | 'transactions'>('packages');
   const [packageId, setPackageId] = useState<string>();
   const drawer = useRef<HTMLDialogElement>(null);
@@ -103,9 +107,9 @@ export default function PaymentDetails({ event }: { event: BookingPaymentDetails
 
       {tab === 'packages' ? (
         <div className={`${panel} overflow-x-auto`}>
-          <table className="w-full min-w-[780px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className={`bg-slate-50 dark:bg-slate-800 ${muted}`}>
-              <tr>{['Package', 'Vendor', 'Status', 'Total', 'Paid', 'Remaining', 'Booking'].map((heading, index) => (
+              <tr>{['Package', 'Vendor', 'Status', 'Total', 'Paid', 'Remaining', 'Booking', 'Payment breakdown'].map((heading, index) => (
                 <th key={heading} scope="col" className={`px-4 py-3 ${index >= 3 && index <= 5 ? 'text-right' : ''}`}>{heading}</th>
               ))}</tr>
             </thead>
@@ -113,7 +117,7 @@ export default function PaymentDetails({ event }: { event: BookingPaymentDetails
               {packages.map(pkg => (
                 <tr key={pkg.id} className="hover:bg-slate-50 focus-within:bg-slate-50 dark:hover:bg-slate-800 dark:focus-within:bg-slate-800">
                   <td className="px-4 py-3">
-                    <Link href={`/bookings/${pkg.id}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">
+                    <Link href={`/bookings/${pkg.id}?from=${packageSource}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">
                       {pkg.name || 'Package'}
                     </Link>
                   </td>
@@ -121,19 +125,21 @@ export default function PaymentDetails({ event }: { event: BookingPaymentDetails
                   <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><Badge status={pkg.status} /><Badge status={pkg.pending > 0 ? 'PENDING' : pkg.paymentStatus} /></div></td>
                   {(['total', 'paid', 'remaining'] as const).map(field => <td key={field} className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums">{formatMoney(pkg[field], pkg.currency)}</td>)}
                   <td className="px-4 py-3">
-                    <Link href={`/bookings/${pkg.id}`} aria-label={`View package details for ${pkg.name}`}
+                    <Link href={`/bookings/${pkg.id}?from=${packageSource}`} aria-label={`View package details for ${pkg.name}`}
                       className={`${control} whitespace-nowrap`}>
                       View details
                     </Link>
-                    <button type="button" aria-haspopup="dialog" aria-label={`Payment breakdown for ${pkg.name}`}
-                      className="mt-1 block whitespace-nowrap text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+                  </td>
+                  <td className="px-4 py-3">
+                    <button type="button" aria-haspopup="dialog" aria-label={`View payment breakdown for ${pkg.name}`}
+                      className={`${control} whitespace-nowrap`}
                       onClick={e => { trigger.current = e.currentTarget; setPackageId(pkg.id); }}>
-                      Payment breakdown
+                      View breakdown
                     </button>
                   </td>
                 </tr>
               ))}
-              {packages.length === 0 && <tr><td colSpan={7} className={`px-4 py-5 ${muted}`}>No packages recorded.</td></tr>}
+              {packages.length === 0 && <tr><td colSpan={8} className={`px-4 py-5 ${muted}`}>No packages recorded.</td></tr>}
             </tbody>
           </table>
         </div>
