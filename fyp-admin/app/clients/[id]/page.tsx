@@ -260,7 +260,7 @@ export default async function ClientDetailPage({
     ['Email', client.email],
     ['Phone', client.phoneNumber],
     ['Country', country],
-    ['City', [client.clientCity, client.clientRegion].filter(Boolean).join(', ')],
+    ...(client.clientCity?.trim() ? [['City', [client.clientCity.trim(), client.clientRegion?.trim()].filter(Boolean).join(', ')]] : []),
     ['Joined', formatDate(client.createdAt)],
   ];
   const activity = [
