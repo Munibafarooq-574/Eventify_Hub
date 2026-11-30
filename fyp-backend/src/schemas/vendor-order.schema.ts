@@ -39,6 +39,9 @@ export class LaterTimeRequest {
     requestedAt: Date;
     @Prop({ type: Date })
     suggestedEventStart?: Date;
+    @Prop({ type: Date }) originalEventStart?: Date;
+    @Prop({ type: Date }) originalEventEnd?: Date;
+    @Prop({ type: Date }) suggestedEventEnd?: Date;
     @Prop({ type: Boolean, default: false })
     clientAcceptedSuggestion?: boolean;
     @Prop({ type: Date })
@@ -107,6 +110,9 @@ export class VendorOrder extends Document {
 
     @Prop({ type: SchemaFactory.createForClass(VendorScheduleProposal) })
     vendorScheduleProposal?: VendorScheduleProposal;
+
+    @Prop({ type: [SchemaFactory.createForClass(VendorScheduleProposal)], default: undefined })
+    vendorScheduleProposalHistory?: VendorScheduleProposal[];
 
     // Server-generated once at booking creation. Absent on legacy bookings.
     // Acceptance, payment and rescheduling must not replace these terms.
