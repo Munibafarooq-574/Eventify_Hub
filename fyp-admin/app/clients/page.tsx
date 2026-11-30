@@ -2,6 +2,7 @@ import { formatMoney } from '@/lib/currency';
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import ClientAvatar from "@/components/ClientAvatar";
 import AdminSidebar from "@/components/AdminSidebar";
 import ClientsAutoRefresh from "@/components/ClientsAutoRefresh";
 import { getAdminToken } from "@/lib/auth";
@@ -15,6 +16,7 @@ type ClientRow = {
   name: string;
   email: string;
   phoneNumber: string;
+  profileImage?: string | null;
   isOnline: boolean;
   clientAccessStatus?: 'ACTIVE' | 'BLOCKED';
   lastSeen: string | null;
@@ -84,14 +86,6 @@ function formatDateTime(value?: string | null) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
-}
-
-function formatCurrency(value?: number) {
-  return new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
-    maximumFractionDigits: 0,
-  }).format(Number(value || 0));
 }
 
 function clientsUrl(search: string, page: number) {
@@ -210,12 +204,13 @@ export default async function ClientsPage({
       0,
     );
 
-  const visibleBookingValue =
-    clients.reduce(
-      (sum, client) =>
-        sum + Number(client.totalSpent || 0),
-      0,
-    );
+  const visibleBookingValue = clients.reduce(
+    (totals, client) => ({
+      pkr: totals.pkr + client.totalSpent,
+      usd: totals.usd + (client.totalSpentUSD ?? 0),
+    }),
+    { pkr: 0, usd: 0 },
+  );
 
   const onlineCount =
     clients.filter(
@@ -329,38 +324,46 @@ export default async function ClientsPage({
             {/* CLIENT TABLE */}
             <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[960px] divide-y divide-slate-200 text-left">
+                <table className="w-full min-w-[1100px] divide-y divide-slate-200 text-left">
                   <thead className="bg-slate-50">
                     <tr>
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Client
                       </th>
 
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Phone
                       </th>
 
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right whitespace-nowrap">
                         Events
                       </th>
 
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right whitespace-nowrap">
+                        Completed
+                      </th>
+
+                      <th scope="col" className="whitespace-nowrap px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Vendor Bookings
                       </th>
 
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 text-right whitespace-nowrap">
                         Booking Value
                       </th>
 
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Activity
                       </th>
 
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Joined
                       </th>
 
-                      <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Account status
+                      </th>
+
+                      <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Action
                       </th>
                     </tr>
@@ -374,9 +377,8 @@ export default async function ClientsPage({
                       >
                         <td className="px-4 py-3">
                           <div className="flex min-w-[190px] items-center gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-700">
-                              {initials(client.name)}
-                            </div>
+                            <ClientAvatar key={client.profileImage || client.clientId}
+                              url={client.profileImage} initials={initials(client.name)} />
 
                             <div className="min-w-0">
                               <p className="truncate font-semibold">
@@ -394,40 +396,29 @@ export default async function ClientsPage({
                           {client.phoneNumber}
                         </td>
 
-                        <td className="px-4 py-3">
-                          <div className="text-sm font-semibold">
-                            {client.totalEvents}
-                          </div>
-
-                          <div className="mt-1 text-xs text-slate-500">
-                            {client.completedEvents} completed
-                          </div>
+                        <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
+                          {client.totalEvents}
                         </td>
-
-                        <td className="px-4 py-3 text-sm font-semibold">
+                        <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
+                          {client.completedEvents}
+                        </td>
+                        <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
                           {client.totalVendorBookings}
                         </td>
-
-                        <td className="px-4 py-3">
-                          <p className="text-sm font-semibold">
-                            {formatCurrency(client.totalSpent)}{client.totalSpentUSD ? ' · ' + formatMoney(client.totalSpentUSD, 'USD') : ''}
-                          </p>
-
-                          <p className="mt-1 text-xs text-slate-400">
-                            Event/order value
-                          </p>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold tabular-nums">
+                          <BookingValue pkr={client.totalSpent} usd={client.totalSpentUSD ?? 0} />
                         </td>
 
                         <td className="px-4 py-3">
                           <div className="flex flex-col gap-1">
                             <span
                               className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                client.clientAccessStatus === "BLOCKED" ? "bg-red-100 text-red-800" : client.isOnline
+                                client.isOnline
                                   ? "bg-emerald-100 text-emerald-700"
                                   : "bg-slate-100 text-slate-600"
                               }`}
                             >
-                              {client.clientAccessStatus === "BLOCKED" ? "Blocked" : client.isOnline ? "Online" : "Offline"}
+                              {client.isOnline ? "Online" : "Offline"}
                             </span>
 
                             {client.clientAccessStatus !== "BLOCKED" && !client.isOnline &&
@@ -449,10 +440,15 @@ export default async function ClientsPage({
                           </div>
                         </td>
 
-                        <td className="px-4 py-3 text-sm text-slate-600">
+                        <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
                           {formatDate(client.createdAt)}
                         </td>
 
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${client.clientAccessStatus === "BLOCKED" ? "bg-red-100 text-red-800" : "bg-emerald-100 text-emerald-800"}`}>
+                            {client.clientAccessStatus === "BLOCKED" ? "Blocked" : "Active"}
+                          </span>
+                        </td>
                         <td className="px-4 py-3">
                           <Link
                             href={`/clients/${encodeURIComponent(
@@ -469,7 +465,7 @@ export default async function ClientsPage({
                     {clients.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={8}
+                          colSpan={10}
                           className="px-5 py-16 text-center"
                         >
                           <p className="font-semibold text-slate-700">
@@ -496,12 +492,10 @@ export default async function ClientsPage({
                     </span>
                   </p>
 
-                  <p className="mt-1 text-xs text-slate-400">
-                    Visible booking value:{" "}
-                    {formatCurrency(
-                      visibleBookingValue,
-                    )}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-slate-500">
+                    <span>Booking value on this page</span>
+                    <BookingValue {...visibleBookingValue} />
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -542,6 +536,15 @@ export default async function ClientsPage({
           </div>
         </main>
       </div>
+    </div>
+  );
+}
+function BookingValue({ pkr, usd }: { pkr: number; usd: number }) {
+  if (pkr === 0 && usd === 0) return <span aria-label="No booking value">—</span>;
+  return (
+    <div className="space-y-0.5 whitespace-nowrap tabular-nums">
+      {pkr !== 0 && <div>{formatMoney(pkr, 'PKR')}</div>}
+      {usd !== 0 && <div>{formatMoney(usd, 'USD')}</div>}
     </div>
   );
 }
