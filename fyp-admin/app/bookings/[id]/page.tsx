@@ -1,6 +1,7 @@
 import { currencySymbol, currencyOf } from '@/lib/currency';
 import { eventDurationLabel, formatEventTime, serviceTimingRows } from '@/lib/booking-time';
 import Link from "next/link";
+import { refundListParams, refundsUrl, type RefundListParams } from "@/lib/refund-list";
 import RescheduleHistory, { type ScheduleChange } from "./RescheduleHistory";
 import BookingPolicySnapshot, { type SavedBookingPolicy } from "@/components/BookingPolicySnapshot";
 import { notFound, redirect } from "next/navigation";
@@ -129,7 +130,7 @@ type PageProps = {
   params: Promise<{
     id: string;
   }>;
-  searchParams: Promise<{ from?: string | string[]; client?: string | string[]; event?: string | string[]; status?: string | string[] }>;
+  searchParams: Promise<{ from?: string | string[]; client?: string | string[]; event?: string | string[]; } & RefundListParams>;
 };
 
 const money = (value?: number | null, currency?: unknown) =>
@@ -256,13 +257,12 @@ export default async function BookingDetailsPage({
 
   const vendorOrder = data.vendorOrder;
   const order = data.order;
-  const { from, client: sourceClient, event: sourceEvent, status: refundStatus } = await searchParams;
+  const source = await searchParams;
+  const { from, client: sourceClient, event: sourceEvent } = source;
   const clientHistoryHref = from === 'client-history' && typeof sourceClient === 'string' && /^[a-f\d]{24}$/i.test(sourceClient)
     && sourceClient === order?.organizerId?._id && typeof sourceEvent === 'string' && sourceEvent === order?._id
     ? `/clients/${sourceClient}?event=${sourceEvent}#event-${sourceEvent}` : null;
-  const refundStatusValid = typeof refundStatus === 'string' &&
-    ['PENDING', 'PROCESSING', 'REFUNDED', 'REJECTED', 'NO_REFUND_DUE'].includes(refundStatus);
-  const refundsHref = from === 'refunds' ? (refundStatusValid ? `/refunds?status=${refundStatus}` : '/refunds') : null;
+  const refundsHref = from === 'refunds' ? refundsUrl(refundListParams(source)) : null;
   const fromPaymentPackages = from === 'payment-packages' || from === 'payment-packages-from-bookings';
   const backHref = !order?._id ? '/bookings' : fromPaymentPackages
     ? `/payments/${order._id}${from === 'payment-packages-from-bookings' ? '?from=booking-packages' : ''}`
