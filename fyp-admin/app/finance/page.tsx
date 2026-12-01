@@ -197,15 +197,7 @@ const thisYearUrl =
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
-      <form method="GET" className="mb-4 flex items-center gap-3 p-4">
-        <label htmlFor="finance-currency">Currency</label>
-        <select id="finance-currency" name="currency" defaultValue={currency} className="rounded border p-2">
-          <option value="PKR">Pakistan · PKR</option><option value="USD">USA · USD</option>
-        </select>
-        {from && <input type="hidden" name="from" value={from} />}
-        {to && <input type="hidden" name="to" value={to} />}
-        <button type="submit" className="rounded bg-purple-800 px-4 py-2 text-white">Apply</button>
-      </form>
+
 
         <div className="flex min-h-screen flex-col lg:flex-row">
            <div className="lg:flex lg:w-72 lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white">
@@ -220,7 +212,7 @@ const thisYearUrl =
           {/* HEADER */}
 
           <header className="border-b border-slate-200 bg-white px-5 py-5 sm:px-8 lg:px-10">
-            <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-slate-500">
                   Finance
@@ -230,6 +222,16 @@ const thisYearUrl =
                   Finance Overview
                 </h2>
               </div>
+
+              <form method="GET" className="flex flex-wrap items-center gap-3">
+                <label htmlFor="finance-currency">Currency</label>
+                <select id="finance-currency" name="currency" defaultValue={currency} className="rounded border p-2">
+                  <option value="PKR">Pakistan · PKR</option><option value="USD">USA · USD</option>
+                </select>
+                {from && <input type="hidden" name="from" value={from} />}
+                {to && <input type="hidden" name="to" value={to} />}
+                <button type="submit" className="rounded bg-purple-800 px-4 py-2 text-white">Apply</button>
+              </form>
             </div>
           </header>
 
@@ -450,7 +452,8 @@ const thisYearUrl =
   </p>
 
   <div className="mt-5 overflow-x-auto">
-    <table className="w-full text-left text-sm">
+    <div className="admin-table-region admin-table-compact">
+      <table className="admin-adaptive-table w-full text-left text-sm">
       <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
         <tr>
           <th className="px-4 py-3 font-semibold">Plan</th>
@@ -472,15 +475,15 @@ const thisYearUrl =
           ] as const
         ).map(([plan, stats]) => (
           <tr key={plan}>
-            <td className="px-4 py-4 font-medium text-slate-900">
+            <td data-label="Plan" className="px-4 py-4 font-medium text-slate-900">
               {plan}
             </td>
 
-            <td className="px-4 py-4 text-right text-slate-700">
+            <td data-label="Paid transactions" className="px-4 py-4 text-right text-slate-700">
               {stats.paidTransactions.toLocaleString("en-PK")}
             </td>
 
-            <td className="px-4 py-4 text-right font-semibold text-slate-900">
+            <td data-label="Revenue" className="px-4 py-4 text-right font-semibold text-slate-900">
               {formatAmount(stats.revenue)}
             </td>
           </tr>
@@ -489,11 +492,11 @@ const thisYearUrl =
 
       <tfoot className="border-t-2 border-slate-200 bg-slate-50">
         <tr>
-          <td className="px-4 py-4 font-bold text-slate-900">
+          <td data-label="Plan" className="px-4 py-4 font-bold text-slate-900">
             Total
           </td>
 
-          <td className="px-4 py-4 text-right font-bold text-slate-900">
+          <td data-label="Paid transactions" className="px-4 py-4 text-right font-bold text-slate-900">
             {(
               data.subscriptionRevenueByPlan.basic.paidTransactions +
               data.subscriptionRevenueByPlan.growth.paidTransactions +
@@ -501,7 +504,7 @@ const thisYearUrl =
             ).toLocaleString("en-PK")}
           </td>
 
-          <td className="px-4 py-4 text-right font-bold text-slate-900">
+          <td data-label="Revenue" className="px-4 py-4 text-right font-bold text-slate-900">
             {formatAmount(
               data.subscriptionRevenueByPlan.basic.revenue +
                 data.subscriptionRevenueByPlan.growth.revenue +
@@ -510,7 +513,8 @@ const thisYearUrl =
           </td>
         </tr>
       </tfoot>
-    </table>
+      </table>
+    </div>
   </div>
 </section>
             {/* BOOKING REFUNDS */}

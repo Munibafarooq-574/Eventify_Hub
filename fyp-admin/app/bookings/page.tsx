@@ -222,7 +222,7 @@ export default async function BookingsPage({
 
         <section className="min-w-0 flex-1">
           <header className="border-b border-slate-200 bg-white px-5 py-5 md:px-8">
-            <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-slate-500">
                   Booking Management
@@ -351,7 +351,8 @@ export default async function BookingsPage({
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[960px] text-left">
+                  <div className="admin-table-region admin-table-wide">
+                    <table className="admin-adaptive-table w-full text-left">
                     <thead className="bg-slate-50">
                       <tr className="border-b border-slate-200">
                         <TableHead>Event name</TableHead>
@@ -367,22 +368,22 @@ export default async function BookingsPage({
                     <tbody>
                       {bookings.map((booking) => (
                         <tr key={booking.orderId} className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70">
-                          <TableCell><span className="whitespace-normal font-semibold">{booking.eventName || "N/A"}</span></TableCell>
-                          <TableCell>{booking.organizerName || "N/A"}</TableCell>
-                          <TableCell>{booking.packageCount}</TableCell>
-                          <TableCell>{bookingDateTime(booking.createdAt, booking.timeZone)}</TableCell>
-                          <TableCell>
+                          <TableCell label="Event name"><span className="whitespace-normal font-semibold">{booking.eventName || "N/A"}</span></TableCell>
+                          <TableCell label="Client">{booking.organizerName || "N/A"}</TableCell>
+                          <TableCell label="Packages">{booking.packageCount}</TableCell>
+                          <TableCell label="Created at">{bookingDateTime(booking.createdAt, booking.timeZone)}</TableCell>
+                          <TableCell label="Booking date & time">
                             {booking.eventStartDateTime
                               ? bookingDateTime(booking.eventStartDateTime, booking.timeZone)
                               : <>{bookingDate(booking.eventDate)} · {formatEventTime(booking.eventTime)}</>}
                           </TableCell>
-                          <TableCell>{eventDurationLabel(booking)}</TableCell>
-                          <TableCell>
+                          <TableCell label="Event duration">{eventDurationLabel(booking)}</TableCell>
+                          <TableCell label="Booking status">
                             <div>{booking.completed} completed · {booking.remaining} remaining</div>
                             {booking.cancelled > 0 && <div>{booking.cancelled} cancelled</div>}
                             {booking.closed > 0 && <div>{booking.closed} closed</div>}
                           </TableCell>
-                          <TableCell>
+                          <TableCell label="Action">
                             <Link
                               href={`/bookings/orders/${booking.orderId}`}
                               className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white"
@@ -393,7 +394,8 @@ export default async function BookingsPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
 
@@ -490,11 +492,13 @@ function TableHead({
 
 function TableCell({
   children,
+  label,
 }: {
   children: React.ReactNode;
+  label: string;
 }) {
   return (
-    <td className="px-4 py-4 text-sm text-slate-700">
+    <td data-label={label} className="px-4 py-4 text-sm text-slate-700">
       {children}
     </td>
   );

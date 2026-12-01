@@ -195,7 +195,7 @@ export default function CampaignModerationActions({
   }
 
   return (
-    <div className="min-w-[230px]">
+    <div className="min-w-0">
       {!showReject ? (
         <div className="flex flex-wrap gap-2">
           <button

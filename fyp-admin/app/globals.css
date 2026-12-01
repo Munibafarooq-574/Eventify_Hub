@@ -40,3 +40,145 @@ button {
 button:disabled {
   cursor: not-allowed;
 }
+/* Keep content shrinkable inside responsive flex and grid layouts. */
+main,
+main section,
+main article,
+main form {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+input,
+select,
+textarea,
+img,
+video,
+iframe {
+  max-inline-size: 100%;
+}
+
+.admin-table-region {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.admin-adaptive-table {
+  inline-size: 100%;
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
+.admin-adaptive-table :is(th, td, button, a) {
+  white-space: normal;
+}
+
+.admin-adaptive-table :is(button, a) {
+  max-inline-size: 100%;
+}
+
+.admin-adaptive-table > thead {
+  position: var(--admin-heading-position, static);
+  inline-size: var(--admin-heading-size, auto);
+  block-size: var(--admin-heading-size, auto);
+  clip-path: var(--admin-heading-clip, none);
+  overflow: var(--admin-heading-overflow, visible);
+}
+
+.admin-adaptive-table > tbody {
+  display: var(--admin-body-display, table-row-group);
+}
+
+.admin-adaptive-table > tbody > tr {
+  display: var(--admin-row-display, table-row);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.admin-adaptive-table > tbody > tr > td {
+  display: var(--admin-cell-display, table-cell);
+  min-inline-size: 0;
+}
+
+.admin-adaptive-table > tbody > tr > td[colspan] {
+  grid-column: 1 / -1;
+}
+
+.admin-adaptive-table > tbody > tr > td[data-label]::before {
+  content: attr(data-label);
+  display: var(--admin-label-display, none);
+  margin-block-end: 0.25rem;
+  color: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.8;
+  text-align: start;
+}
+
+@container (width < 70rem) {
+  .admin-table-wide > .admin-adaptive-table {
+    display: block;
+    --admin-heading-position: absolute;
+    --admin-heading-size: 1px;
+    --admin-heading-clip: inset(50%);
+    --admin-heading-overflow: hidden;
+    --admin-body-display: block;
+    --admin-row-display: grid;
+    --admin-cell-display: block;
+    --admin-label-display: block;
+  }
+
+  .admin-table-wide > .admin-adaptive-table > tbody > tr > td {
+    padding: 0.625rem 1rem;
+    text-align: start;
+  }
+}
+
+@container (width < 51rem) {
+  .admin-table-medium > .admin-adaptive-table {
+    display: block;
+    --admin-heading-position: absolute;
+    --admin-heading-size: 1px;
+    --admin-heading-clip: inset(50%);
+    --admin-heading-overflow: hidden;
+    --admin-body-display: block;
+    --admin-row-display: grid;
+    --admin-cell-display: block;
+    --admin-label-display: block;
+  }
+
+  .admin-table-medium > .admin-adaptive-table > tbody > tr > td {
+    padding: 0.625rem 1rem;
+    text-align: start;
+  }
+}
+
+@container (width < 36rem) {
+  .admin-table-compact > .admin-adaptive-table {
+    display: block;
+    --admin-heading-position: absolute;
+    --admin-heading-size: 1px;
+    --admin-heading-clip: inset(50%);
+    --admin-heading-overflow: hidden;
+    --admin-body-display: block;
+    --admin-row-display: grid;
+    --admin-cell-display: block;
+    --admin-label-display: block;
+  }
+
+  .admin-table-compact > .admin-adaptive-table > tbody > tr > td {
+    padding: 0.625rem 1rem;
+    text-align: start;
+  }
+}
+
+/* Nested event-history tables resolve against their own containers. */
+.admin-table-region {
+  --admin-heading-position: initial;
+  --admin-heading-size: initial;
+  --admin-heading-clip: initial;
+  --admin-heading-overflow: initial;
+  --admin-body-display: initial;
+  --admin-row-display: initial;
+  --admin-cell-display: initial;
+  --admin-label-display: initial;
+}

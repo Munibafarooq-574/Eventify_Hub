@@ -52,7 +52,7 @@ export default function AdminSidebar() {
   const renderNav = (onNavigate?: () => void) => (
     <nav
       aria-label="Admin navigation"
-      className="flex-1 space-y-6 overflow-y-auto px-4 py-6"
+      className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6"
     >
       {navigation.map((section, index) => (
         <div key={section.title ?? `section-${index}`}>
@@ -107,15 +107,16 @@ export default function AdminSidebar() {
             Eventify Hub
           </p>
 
-          <h1 className="mt-1 text-lg font-bold text-slate-950">
+          <p className="mt-1 text-lg font-bold text-slate-950">
             Admin Console
-          </h1>
+          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open navigation menu"
+          aria-expanded={open}
           className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 transition hover:bg-slate-100"
         >
           <svg
@@ -142,16 +143,16 @@ export default function AdminSidebar() {
             aria-hidden="true"
           />
 
-          <aside className="absolute left-0 top-0 flex h-full w-72 max-w-[85%] flex-col bg-white shadow-xl">
+          <aside className="absolute left-0 top-0 flex h-dvh w-72 max-w-[85%] flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-6">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
                   Eventify Hub
                 </p>
 
-                <h1 className="mt-2 text-xl font-bold text-slate-950">
+                <p className="mt-2 text-xl font-bold text-slate-950">
                   Admin Console
-                </h1>
+                </p>
               </div>
 
               <button
@@ -185,15 +186,15 @@ export default function AdminSidebar() {
       ) : null}
 
       {/* ============ DESKTOP STATIC SIDEBAR ============ */}
-      <aside className="hidden h-full flex-col bg-white lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col bg-white lg:flex">
         <div className="border-b border-slate-200 px-6 py-6">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
             Eventify Hub
           </p>
 
-          <h1 className="mt-2 text-xl font-bold text-slate-950">
+          <p className="mt-2 text-xl font-bold text-slate-950">
             Admin Console
-          </h1>
+          </p>
         </div>
 
         {renderNav()}

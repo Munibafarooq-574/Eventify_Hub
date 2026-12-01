@@ -111,7 +111,7 @@ export default function BookingPaymentActions({
   }
 
   return (
-    <div className="min-w-[190px]">
+    <div className="min-w-0">
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

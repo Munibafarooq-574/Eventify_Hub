@@ -360,7 +360,8 @@ export default async function AnalyticsPage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="min-w-[650px] w-full text-left text-sm">
+                    <div className="admin-table-region admin-table-compact">
+                      <table className="admin-adaptive-table w-full text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                         <tr>
                           <th className="px-5 py-4">Month</th>
@@ -376,17 +377,18 @@ export default async function AnalyticsPage() {
                             <tr
                               key={`${item.year}-${item.month}`}
                             >
-                              <td className="px-5 py-4 font-semibold">
+                              <td data-label="Month" className="px-5 py-4 font-semibold">
                                 {monthLabel(item.year, item.month)}
                               </td>
-                              <td className="px-5 py-4">{item.total}</td>
-                              <td className="px-5 py-4">{item.completed}</td>
-                              <td className="px-5 py-4">{item.cancelled}</td>
+                              <td data-label="Total" className="px-5 py-4">{item.total}</td>
+                              <td data-label="Completed" className="px-5 py-4">{item.completed}</td>
+                              <td data-label="Cancelled" className="px-5 py-4">{item.cancelled}</td>
                             </tr>
                           ),
                         )}
                       </tbody>
-                    </table>
+                      </table>
+                    </div>
                   </div>
                 </section>
 
@@ -402,7 +404,8 @@ export default async function AnalyticsPage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="min-w-[700px] w-full text-left text-sm">
+                    <div className="admin-table-region admin-table-compact">
+                      <table className="admin-adaptive-table w-full text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                         <tr>
                           <th className="px-5 py-4">Month</th>
@@ -419,18 +422,19 @@ export default async function AnalyticsPage() {
                             <tr
                               key={`${item.year}-${item.month}`}
                             >
-                              <td className="px-5 py-4 font-semibold">
+                              <td data-label="Month" className="px-5 py-4 font-semibold">
                                 {monthLabel(item.year, item.month)}
                               </td>
-                              <td className="px-5 py-4">{item.total}</td>
-                              <td className="px-5 py-4">{item.basic}</td>
-                              <td className="px-5 py-4">{item.growth}</td>
-                              <td className="px-5 py-4">{item.premium}</td>
+                              <td data-label="Total" className="px-5 py-4">{item.total}</td>
+                              <td data-label="Basic" className="px-5 py-4">{item.basic}</td>
+                              <td data-label="Growth" className="px-5 py-4">{item.growth}</td>
+                              <td data-label="Premium" className="px-5 py-4">{item.premium}</td>
                             </tr>
                           ),
                         )}
                       </tbody>
-                    </table>
+                      </table>
+                    </div>
                   </div>
                 </section>
 
@@ -502,7 +506,8 @@ export default async function AnalyticsPage() {
                         </div>
                       ) : (
                         <div className="overflow-x-auto">
-                          <table className="min-w-[800px] w-full text-left text-sm">
+                          <div className="admin-table-region admin-table-medium">
+                            <table className="admin-adaptive-table w-full text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                               <tr>
                                 <th className="px-5 py-4">
@@ -535,7 +540,7 @@ export default async function AnalyticsPage() {
                               {campaignAnalytics.campaignPerformance.map(
                                 (campaign) => (
                                   <tr key={campaign._id}>
-                                    <td className="px-5 py-4">
+                                    <td data-label="Campaign" className="px-5 py-4">
                                       <p className="font-semibold">
                                         {campaign.title || "Untitled Campaign"}
                                       </p>
@@ -545,30 +550,31 @@ export default async function AnalyticsPage() {
                                       </p>
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Vendor" className="px-5 py-4">
                                       {campaign.vendorName}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Views" className="px-5 py-4">
                                       {campaign.impressions}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Clicks" className="px-5 py-4">
                                       {campaign.clicks}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Package visits" className="px-5 py-4">
                                       {campaign.packageVisits}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="CTR" className="px-5 py-4">
                                       {campaign.ctr}%
                                     </td>
                                   </tr>
                                 ),
                               )}
                             </tbody>
-                          </table>
+                            </table>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -586,7 +592,8 @@ export default async function AnalyticsPage() {
                         </div>
                       ) : (
                         <div className="overflow-x-auto">
-                          <table className="min-w-[850px] w-full text-left text-sm">
+                          <div className="admin-table-region admin-table-medium">
+                            <table className="admin-adaptive-table w-full text-left text-sm">
                             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                               <tr>
                                 <th className="px-5 py-4">
@@ -623,7 +630,7 @@ export default async function AnalyticsPage() {
                               {campaignAnalytics.vendorPerformance.map(
                                 (vendor) => (
                                   <tr key={vendor.vendorId}>
-                                    <td className="px-5 py-4">
+                                    <td data-label="Vendor" className="px-5 py-4">
                                       <p className="font-semibold">
                                         {vendor.vendorName}
                                       </p>
@@ -635,34 +642,35 @@ export default async function AnalyticsPage() {
                                       ) : null}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Campaigns" className="px-5 py-4">
                                       {vendor.totalCampaigns}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Active" className="px-5 py-4">
                                       {vendor.activeCampaigns}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Views" className="px-5 py-4">
                                       {vendor.impressions}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Clicks" className="px-5 py-4">
                                       {vendor.clicks}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="Package visits" className="px-5 py-4">
                                       {vendor.packageVisits}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td data-label="CTR" className="px-5 py-4">
                                       {vendor.ctr}%
                                     </td>
                                   </tr>
                                 ),
                               )}
                             </tbody>
-                          </table>
+                            </table>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -682,7 +690,8 @@ export default async function AnalyticsPage() {
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className="min-w-[600px] w-full text-left text-sm">
+                        <div className="admin-table-region admin-table-compact">
+                          <table className="admin-adaptive-table w-full text-left text-sm">
                           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                             <tr>
                               <th className="px-5 py-4">Vendor</th>
@@ -696,7 +705,7 @@ export default async function AnalyticsPage() {
                             {vendors.map(
                               (vendor) => (
                                 <tr key={vendor.vendorId}>
-                                  <td className="px-5 py-4">
+                                  <td data-label="Vendor" className="px-5 py-4">
                                     <p className="font-semibold">
                                       {vendor.vendorName}
                                     </p>
@@ -706,22 +715,23 @@ export default async function AnalyticsPage() {
                                     </p>
                                   </td>
 
-                                  <td className="px-5 py-4">
+                                  <td data-label="Bookings" className="px-5 py-4">
                                     {vendor.totalBookings}
                                   </td>
 
-                                  <td className="px-5 py-4">
+                                  <td data-label="Completed" className="px-5 py-4">
                                     {vendor.completed}
                                   </td>
 
-                                  <td className="px-5 py-4">
+                                  <td data-label="Cancellation" className="px-5 py-4">
                                     {vendor.cancellationRate}%
                                   </td>
                                 </tr>
                               ),
                             )}
                           </tbody>
-                        </table>
+                          </table>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -739,7 +749,8 @@ export default async function AnalyticsPage() {
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className="min-w-[560px] w-full text-left text-sm">
+                        <div className="admin-table-region admin-table-compact">
+                          <table className="admin-adaptive-table w-full text-left text-sm">
                           <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                             <tr>
                               <th className="px-5 py-4">Category</th>
@@ -753,17 +764,18 @@ export default async function AnalyticsPage() {
                             {analytics.categoryPerformance.map(
                               (item) => (
                                 <tr key={item.category}>
-                                  <td className="px-5 py-4 font-semibold">
+                                  <td data-label="Category" className="px-5 py-4 font-semibold">
                                     {item.category}
                                   </td>
-                                  <td className="px-5 py-4">{item.totalBookings}</td>
-                                  <td className="px-5 py-4">{item.completed}</td>
-                                  <td className="px-5 py-4">{item.cancelled}</td>
+                                  <td data-label="Bookings" className="px-5 py-4">{item.totalBookings}</td>
+                                  <td data-label="Completed" className="px-5 py-4">{item.completed}</td>
+                                  <td data-label="Cancelled" className="px-5 py-4">{item.cancelled}</td>
                                 </tr>
                               ),
                             )}
                           </tbody>
-                        </table>
+                          </table>
+                        </div>
                       </div>
                     )}
                   </div>

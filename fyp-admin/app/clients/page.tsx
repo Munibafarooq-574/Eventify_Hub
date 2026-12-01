@@ -324,7 +324,8 @@ export default async function ClientsPage({
             {/* CLIENT TABLE */}
             <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1260px] divide-y divide-slate-200 text-left">
+                <div className="admin-table-region admin-table-wide">
+                  <table className="admin-adaptive-table w-full divide-y divide-slate-200 text-left">
                   <thead className="bg-slate-50">
                     <tr>
                       <th scope="col" className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -383,8 +384,8 @@ export default async function ClientsPage({
                         key={client.clientId}
                         className="transition hover:bg-slate-50"
                       >
-                        <td className="px-4 py-3">
-                          <div className="flex min-w-[190px] items-center gap-3">
+                        <td data-label="Client" className="px-4 py-3">
+                          <div className="flex min-w-0 items-center gap-3">
                             <ClientAvatar key={client.profileImage || client.clientId}
                               url={client.profileImage} initials={initials(client.name)} />
 
@@ -400,46 +401,46 @@ export default async function ClientsPage({
                           </div>
                         </td>
 
-                        <td className="px-4 py-3 text-sm text-slate-600">
+                        <td data-label="Phone" className="px-4 py-3 text-sm text-slate-600">
                           {client.phoneNumber}
                         </td>
 
-                        <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
+                        <td data-label="Events" className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
                           {client.totalEvents}
                         </td>
-                        <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
+                        <td data-label="Completed" className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
                           {client.completedEvents}
                         </td>
-                        <td className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
+                        <td data-label="Vendor bookings" className="px-4 py-3 text-right text-sm font-semibold tabular-nums">
                           {client.totalVendorBookings}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold tabular-nums">
+                        <td data-label="Booking value" className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold tabular-nums">
                           <BookingValue pkr={client.totalSpent} usd={client.totalSpentUSD ?? 0} />
                         </td>
 
-                        <td className="px-3 py-3">
+                        <td data-label="Presence" className="px-3 py-3">
                           <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${client.isOnline ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                             <span aria-hidden="true" className={`size-1.5 rounded-full ${client.isOnline ? "bg-emerald-500" : "bg-slate-400"}`} />
                             {client.isOnline ? "Online" : "Offline"}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600 tabular-nums">
+                        <td data-label="Last seen" className="whitespace-nowrap px-3 py-3 text-xs text-slate-600 tabular-nums">
                           {client.lastSeen ? formatDateTime(client.lastSeen) : <span aria-label="Last seen unavailable">—</span>}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600 tabular-nums">
+                        <td data-label="Last event" className="whitespace-nowrap px-3 py-3 text-xs text-slate-600 tabular-nums">
                           {client.lastEventAt ? formatDate(client.lastEventAt) : <span aria-label="Last event unavailable">—</span>}
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
+                        <td data-label="Joined" className="whitespace-nowrap px-4 py-3 text-sm text-slate-600">
                           {formatDate(client.createdAt)}
                         </td>
 
-                        <td className="px-4 py-3">
+                        <td data-label="Account status" className="px-4 py-3">
                           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${client.clientAccessStatus === "BLOCKED" ? "bg-red-100 text-red-800" : "bg-emerald-100 text-emerald-800"}`}>
                             {client.clientAccessStatus === "BLOCKED" ? "Blocked" : "Active"}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label="Action" className="px-4 py-3">
                           <Link
                             href={`/clients/${encodeURIComponent(
                               client.clientId,
@@ -469,7 +470,8 @@ export default async function ClientsPage({
                       </tr>
                     ) : null}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               </div>
 
               {/* PAGINATION */}

@@ -344,7 +344,7 @@ export default async function SubscriptionsPage({
 
         <section className="min-w-0 flex-1">
           <header className="border-b border-slate-200 bg-white px-5 py-5 sm:px-8 lg:px-10">
-            <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4">
+            <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-slate-500">
                   Finance

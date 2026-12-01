@@ -483,7 +483,8 @@ export default async function ReviewsPage({
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1350px] text-left">
+                    <div className="admin-table-region admin-table-wide">
+                      <table className="admin-adaptive-table w-full text-left">
                       <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
                           <th className="px-5 py-4">
@@ -536,7 +537,7 @@ export default async function ReviewsPage({
                               key={review._id}
                               className={`align-top transition ${currentStatus === "pending" ? "bg-amber-50/70 hover:bg-amber-50" : "hover:bg-slate-50/80"}`}
                             >
-                              <td className="px-5 py-5">
+                              <td data-label="Client" className="px-5 py-5">
                                 <p className="max-w-[180px] truncate text-sm font-semibold">
                                   {personName(
                                     review.userId,
@@ -556,7 +557,7 @@ export default async function ReviewsPage({
                                 ) : null}
                               </td>
 
-                              <td className="px-5 py-5">
+                              <td data-label="Vendor" className="px-5 py-5">
                                 <p className="max-w-[190px] truncate text-sm font-semibold">
                                   {personName(
                                     review.vendorId,
@@ -575,7 +576,7 @@ export default async function ReviewsPage({
                                 ) : null}
                               </td>
 
-                              <td className="px-5 py-5">
+                              <td data-label="Rating" className="px-5 py-5">
                                 <p className="whitespace-nowrap text-base font-semibold text-amber-500">
                                   {ratingStars(
                                     review.rating,
@@ -587,7 +588,7 @@ export default async function ReviewsPage({
                                 </p>
                               </td>
 
-                              <td className="px-5 py-5">
+                              <td data-label="Review" className="px-5 py-5">
                                 <p className="max-w-[320px] whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
                                   {review.reviewText ||
                                     "—"}
@@ -608,7 +609,7 @@ export default async function ReviewsPage({
                                 ) : null}
                               </td>
 
-                              <td className="px-5 py-5">
+                              <td data-label="Media" className="px-5 py-5">
                                 {media.length === 0 ? (
                                   <span className="text-sm text-slate-400">
                                     No media
@@ -652,7 +653,7 @@ export default async function ReviewsPage({
                                 )}
                               </td>
 
-                              <td className="px-5 py-5">
+                              <td data-label="Status" className="px-5 py-5">
                                 <span
                                   className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(
                                     currentStatus,
@@ -664,13 +665,13 @@ export default async function ReviewsPage({
                                 </span>
                               </td>
 
-                              <td className="whitespace-nowrap px-5 py-5 text-sm text-slate-600">
+                              <td data-label="Review date" className="whitespace-nowrap px-5 py-5 text-sm text-slate-600">
                                 {formatDate(
                                   review.createdAt,
                                 )}
                               </td>
 
-                              <td className="px-5 py-5 text-right">
+                              <td data-label="Action" className="px-5 py-5 text-right">
                                 <Link
                                   href={`/reviews/${encodeURIComponent(
                                     review._id,
@@ -684,7 +685,8 @@ export default async function ReviewsPage({
                           );
                         })}
                       </tbody>
-                    </table>
+                      </table>
+                    </div>
                   </div>
                 )}
 

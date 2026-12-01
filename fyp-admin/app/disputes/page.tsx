@@ -340,7 +340,8 @@ export default async function DisputesPage({
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1050px] text-left">
+                  <div className="admin-table-region admin-table-wide">
+                    <table className="admin-adaptive-table w-full text-left">
                     <thead className="bg-slate-50">
                       <tr className="border-b border-slate-200">
                         {[
@@ -369,11 +370,11 @@ export default async function DisputesPage({
                           key={dispute._id}
                           className="border-b border-slate-100 align-top last:border-0 hover:bg-slate-50/70"
                         >
-                          <td className="px-5 py-4 font-mono text-xs text-slate-600">
+                          <td data-label="Dispute" className="px-5 py-4 font-mono text-xs text-slate-600">
                             {dispute._id}
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td data-label="Booking reference" className="px-5 py-4">
                             <Link
                               href={`/bookings/${dispute.vendorOrderId}`}
                               className="font-mono text-xs font-semibold text-blue-700 hover:underline"
@@ -385,19 +386,19 @@ export default async function DisputesPage({
                             </p>
                           </td>
 
-                          <td className="px-5 py-4 text-sm font-medium">
+                          <td data-label="Client" className="px-5 py-4 text-sm font-medium">
                             {personName(dispute.organizerId)}
                           </td>
 
-                          <td className="px-5 py-4 text-sm font-medium">
+                          <td data-label="Vendor" className="px-5 py-4 text-sm font-medium">
                             {personName(dispute.vendorId, true)}
                           </td>
 
-                          <td className="px-5 py-4 text-sm">
+                          <td data-label="Raised by" className="px-5 py-4 text-sm">
                             {readable(dispute.raisedBy)}
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td data-label="Status" className="px-5 py-4">
                             <span
                               className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-bold ${statusClass(dispute.status)}`}
                             >
@@ -405,11 +406,11 @@ export default async function DisputesPage({
                             </span>
                           </td>
 
-                          <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
+                          <td data-label="Created" className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
                             {formatDate(dispute.createdAt)}
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td data-label="Action" className="px-5 py-4">
                             <Link
                               href={`/disputes/${dispute._id}`}
                               className="inline-flex whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-900 hover:bg-slate-900 hover:text-white"
@@ -420,7 +421,8 @@ export default async function DisputesPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
 

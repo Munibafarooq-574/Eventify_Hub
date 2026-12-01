@@ -436,7 +436,8 @@ export default async function VendorSubscriptionDetailPage({
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="min-w-[700px] w-full text-left text-sm">
+                      <div className="admin-table-region admin-table-compact">
+                        <table className="admin-adaptive-table w-full text-left text-sm">
                         <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                           <tr>
                             <th className="px-6 py-4">
@@ -465,31 +466,31 @@ export default async function VendorSubscriptionDetailPage({
                                   item.subscriptionId
                                 }
                               >
-                                <td className="px-6 py-4 font-semibold capitalize">
+                                <td data-label="Plan" className="px-6 py-4 font-semibold capitalize">
                                   {
                                     item.plan
                                   }
                                 </td>
 
-                                <td className="px-6 py-4 capitalize">
+                                <td data-label="Status" className="px-6 py-4 capitalize">
                                   {
                                     item.status
                                   }
                                 </td>
 
-                                <td className="px-6 py-4">
+                                <td data-label="Start" className="px-6 py-4">
                                   {formatDate(
                                     item.startDate,
                                   )}
                                 </td>
 
-                                <td className="px-6 py-4">
+                                <td data-label="End" className="px-6 py-4">
                                   {formatDate(
                                     item.endDate,
                                   )}
                                 </td>
 
-                                <td className="px-6 py-4">
+                                <td data-label="Record" className="px-6 py-4">
                                   {item.isCurrent
                                     ? "Current"
                                     : "Historical"}
@@ -498,7 +499,8 @@ export default async function VendorSubscriptionDetailPage({
                             ),
                           )}
                         </tbody>
-                      </table>
+                        </table>
+                      </div>
                     </div>
                   )}
                 </div>

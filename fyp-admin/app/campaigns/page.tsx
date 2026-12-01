@@ -298,7 +298,7 @@ export default async function CampaignsPage({
 
         <section className="min-w-0 flex-1">
           <header className="border-b border-slate-200 bg-white px-5 py-5 sm:px-8 lg:px-10">
-            <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-slate-500">
                   Marketing
@@ -440,9 +440,9 @@ export default async function CampaignsPage({
                   return (
                     <article
                       key={campaign._id}
-                      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                      className="@container overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                     >
-                      <div className="grid lg:grid-cols-[220px_minmax(0,1fr)_260px]">
+                      <div className="grid @min-[58rem]:grid-cols-[220px_minmax(0,1fr)_260px]">
                         {/* IMAGE */}
 
                         <div className="relative min-h-[210px] bg-slate-100">

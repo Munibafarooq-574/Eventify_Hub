@@ -22,7 +22,7 @@ function HoursInput({ label, value, min = 0, max = 87600, readOnly = false, onCh
       ? `Choose a duration between ${formatNoticeHours(min)} and ${formatNoticeHours(max)}.` : '');
   }, [value, min, max]);
   return <div role="group" aria-label={label} className="space-y-1">
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <label className="text-xs text-slate-500"><span className="block pb-1">Days</span><input ref={firstInput} aria-label={`${label} days`} type="number" required min="0" max={Math.floor(max / 24)} step="1" readOnly={readOnly} value={days} onChange={event => onChange(Number(event.target.value) * 24 + hours)} className="w-20 rounded-lg border border-slate-300 p-2 text-sm text-slate-950 read-only:bg-slate-100" /></label>
       <label className="text-xs text-slate-500"><span className="block pb-1">Hours</span><input aria-label={`${label} hours`} type="number" required min="0" max="23" step="1" readOnly={readOnly} value={hours} onChange={event => onChange(days * 24 + Number(event.target.value))} className="w-20 rounded-lg border border-slate-300 p-2 text-sm text-slate-950 read-only:bg-slate-100" /></label>
     </div>
@@ -36,12 +36,12 @@ function TierEditor({ title, description, tiers, disabled, onChange }: {
   return <fieldset disabled={disabled} className="rounded-2xl border border-slate-200 bg-white p-5">
     <legend className="px-2 font-semibold text-slate-950">{title}</legend>
     <p className="mb-4 text-sm text-slate-600">{description}</p>
-    <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+    <div className="admin-table-region admin-table-compact"><table className="admin-adaptive-table w-full text-left text-sm">
       <thead><tr><th className="p-2">Minimum notice</th><th className="p-2">Percentage</th><th className="p-2"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{tiers.map((tier, index) => <tr key={index} className="border-t border-slate-100">
-        <td className="p-2"><HoursInput label={`${title} tier ${index + 1} minimum notice`} value={tier.minHoursBeforeEvent} min={index === 0 ? 0 : tiers[index - 1].minHoursBeforeEvent + 1} max={index < tiers.length - 1 ? tiers[index + 1].minHoursBeforeEvent - 1 : 87600} readOnly={index === 0} onChange={hours => onChange(tiers.map((row, rowIndex) => rowIndex === index ? { ...row, minHoursBeforeEvent: hours } : row))} /></td>
-        <td className="p-2"><input aria-label={`${title} tier ${index + 1} percentage`} type="number" required min="0" max="100" step="1" value={tier.percentage} onChange={event => onChange(tiers.map((row, rowIndex) => rowIndex === index ? { ...row, percentage: Number(event.target.value) } : row))} className="w-24 rounded-lg border border-slate-300 p-2" /> %</td>
-        <td className="p-2">{index > 0 && <button type="button" aria-label={`Remove ${title} tier ${index + 1}`} onClick={() => onChange(tiers.filter((_row, rowIndex) => rowIndex !== index))} className="text-red-700 underline">Remove</button>}</td>
+        <td data-label="Minimum notice" className="p-2"><HoursInput label={`${title} tier ${index + 1} minimum notice`} value={tier.minHoursBeforeEvent} min={index === 0 ? 0 : tiers[index - 1].minHoursBeforeEvent + 1} max={index < tiers.length - 1 ? tiers[index + 1].minHoursBeforeEvent - 1 : 87600} readOnly={index === 0} onChange={hours => onChange(tiers.map((row, rowIndex) => rowIndex === index ? { ...row, minHoursBeforeEvent: hours } : row))} /></td>
+        <td data-label="Percentage" className="p-2"><input aria-label={`${title} tier ${index + 1} percentage`} type="number" required min="0" max="100" step="1" value={tier.percentage} onChange={event => onChange(tiers.map((row, rowIndex) => rowIndex === index ? { ...row, percentage: Number(event.target.value) } : row))} className="w-24 rounded-lg border border-slate-300 p-2" /> %</td>
+        <td data-label={index > 0 ? "Actions" : undefined} className="p-2 empty:hidden">{index > 0 && <button type="button" aria-label={`Remove ${title} tier ${index + 1}`} onClick={() => onChange(tiers.filter((_row, rowIndex) => rowIndex !== index))} className="text-red-700 underline">Remove</button>}</td>
       </tr>)}</tbody>
     </table></div>
     <button type="button" disabled={tiers.length >= 20 || tiers[tiers.length - 1].minHoursBeforeEvent >= 87600} onClick={() => onChange([...tiers, { minHoursBeforeEvent: Math.min(87600, tiers[tiers.length - 1].minHoursBeforeEvent + 24), percentage: tiers[tiers.length - 1].percentage }])} className="mt-3 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40">Add time tier</button>
@@ -107,7 +107,7 @@ export default function CancellationPolicyForm() {
         <div className="flex flex-wrap items-center gap-4 text-sm"><span>Post-service issue window</span><HoursInput label="Post-service issue window" value={settings.postServiceIssueWindowHours} min={1} max={8760} onChange={hours => change({ ...settings, postServiceIssueWindowHours: hours })} /></div>
         <p className="text-xs text-slate-500">The initial 3-day issue window is an editable draft value. It is not enforced until the issue-reporting rollout.</p>
       </fieldset>
-      <div className="flex gap-3"><button disabled={!dirty || busy} className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Saving…" : "Save policy"}</button><button type="button" disabled={!dirty || busy} onClick={() => { setSettings(config?.policySettings ?? null); setError(""); setSuccess(""); }} className="rounded-xl border border-slate-300 px-5 py-3 text-sm disabled:opacity-40">Discard changes</button></div>
+      <div className="flex flex-wrap gap-3"><button disabled={!dirty || busy} className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Saving…" : "Save policy"}</button><button type="button" disabled={!dirty || busy} onClick={() => { setSettings(config?.policySettings ?? null); setError(""); setSuccess(""); }} className="rounded-xl border border-slate-300 px-5 py-3 text-sm disabled:opacity-40">Discard changes</button></div>
     </form>}
   </div>;
 }

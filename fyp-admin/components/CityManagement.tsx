@@ -408,7 +408,8 @@ export default function CityManagement() {
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
+          <div className="admin-table-region admin-table-medium">
+            <table className="admin-adaptive-table divide-y divide-slate-200">
             <thead className="bg-slate-50">
               <tr>
                 <th className="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -468,13 +469,13 @@ export default function CityManagement() {
                     key={city._id}
                     className="hover:bg-slate-50/70"
                   >
-                    <td className="px-5 py-4">
+                    <td data-label="City" className="px-5 py-4">
                       <p className="font-semibold text-slate-900">
                         {city.name}
                       </p>
                     </td>
 
-                    <td className="px-5 py-4 text-sm text-slate-600">
+                    <td data-label="Province / State" className="px-5 py-4 text-sm text-slate-600">
                       {city.stateProvinceName ||
                         "—"}
 
@@ -483,7 +484,7 @@ export default function CityManagement() {
                         : ""}
                     </td>
 
-                    <td className="px-5 py-4 text-sm text-slate-600">
+                    <td data-label="Country" className="px-5 py-4 text-sm text-slate-600">
                       {city.countryName}
 
                       {city.countryCode
@@ -491,11 +492,11 @@ export default function CityManagement() {
                         : ""}
                     </td>
 
-                    <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
+                    <td data-label="Timezone" className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
                       {city.timeZone?.trim() || "Not configured"}
                     </td>
 
-                    <td className="px-5 py-4">
+                    <td data-label="Status" className="px-5 py-4">
                       <span
                         className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${
                           city.isActive !==
@@ -511,7 +512,7 @@ export default function CityManagement() {
                       </span>
                     </td>
 
-                    <td className="px-5 py-4">
+                    <td data-label="Actions" className="px-5 py-4">
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
@@ -555,7 +556,8 @@ export default function CityManagement() {
                 ))
               )}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -568,8 +570,8 @@ export default function CityManagement() {
             className="absolute inset-0 bg-slate-950/50"
           />
 
-          <div className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
+          <div className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6 sm:py-5">
               <div>
                 <h3 className="text-xl font-bold text-slate-900">
                   {editingCity

@@ -71,7 +71,8 @@ export default async function BookingOrderPage({ params }: { params: Promise<{ i
           <div className="mx-auto max-w-[1600px] px-5 py-6 md:px-8">
             <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
               {order.packages.length > 0 ? (
-                <table className="w-full min-w-[1000px] text-left text-sm">
+                <div className="admin-table-region admin-table-wide">
+                  <table className="admin-adaptive-table w-full text-left text-sm">
                   <thead className="border-b border-slate-200 bg-slate-50">
                     <tr>
                       {columns.map((column) => (
@@ -82,9 +83,9 @@ export default async function BookingOrderPage({ params }: { params: Promise<{ i
                   <tbody className="divide-y divide-slate-100 [&_td]:px-4 [&_td]:py-4 [&_td]:align-top">
                     {order.packages.map((item) => (
                       <tr key={item.bookingId}>
-                        <td className="font-semibold">{item.packageName || 'N/A'}</td>
-                        <td>{item.vendorName || 'N/A'}</td>
-                        <td>
+                        <td data-label="Package" className="font-semibold">{item.packageName || 'N/A'}</td>
+                        <td data-label="Vendor">{item.vendorName || 'N/A'}</td>
+                        <td data-label="Service date & time">
                           {item.bookingType === 'DELIVERY_BASED' && <span>Delivery · </span>}
                           {bookingDateTime(item.serviceStart, item.timeZone)}
                           {item.serviceEnd && <div>Ends {bookingDateTime(item.serviceEnd, item.timeZone)}</div>}
@@ -96,16 +97,16 @@ export default async function BookingOrderPage({ params }: { params: Promise<{ i
                             </div>
                           )}
                         </td>
-                        <td>{slotDuration(item.serviceStart, item.serviceEnd)}</td>
-                        <td className="capitalize">{statusLabel(item.bookingStatus)}</td>
-                        <td>
+                        <td data-label="Duration">{slotDuration(item.serviceStart, item.serviceEnd)}</td>
+                        <td data-label="Booking status" className="capitalize">{statusLabel(item.bookingStatus)}</td>
+                        <td data-label="Payment">
                           <div className="capitalize">{statusLabel(item.paymentStatus)}</div>
                           <Link href={`/payments/${order.orderId}?from=booking-packages`} className="mt-1 inline-block font-medium text-indigo-800 hover:underline">
                             View booking payment
                           </Link>
                         </td>
-                        <td className="capitalize">{item.payoutStatus ? statusLabel(item.payoutStatus) : 'Not created'}</td>
-                        <td>
+                        <td data-label="Payout" className="capitalize">{item.payoutStatus ? statusLabel(item.payoutStatus) : 'Not created'}</td>
+                        <td data-label="Action">
                           <Link
                             href={`/bookings/${item.bookingId}`}
                             className="inline-flex whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -116,7 +117,8 @@ export default async function BookingOrderPage({ params }: { params: Promise<{ i
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               ) : <p className="p-6 text-sm text-slate-600">No packages found for this order.</p>}
             </section>
           </div>

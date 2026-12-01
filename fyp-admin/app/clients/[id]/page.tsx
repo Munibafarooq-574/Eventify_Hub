@@ -313,7 +313,8 @@ export default async function ClientDetailPage({
         <section aria-labelledby="event-history">
           <h2 id="event-history" className="mb-3 text-xl font-bold">Event History</h2>
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <div className="admin-table-region admin-table-medium">
+              <table className="admin-adaptive-table w-full text-left text-sm">
               <thead className="bg-slate-100/75 text-xs font-semibold text-slate-600">
                 <tr>{['Event', 'Date & time', 'Guests', 'Status', 'Packages', 'Booking value'].map((label, index) => (
                   <th key={label} scope="col" className={`whitespace-nowrap px-4 py-3 ${index === 2 || index >= 4 ? 'text-right' : ''}`}>{label}</th>
@@ -325,7 +326,8 @@ export default async function ClientDetailPage({
                 ))}
                 {client.events.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-slate-500">No events yet.</td></tr>}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         </section>
       </div>
@@ -362,40 +364,42 @@ function EventRows({ event, clientId, initiallyOpen }: { event: ClientEvent; cli
   return (
     <>
       <tr id={`event-${event.orderId}`} className="scroll-mt-6">
-        <td className="px-4 py-3">
+        <td data-label="Event" className="px-4 py-3">
           <div className="font-semibold">{event.eventName}</div>
           <div className="mt-0.5 text-xs text-slate-500">{event.eventType}</div>
         </td>
-        <td className="whitespace-nowrap px-4 py-3">{eventDate}{event.eventTime && <div className="text-xs text-slate-500">{formatEventTime(event.eventTime)}</div>}</td>
-        <td className="px-4 py-3 text-right tabular-nums">{event.guests}</td>
-        <td className="px-4 py-3"><StatusBadge status={event.status} /></td>
-        <td className="px-4 py-3 text-right tabular-nums">{event.vendorBookingCount}</td>
-        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatMoney(event.finalAmount, event.currency)}</td>
+        <td data-label="Date & time" className="whitespace-nowrap px-4 py-3">{eventDate}{event.eventTime && <div className="text-xs text-slate-500">{formatEventTime(event.eventTime)}</div>}</td>
+        <td data-label="Guests" className="px-4 py-3 text-right tabular-nums">{event.guests}</td>
+        <td data-label="Status" className="px-4 py-3"><StatusBadge status={event.status} /></td>
+        <td data-label="Packages" className="px-4 py-3 text-right tabular-nums">{event.vendorBookingCount}</td>
+        <td data-label="Booking value" className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatMoney(event.finalAmount, event.currency)}</td>
       </tr>
       {event.bookings.length > 0 && <tr className="bg-slate-50/70">
         <td colSpan={6} className="px-4 py-2">
           <details open={initiallyOpen || undefined}>
             <summary className="cursor-pointer text-sm font-semibold text-indigo-800">Vendor bookings <span className="text-slate-500">({event.bookings.length})</span></summary>
-            <table className="my-3 w-full rounded-lg bg-white text-left text-sm">
+            <div className="admin-table-region admin-table-medium">
+              <table className="admin-adaptive-table my-3 w-full rounded-lg bg-white text-left text-sm">
               <thead className="text-xs text-slate-600"><tr>{['Package', 'Vendor', 'Booking status', 'Payment', 'Amount', 'Remaining'].map((label, index) => (
                 <th key={label} scope="col" className={`whitespace-nowrap px-3 py-2 ${index >= 4 ? 'text-right' : ''}`}>{label}</th>
               ))}</tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {event.bookings.map(booking => <tr key={booking.bookingId}>
-                  <td className="px-3 py-2">
+                  <td data-label="Package" className="px-3 py-2">
                     <Link href={`/bookings/${encodeURIComponent(booking.bookingId)}?${source}`} className="font-semibold text-indigo-800 hover:underline">{booking.serviceName}</Link>
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label="Vendor" className="px-3 py-2">
                     {booking.vendorId ? <Link href={`/vendors/${encodeURIComponent(booking.vendorId)}?${source}`}
                       className="font-medium text-indigo-800 hover:underline">{booking.vendorName}</Link> : booking.vendorName}
                   </td>
-                  <td className="px-3 py-2"><StatusBadge status={booking.bookingStatus} /></td>
-                  <td className="px-3 py-2"><StatusBadge status={booking.paymentStatus} /></td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatMoney(booking.amount, event.currency)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatMoney(booking.remaining, event.currency)}</td>
+                  <td data-label="Booking status" className="px-3 py-2"><StatusBadge status={booking.bookingStatus} /></td>
+                  <td data-label="Payment" className="px-3 py-2"><StatusBadge status={booking.paymentStatus} /></td>
+                  <td data-label="Amount" className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatMoney(booking.amount, event.currency)}</td>
+                  <td data-label="Remaining" className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatMoney(booking.remaining, event.currency)}</td>
                 </tr>)}
               </tbody>
-            </table>
+              </table>
+            </div>
           </details>
         </td>
       </tr>}

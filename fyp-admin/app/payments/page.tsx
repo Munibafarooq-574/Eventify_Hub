@@ -43,7 +43,8 @@ export default async function PaymentsPage({ searchParams }: {
         <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">No events match this payment filter.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[880px] text-left text-sm">
+          <div className="admin-table-region admin-table-wide">
+            <table className="admin-adaptive-table w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600">
               <tr>{['Client name', 'Event name', 'Event date', 'Booking total', 'Confirmed paid', 'Remaining', 'Awaiting confirmation', 'Action'].map((title, index) => (
                 <th key={title} scope="col" className={`px-4 py-3 ${index >= 3 && index <= 6 ? 'text-right' : ''}`}>{title}</th>
@@ -52,16 +53,16 @@ export default async function PaymentsPage({ searchParams }: {
             <tbody className="divide-y divide-slate-100">
               {result.events.map(event => (
                 <tr key={event.id} className="hover:bg-slate-50 focus-within:bg-slate-50">
-                  <td className="px-4 py-4">
+                  <td data-label="Client name" className="px-4 py-4">
                     <div className="font-medium">{event.clientName}</div>
                     {event.clientEmail && <div className="mt-1 break-all text-xs text-slate-500">{event.clientEmail}</div>}
                   </td>
-                  <td className="px-4 py-4 font-semibold">{event.name}</td>
-                  <td className="whitespace-nowrap px-4 py-4">{paymentDate(event.date, event.zone, true)}</td>
+                  <td data-label="Event name" className="px-4 py-4 font-semibold">{event.name}</td>
+                  <td data-label="Event date" className="whitespace-nowrap px-4 py-4">{paymentDate(event.date, event.zone, true)}</td>
                   {(['total', 'paid', 'remaining', 'pending'] as const).map(field => (
-                    <td key={field} className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{formatMoneyTotals(event.totals, row => row[field])}</td>
+                    <td data-label={{ total: "Booking total", paid: "Confirmed paid", remaining: "Remaining", pending: "Awaiting confirmation" }[field]} key={field} className="whitespace-nowrap px-4 py-4 text-right tabular-nums">{formatMoneyTotals(event.totals, row => row[field])}</td>
                   ))}
-                  <td className="px-4 py-4">
+                  <td data-label="Action" className="px-4 py-4">
                     <Link href={`/payments/${event.id}`} aria-label={`View payment details for ${event.name}`}
                       className="inline-flex whitespace-nowrap rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100">
                       View details
@@ -70,7 +71,8 @@ export default async function PaymentsPage({ searchParams }: {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       )}
       {result && (page > 1 || page < result.totalPages) && (

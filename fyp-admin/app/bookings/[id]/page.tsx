@@ -301,7 +301,7 @@ export default async function BookingDetailsPage({
 
         <section className="min-w-0 flex-1">
           <header className="border-b border-slate-200 bg-white px-5 py-5 md:px-8">
-            <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
+            <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4">
               <div>
                 <Link
                   href={refundsHref ?? clientHistoryHref ?? backHref}
@@ -518,7 +518,8 @@ export default async function BookingDetailsPage({
                 <EmptyMessage message="No payment records found for this booking." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[700px]">
+                  <div className="admin-table-region admin-table-compact">
+                    <table className="admin-adaptive-table w-full ">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50">
                         <TableHead>Payment ID</TableHead>
@@ -538,29 +539,29 @@ export default async function BookingDetailsPage({
                           }
                           className="border-b border-slate-100 last:border-0"
                         >
-                          <TableCell>
+                          <TableCell label="Payment ID">
                             <span className="font-mono text-xs">
                               {text(payment._id)}
                             </span>
                           </TableCell>
 
-                          <TableCell>
+                          <TableCell label="Type">
                             {text(payment.type ?? payment.paymentType)}
                           </TableCell>
 
-                          <TableCell>
+                          <TableCell label="Amount">
                             <strong>
                               {money(payment.amount, currencyOf(payment))}
                             </strong>
                           </TableCell>
 
-                          <TableCell>
+                          <TableCell label="Status">
                             <StatusBadge
                               status={payment.status}
                             />
                           </TableCell>
 
-                          <TableCell>
+                          <TableCell label="Date">
                             {formatDateTime(
                               payment.createdAt,
                             )}
@@ -568,7 +569,8 @@ export default async function BookingDetailsPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
             </Card>
@@ -814,11 +816,13 @@ function TableHead({
 
 function TableCell({
   children,
+  label,
 }: {
   children: React.ReactNode;
+  label: string;
 }) {
   return (
-    <td className="px-4 py-4 text-sm text-slate-700">
+    <td data-label={label} className="px-4 py-4 text-sm text-slate-700">
       {children}
     </td>
   );

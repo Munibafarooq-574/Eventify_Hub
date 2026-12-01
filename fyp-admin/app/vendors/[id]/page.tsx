@@ -717,7 +717,8 @@ export default async function VendorDetailPage({
               </header>
               {vendor.packages.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[620px] text-left text-sm">
+                  <div className="admin-table-region admin-table-compact">
+                    <table className="admin-adaptive-table w-full text-left text-sm">
                     <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
                       <tr>{['Package', 'Price', 'Pricing method', 'Booking type', 'Details'].map(label =>
                         <th key={label} scope="col" className={`px-4 py-3 ${label === 'Price' ? 'text-right' : ''}`}>{label}</th>
@@ -726,13 +727,13 @@ export default async function VendorDetailPage({
                     <tbody className="divide-y divide-slate-100">
                       {vendor.packages.map((pkg, index) => (
                         <tr key={pkg._id || index} className="align-top hover:bg-slate-50/60">
-                          <td className="px-4 py-3 font-semibold">{pkg.packageName || 'Unnamed package'}</td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
+                          <td data-label="Package" className="px-4 py-3 font-semibold">{pkg.packageName || 'Unnamed package'}</td>
+                          <td data-label="Price" className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
                             {pkg.price == null ? '—' : money(pkg.price, currencyOf(pkg))}
                           </td>
-                          <td className="px-4 py-3 capitalize">{pkg.pricingMethod?.toLowerCase().replaceAll('_', ' ') || 'Legacy fixed'}</td>
-                          <td className="px-4 py-3 capitalize">{pkg.bookingType?.toLowerCase().replaceAll('_', ' ') || '—'}</td>
-                          <td className="max-w-sm px-4 py-3">
+                          <td data-label="Pricing method" className="px-4 py-3 capitalize">{pkg.pricingMethod?.toLowerCase().replaceAll('_', ' ') || 'Legacy fixed'}</td>
+                          <td data-label="Booking type" className="px-4 py-3 capitalize">{pkg.bookingType?.toLowerCase().replaceAll('_', ' ') || '—'}</td>
+                          <td data-label="Details" className="max-w-sm px-4 py-3">
                             {pkg._id ? (
                               <Link href={`/vendors/${vendor.vendorId}/packages/${pkg._id}${packageSource}`}
                                 className="inline-flex whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:bg-slate-100"
@@ -744,7 +745,8 @@ export default async function VendorDetailPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               ) : <p className="p-8 text-center text-sm text-slate-500">No packages yet.</p>}
             </section>

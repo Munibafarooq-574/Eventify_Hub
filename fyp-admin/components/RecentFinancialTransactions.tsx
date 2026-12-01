@@ -208,7 +208,8 @@ export default function RecentFinancialTransactions({
       ) : (
         <>
           <div className="mt-5 overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-left text-sm">
+            <div className="admin-table-region admin-table-wide">
+              <table className="admin-adaptive-table w-full text-left text-sm">
               <thead className="border-b bg-slate-50 text-slate-600">
                 <tr>
                   {[
@@ -231,15 +232,15 @@ export default function RecentFinancialTransactions({
               <tbody className="divide-y divide-slate-100">
                 {result.data.map((transaction) => (
                   <tr key={`${transaction.transactionType}-${transaction.transactionId}`}>
-                    <td className="whitespace-nowrap px-3 py-4">
+                    <td data-label="Transaction date" className="whitespace-nowrap px-3 py-4">
                       {formatDate(transaction.transactionDate)}
                     </td>
 
-                    <td className="px-3 py-4 font-mono text-xs">
+                    <td data-label="Transaction ID" className="px-3 py-4 font-mono text-xs">
                       {transaction.transactionId}
                     </td>
 
-                    <td className="px-3 py-4">
+                    <td data-label="Vendor / Client" className="px-3 py-4">
                       <div>{transaction.vendorName || transaction.vendorId || "—"}</div>
                       {transaction.clientId && (
                         <div className="text-xs text-slate-500">
@@ -248,17 +249,17 @@ export default function RecentFinancialTransactions({
                       )}
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-4">
+                    <td data-label="Transaction type" className="whitespace-nowrap px-3 py-4">
                       {transaction.transactionType === "BOOKING_PAYMENT"
                         ? "Booking Payment"
                         : "Subscription Payment"}
                     </td>
 
-                    <td className="px-3 py-4">
+                    <td data-label="Payment method" className="px-3 py-4">
                       {transaction.paymentMethod || "—"}
                     </td>
 
-                    <td className="whitespace-nowrap px-3 py-4 font-semibold">
+                    <td data-label="Amount" className="whitespace-nowrap px-3 py-4 font-semibold">
                     {currencySymbol(currencyOf(transaction))} {Number(transaction.amount).toLocaleString("en-PK")}
 
                     {transaction.status !== "PAID" &&
@@ -271,17 +272,18 @@ export default function RecentFinancialTransactions({
                         )}
                     </td>
 
-                    <td className="px-3 py-4">
+                    <td data-label="Status" className="px-3 py-4">
                       {transaction.status}
                     </td>
 
-                    <td className="px-3 py-4 font-mono text-xs">
+                    <td data-label="Reference" className="px-3 py-4 font-mono text-xs">
                       {transaction.reference || "—"}
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

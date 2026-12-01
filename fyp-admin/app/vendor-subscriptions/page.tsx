@@ -511,7 +511,8 @@ export default async function VendorSubscriptionsPage({
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="min-w-[1050px] w-full text-left text-sm">
+                    <div className="admin-table-region admin-table-medium">
+                      <table className="admin-adaptive-table w-full text-left text-sm">
                       <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                         <tr>
                           <th className="px-5 py-4">
@@ -544,7 +545,7 @@ export default async function VendorSubscriptionsPage({
                               }
                               className="align-top"
                             >
-                              <td className="px-5 py-4">
+                              <td data-label="Vendor" className="px-5 py-4">
                                 <p className="font-semibold text-slate-900">
                                   {displayText(
                                     item.vendor
@@ -571,13 +572,13 @@ export default async function VendorSubscriptionsPage({
                                 </p>
                               </td>
 
-                              <td className="px-5 py-4">
+                              <td data-label="Plan" className="px-5 py-4">
                                 <span className="font-semibold capitalize">
                                   {item.plan}
                                 </span>
                               </td>
 
-                              <td className="px-5 py-4">
+                              <td data-label="Status" className="px-5 py-4">
                                 <span
                                   className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusClass(
                                     item.effectiveStatus,
@@ -589,7 +590,7 @@ export default async function VendorSubscriptionsPage({
                                 </span>
                               </td>
 
-                              <td className="px-5 py-4 text-xs text-slate-600">
+                              <td data-label="Trial" className="px-5 py-4 text-xs text-slate-600">
                                 {item.isTrial ? (
                                   <>
                                     <p>
@@ -614,7 +615,7 @@ export default async function VendorSubscriptionsPage({
                                 )}
                               </td>
 
-                              <td className="px-5 py-4 text-xs text-slate-600">
+                              <td data-label="Paid period" className="px-5 py-4 text-xs text-slate-600">
                                 {item.paidStartDate ||
                                 item.paidEndDate ? (
                                   <>
@@ -631,7 +632,7 @@ export default async function VendorSubscriptionsPage({
                                 )}
                               </td>
 
-                              <td className="px-5 py-4">
+                              <td data-label="Action" className="px-5 py-4">
                                 <Link
                                   href={`/vendor-subscriptions/${item.vendorId}`}
                                   className="font-semibold text-slate-950 underline underline-offset-4"
@@ -643,12 +644,13 @@ export default async function VendorSubscriptionsPage({
                           ),
                         )}
                       </tbody>
-                    </table>
+                      </table>
+                    </div>
                   </div>
                 )}
 
                 {totalPages > 1 ? (
-                  <div className="flex items-center justify-between border-t border-slate-200 px-5 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
                     <Link
                       aria-disabled={
                         page <= 1

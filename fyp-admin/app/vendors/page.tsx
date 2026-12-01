@@ -648,7 +648,7 @@ export default async function VendorsPage({
                 </div>
               )}
 
-              <div className="flex items-center justify-between border-t border-slate-200 px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
                 {currentPage > 1 ? (
                   <Link
                     href={vendorUrl({

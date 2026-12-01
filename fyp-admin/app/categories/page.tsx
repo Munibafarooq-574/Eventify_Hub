@@ -346,7 +346,7 @@ const [categoryResponse, requestResponse] = await Promise.all([
               <form
                 action="/categories"
                 method="GET"
-                className="grid gap-4 lg:grid-cols-[1fr_200px_200px_auto]"
+                className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,200px)_minmax(0,200px)_auto]"
               >
                 <div>
                   <label
@@ -458,7 +458,8 @@ const [categoryResponse, requestResponse] = await Promise.all([
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-200">
+                  <div className="admin-table-region admin-table-compact">
+                    <table className="admin-adaptive-table divide-y divide-slate-200">
                     <thead className="bg-slate-50">
                       <tr>
                         <th className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -489,7 +490,7 @@ const [categoryResponse, requestResponse] = await Promise.all([
                           key={category._id}
                           className="transition hover:bg-slate-50"
                         >
-                          <td className="px-5 py-4">
+                          <td data-label="Category" className="px-5 py-4">
                             <div className="flex items-center gap-3">
                               <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
                                 {category.image ? (
@@ -519,12 +520,12 @@ const [categoryResponse, requestResponse] = await Promise.all([
                             </div>
                           </td>
 
-                          <td className="px-5 py-4 text-sm font-medium text-slate-600">
+                          <td data-label="Business type" className="px-5 py-4 text-sm font-medium text-slate-600">
                             {category.businessDetailsType ||
                               "GENERIC"}
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td data-label="Status" className="px-5 py-4">
                             <span
                               className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${getStatusClasses(
                                 category.isActive,
@@ -536,14 +537,14 @@ const [categoryResponse, requestResponse] = await Promise.all([
                             </span>
                           </td>
 
-                          <td className="px-5 py-4 text-sm text-slate-500">
+                          <td data-label="Updated" className="px-5 py-4 text-sm text-slate-500">
                             {formatDate(
                               category.updatedAt ||
                                 category.createdAt,
                             )}
                           </td>
 
-                          <td className="px-5 py-4 text-right">
+                          <td data-label="Action" className="px-5 py-4 text-right">
                             <Link
                               href={`/categories/${category._id}`}
                               className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
@@ -554,7 +555,8 @@ const [categoryResponse, requestResponse] = await Promise.all([
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
 
