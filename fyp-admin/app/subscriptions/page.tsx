@@ -504,7 +504,7 @@ export default async function SubscriptionsPage({
                 <div>
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Subscription Plan
-                    <Link href="/subscriptions/plans" className="ml-3 text-violet-700 underline">
+                    <Link href="/subscriptions/plans?from=subscription-payments" className="ml-3 text-violet-700 underline">
                       Manage plans
                     </Link>
                   </p>

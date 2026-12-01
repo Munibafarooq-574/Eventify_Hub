@@ -59,7 +59,7 @@ async function catalogRequest(path: string, options: RequestInit = {}) {
   });
 }
 
-async function submitCatalog(path: string, method: string, payload: unknown) {
+async function submitCatalog(path: string, method: string, payload: unknown, fromPayments: boolean) {
   let message = "Saved successfully.";
   let failed = false;
   const response = await catalogRequest(path, { method, body: JSON.stringify(payload) });
@@ -69,18 +69,20 @@ async function submitCatalog(path: string, method: string, payload: unknown) {
     const detail = result?.message?.message ?? result?.message;
     message = typeof detail === "string" ? detail : "The change could not be saved.";
   }
-  redirect(`${pagePath}?${failed ? "error" : "notice"}=${encodeURIComponent(message)}`);
+  const query = new URLSearchParams({ [failed ? "error" : "notice"]: message });
+  if (fromPayments) query.set("from", "subscription-payments");
+  redirect(`${pagePath}?${query}`);
 }
 
-async function togglePlan(form: FormData) {
+async function togglePlan(fromPayments: boolean, form: FormData) {
   "use server";
   const key = String(form.get("key") ?? "");
   await submitCatalog(`/plans/${encodeURIComponent(key)}/active`, "PATCH", {
     active: form.get("active") === "true",
-  });
+  }, fromPayments);
 }
 
-async function savePlan(existingKey: string | null, form: FormData) {
+async function savePlan(fromPayments: boolean, existingKey: string | null, form: FormData) {
   "use server";
   const key = existingKey ?? String(form.get("key") ?? "").trim();
   await submitCatalog(`/plans/${encodeURIComponent(key)}`, existingKey ? "PUT" : "POST", {
@@ -97,15 +99,15 @@ async function savePlan(existingKey: string | null, form: FormData) {
         .flatMap(group => [...group.keys]),
     ])],
     limits: Object.fromEntries(Object.keys(limits).map(key => [key, Number(form.get(key))])),
-  });
+  }, fromPayments);
 }
 
 const input = "mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-950";
 const button = "rounded-md bg-violet-700 px-4 py-2 font-semibold text-white hover:bg-violet-800";
 
-function PlanForm({ plan, features }: { plan?: Plan; features: Feature[] }) {
+function PlanForm({ plan, features, fromPayments }: { plan?: Plan; features: Feature[]; fromPayments: boolean }) {
   return (
-    <form action={savePlan.bind(null, plan?.key ?? null)} className="grid gap-4">
+    <form action={savePlan.bind(null, fromPayments, plan?.key ?? null)} className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label>Plan key
           <input name="key" className={input} required={!plan} pattern="[a-z][a-z0-9\-]{0,63}"
@@ -172,16 +174,19 @@ function PlanForm({ plan, features }: { plan?: Plan; features: Feature[] }) {
 }
 
 export default async function SubscriptionPlansPage({ searchParams }: {
-  searchParams: Promise<{ error?: string; notice?: string }>;
+  searchParams: Promise<{ error?: string; notice?: string; from?: string }>;
 }) {
   const [params, response] = await Promise.all([searchParams, catalogRequest("")]);
+  const fromPayments = params.from === "subscription-payments";
   const catalog: Catalog | null = response.ok ? await response.json() : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-950 lg:flex-row">
       <div className="lg:w-72 lg:shrink-0 lg:border-r lg:border-slate-200 lg:bg-white"><AdminSidebar /></div>
       <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-6 p-4 sm:p-6">
-        <Link href="/subscriptions" className="text-sm text-violet-700 underline">← Back to Subscription Payments</Link>
+        {fromPayments && (
+          <Link href="/subscriptions" className="text-sm text-violet-700 underline">← Back to Subscription Payments</Link>
+        )}
         <h1 className="text-2xl font-bold">Subscription plans</h1>
         <p className="text-sm text-slate-600">Create any number of plans, choose their existing app features and limits, and activate or deactivate sales. Existing subscriptions and payments are preserved.</p>
         {params.error && <p role="alert" className="rounded-md bg-red-50 p-3 text-red-900">{params.error}</p>}
@@ -197,11 +202,11 @@ export default async function SubscriptionPlansPage({ searchParams }: {
             </section>
             <details className="rounded-xl border border-slate-200 bg-white p-5">
               <summary className="mb-4 cursor-pointer font-bold">Create a plan</summary>
-              <PlanForm features={catalog.features} />
+              <PlanForm features={catalog.features} fromPayments={fromPayments} />
             </details>
             {catalog.plans.map(plan => (
               <div key={plan.key} className="rounded-xl border border-slate-200 bg-white p-5">
-                <form action={togglePlan} className="mb-3 flex items-center justify-between gap-3">
+                <form action={togglePlan.bind(null, fromPayments)} className="mb-3 flex items-center justify-between gap-3">
                   <span className="font-semibold">{plan.name} — {plan.isPurchasable ? "Active" : "Inactive"}</span>
                   <input type="hidden" name="key" value={plan.key} />
                   <input type="hidden" name="active" value={String(!plan.isPurchasable)} />
@@ -213,7 +218,7 @@ export default async function SubscriptionPlansPage({ searchParams }: {
                 <summary className="mb-4 cursor-pointer font-bold">
                   {plan.name} · {plan.isPurchasable ? "Available" : "Hidden"}
                 </summary>
-                <PlanForm plan={plan} features={catalog.features} />
+                <PlanForm plan={plan} features={catalog.features} fromPayments={fromPayments} />
                 <p className="mt-4 text-sm font-semibold">Vendor card preview (saved plan)</p>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
                   {plan.featureLabels?.map(benefit => (
