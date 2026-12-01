@@ -26,7 +26,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Order } from 'src/schemas/order.schema';
 import { VendorOrder } from 'src/schemas/vendor-order.schema';
-import { Review } from 'src/schemas/review.schema';
+import { Review, ReviewModerationStatus } from 'src/schemas/review.schema';
 import { Message } from 'src/schemas/message.schema';
 import { Conversation } from 'src/schemas/conversation.schema';
 import { User } from 'src/schemas/user.schema';
@@ -243,7 +243,16 @@ export class VendorAnalyticsService {
     // ---------------------------------------------------------------
     private async computeAverageRating(vendorObjId: Types.ObjectId) {
         const result = await this.reviewModel.aggregate([
-            { $match: { vendorId: vendorObjId, rating: { $ne: null } } },
+            {
+                $match: {
+                    vendorId: vendorObjId,
+                    rating: { $ne: null },
+                    $or: [
+                        { status: ReviewModerationStatus.VISIBLE },
+                        { status: { $exists: false } },
+                    ],
+                },
+            },
             {
                 $group: {
                     _id: '$vendorId',

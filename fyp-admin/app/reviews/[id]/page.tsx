@@ -1,3 +1,4 @@
+import { reviewFlagLabels } from "@/lib/review-flags";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -22,6 +23,8 @@ type ReviewMedia = {
 
 type ModerationHistoryItem = {
   status?: string;
+  fromStatus?: string;
+  toStatus?: string;
   reason?: string;
   moderatedAt?: string;
   moderatedBy?: string | Person | null;
@@ -38,6 +41,7 @@ type Review = {
   vendorReply?: string;
   status?: "visible" | "pending" | "hidden" | "rejected";
   moderationReason?: string;
+  flagReasons?: string[];
   moderatedAt?: string;
   moderatedBy?: string | Person | null;
   moderationHistory?: ModerationHistoryItem[];
@@ -224,6 +228,7 @@ export default async function ReviewDetailPage({
     ? review.moderationHistory
     : [];
 
+  const flags = reviewFlagLabels(review.flagReasons, currentStatus === "pending" ? review.moderationReason : undefined);
   const clientName = personName(review.userId);
 
   return (
@@ -247,7 +252,7 @@ export default async function ReviewDetailPage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-bold">Client Review</h2>
               <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusClass(currentStatus)}`}>
-                {statusLabel(currentStatus)}
+                {currentStatus === "pending" ? "Pending · Flagged" : statusLabel(currentStatus)}
               </span>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -274,6 +279,11 @@ export default async function ReviewDetailPage({
 
           <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h2 className="text-lg font-bold">Moderation</h2>
+            {flags.length > 0 && (
+              <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                Flagged · {flags.join(" · ")}
+              </p>
+            )}
             <div className="mt-4">
               <ReviewModerationActions reviewId={review._id} status={currentStatus} />
             </div>
@@ -291,7 +301,7 @@ export default async function ReviewDetailPage({
                 <dt className="text-slate-500">Moderated by</dt>
                 <dd className="mt-1 break-words">{moderatorName(review.moderatedBy)}</dd>
               </div>
-              {review.moderationReason && (
+              {currentStatus !== "pending" && review.moderationReason && (
                 <div className="min-w-0 rounded-lg bg-slate-50 p-3 sm:col-span-2">
                   <dt className="font-semibold">Latest reason</dt>
                   <dd className="mt-1 break-words whitespace-pre-wrap text-slate-700">{review.moderationReason}</dd>
@@ -418,12 +428,12 @@ export default async function ReviewDetailPage({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <span
                         className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusClass(
-                          entry.status ||
+                          entry.toStatus || entry.status ||
                             "visible",
                         )}`}
                       >
                         {statusLabel(
-                          entry.status ||
+                          entry.toStatus || entry.status ||
                             "visible",
                         )}
                       </span>

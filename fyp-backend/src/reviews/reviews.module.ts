@@ -2,6 +2,8 @@ import { CityModule } from '../city/city.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { Order, OrderSchema } from 'src/schemas/order.schema';
+import { VendorOrder, VendorOrderSchema } from 'src/schemas/vendor-order.schema';
 import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 
@@ -14,6 +16,8 @@ import { FileUploadService } from 'src/file-upload/file-upload.service';
     CityModule,
     MongooseModule.forFeature([
       { name: Review.name, schema: ReviewSchema },
+      { name: Order.name, schema: OrderSchema },
+      { name: VendorOrder.name, schema: VendorOrderSchema },
     ]),
     VendorGrowthModule,
   ],

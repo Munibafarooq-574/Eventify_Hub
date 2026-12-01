@@ -3,6 +3,7 @@ import { MarketplaceGuard } from '../city/marketplace.guard';
 import {
     Body,
     BadRequestException,
+    ForbiddenException,
     UploadedFiles,
 UseInterceptors,
     Controller,
@@ -86,13 +87,20 @@ async uploadReviewMedia(
     urls,
   };
 }
-    // POST /reviews?userId=abc
+    @UseGuards(JwtAuthGuard)
     @Post()
-    async create(
-        @Query('userId') userId: string,
-        @Body() dto: CreateReviewDto,
-    ) {
-        return this.reviewsService.createReview(userId, dto);
+    async create(@Req() request: any, @Body() dto: CreateReviewDto) {
+        const role = String(request.user.role).toLowerCase();
+        if (role !== 'client' && role !== 'organizer') {
+            throw new ForbiddenException('Only clients can submit reviews.');
+        }
+        return this.reviewsService.createReview(request.user.id, dto);
+    }
+
+    @UseGuards(JwtAuthGuard)
+    @Get('mine')
+    getMyModeratedReviews(@Req() request: any, @Query('vendorId') vendorId: string) {
+        return this.reviewsService.getMyModeratedReviews(request.user.id, vendorId);
     }
 
     // GET /reviews?vendorId=xyz&rating=5&withMedia=true&sort=recent&page=1&limit=20

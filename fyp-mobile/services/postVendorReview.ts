@@ -1,25 +1,34 @@
-//fyp-mobile/services/postVendorReview.ts
-import axios, { AxiosRequestConfig } from "axios";
-import { API_BASE_URL } from "./apiConfig";
+import axios from "axios";
+import { getSecureData } from "@/store";
 import { CreateReviewPayload } from "@/types/review";
+import { API_BASE_URL } from "./apiConfig";
 
-export default async function postVendorReview(
-  userId: string,
-  reviewData: CreateReviewPayload & { reviewerName: string }
-) {
-  const config: AxiosRequestConfig = {
-    method: "POST",
-    url: `${API_BASE_URL}/reviews`,
-    params: { userId },
-    data: reviewData,
-    headers: { "Content-Type": "application/json" },
-  };
+export type ModeratedReview = {
+  _id: string;
+  reviewText: string;
+  status: "pending" | "hidden" | "rejected";
+  moderationReason?: string;
+};
 
-  try {
-    const response = await axios(config);
-    return response.data;
-  } catch (error) {
-    console.error("Error submitting vendor review:", error);
-    throw error;
-  }
+export default async function postVendorReview(reviewData: CreateReviewPayload) {
+  const token = await getSecureData("token");
+  if (!token) throw new Error("Sign in to submit a review.");
+
+  const response = await axios.post<{ status: ModeratedReview["status"] | "visible" }>(
+    `${API_BASE_URL}/reviews`,
+    reviewData,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return response.data;
+}
+
+export async function getMyModeratedReviews(vendorId: string) {
+  const token = await getSecureData("token");
+  if (!token) return [];
+
+  const response = await axios.get<ModeratedReview[]>(`${API_BASE_URL}/reviews/mine`, {
+    params: { vendorId },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
 }

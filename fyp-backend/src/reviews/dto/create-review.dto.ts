@@ -1,31 +1,14 @@
-// src/reviews/dto/create-review.dto.ts
-/*import { IsNotEmpty, IsString, IsMongoId, IsInt, Max, Min } from 'class-validator';
-
-export class CreateReviewDto {
-    @IsMongoId()
-    vendorId: string;
-
-    @IsString()
-    @IsNotEmpty()
-    reviewText: string;
-
-    @IsInt()
-    @Min(1)
-    @Max(5)
-    rating: number;
-}*/
-
-// src/reviews/dto/create-review.dto.ts
-
 import {
   IsNotEmpty,
   IsString,
   IsMongoId,
   IsInt,
   Max,
+  MaxLength,
   Min,
   IsOptional,
   IsArray,
+  ArrayMaxSize,
   ValidateNested,
   IsEnum,
   IsUrl,
@@ -51,6 +34,7 @@ export class CreateReviewDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(2000)
   reviewText: string;
 
   @IsInt()
@@ -60,6 +44,7 @@ export class CreateReviewDto {
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(8)
   @ValidateNested({ each: true })
   @Type(() => ReviewMediaDto)
   media?: ReviewMediaDto[];

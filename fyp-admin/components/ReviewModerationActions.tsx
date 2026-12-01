@@ -47,7 +47,7 @@ export default function ReviewModerationActions({
 
     if (needsReason) {
       const entered = window.prompt(
-        `Reason for ${label.toLowerCase()} (optional, maximum 500 characters):`,
+        `Reason for ${label.toLowerCase()} (required, maximum 500 characters):`,
         "",
       );
 
@@ -56,6 +56,11 @@ export default function ReviewModerationActions({
       }
 
       reason = entered.trim();
+
+      if (!reason) {
+        setError("Enter a reason for this decision.");
+        return;
+      }
 
       if (reason.length > 500) {
         setError(
@@ -141,7 +146,7 @@ export default function ReviewModerationActions({
             >
               {loading === "visible"
                 ? "Approving..."
-                : "Approve"}
+                : "Approve & Publish"}
             </button>
 
             <button

@@ -7,6 +7,7 @@ import { ReviewsService } from './reviews.service';
 const mockReviewsService = {
     createReview: jest.fn(),
     getVendorReviews: jest.fn(),
+    getMyModeratedReviews: jest.fn(),
     getTopVendorsByRating: jest.fn(),
 };
 
@@ -30,11 +31,23 @@ describe('ReviewsController', () => {
     });
 
     it('should create review (POST)', async () => {
-        const dto = { vendorId: 'v1', rating: 5, message: 'Great' };
+        const dto = { vendorId: 'v1', rating: 5, reviewText: 'Great' };
         mockReviewsService.createReview.mockResolvedValue({ ...dto });
 
-        const result = await controller.create('u1', dto as any);
+        const result = await controller.create({ user: { id: 'u1', role: 'client' }, query: { userId: 'u2' } }, dto);
+        expect(mockReviewsService.createReview).toHaveBeenCalledWith('u1', dto);
         expect(result.rating).toBe(5);
+    });
+
+    it('rejects submissions made by a vendor', async () => {
+        const dto = { vendorId: 'v1', rating: 5, reviewText: 'Great' };
+        await expect(controller.create({ user: { id: 'u1', role: 'vendor' } }, dto))
+            .rejects.toThrow('Only clients can submit reviews.');
+    });
+
+    it('requests private statuses for the authenticated user', () => {
+        controller.getMyModeratedReviews({ user: { id: 'u1' } }, 'v1');
+        expect(mockReviewsService.getMyModeratedReviews).toHaveBeenCalledWith('u1', 'v1');
     });
 
     it('should get vendor reviews (GET /reviews)', async () => {

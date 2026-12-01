@@ -162,6 +162,9 @@ export class Review extends Document {
   })
   moderationReason?: string;
 
+  @Prop({ type: [String], default: undefined })
+  flagReasons?: string[];
+
   @Prop({
     type: Date,
   })

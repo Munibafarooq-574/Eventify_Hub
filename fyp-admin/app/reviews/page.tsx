@@ -1,3 +1,4 @@
+import { reviewFlagLabels } from "@/lib/review-flags";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -41,6 +42,7 @@ type ReviewRow = {
   media?: ReviewMedia[];
   status?: "visible" | "pending" | "hidden" | "rejected";
   moderationReason?: string;
+  flagReasons?: string[];
   createdAt?: string;
 };
 
@@ -523,6 +525,7 @@ export default async function ReviewsPage({
                           const currentStatus =
                             effectiveStatus(review);
 
+                          const flags = reviewFlagLabels(review.flagReasons, currentStatus === "pending" ? review.moderationReason : undefined);
                           const media =
                             Array.isArray(review.media)
                               ? review.media
@@ -531,7 +534,7 @@ export default async function ReviewsPage({
                           return (
                             <tr
                               key={review._id}
-                              className="align-top transition hover:bg-slate-50/80"
+                              className={`align-top transition ${currentStatus === "pending" ? "bg-amber-50/70 hover:bg-amber-50" : "hover:bg-slate-50/80"}`}
                             >
                               <td className="px-5 py-5">
                                 <p className="max-w-[180px] truncate text-sm font-semibold">
@@ -590,7 +593,12 @@ export default async function ReviewsPage({
                                     "—"}
                                 </p>
 
-                                {review.moderationReason ? (
+                                {currentStatus === "pending" && (
+                                  <p className="mt-2 max-w-[320px] text-xs font-semibold text-amber-900">
+                                    Flagged{flags.length > 0 ? ` · ${flags.join(" · ")}` : ""}
+                                  </p>
+                                )}
+                                {currentStatus !== "pending" && review.moderationReason ? (
                                   <p className="mt-2 max-w-[320px] text-xs text-slate-400">
                                     Moderation reason:{" "}
                                     {

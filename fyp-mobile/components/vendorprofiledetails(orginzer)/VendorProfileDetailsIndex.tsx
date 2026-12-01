@@ -21,7 +21,7 @@ import { reportMarketplaceLoadError } from '@/services/reportMarketplaceLoadErro
 import getCategoryById from '@/services/getCategoryByID';
 import getVendorReviews from '@/services/getAllReviewsForVendor';
 import getVendorReviewSummary from '@/services/getVendorReviewSummary';
-import postVendorReview from '@/services/postVendorReview';
+import postVendorReview, { getMyModeratedReviews, type ModeratedReview } from '@/services/postVendorReview';
 import { uploadReviewMedia } from '@/services/uploadReviewMedia';
 import { createBookingDraftStore, getUserData, getSecureData } from '@/store';
 import { Ionicons } from '@expo/vector-icons';
@@ -525,6 +525,9 @@ const phase6AvailablePackageIds = useMemo(() => {
     const profileViewRecordedRef = useRef<string | null>(null);
 
     const packageViewsRecordedRef = useRef<Set<string>>(new Set());
+
+    const [moderatedReviews, setModeratedReviews] = useState<ModeratedReview[]>([]);
+    const [reviewStatusRevision, setReviewStatusRevision] = useState(0);
 
     const [selectedMedia, setSelectedMedia] =
       useState<ReviewMedia[]>([]);
@@ -1397,8 +1400,20 @@ Toast.show({
       activeSort,
     ]);
 
+    useEffect(() => {
+      let active = true;
+      setModeratedReviews([]);
+      if (vendorData?._id) {
+        getMyModeratedReviews(vendorData._id)
+          .then((items) => { if (active) setModeratedReviews(items); })
+          .catch(() => { if (active) setModeratedReviews([]); });
+      }
+      return () => { active = false; };
+    }, [vendorData?._id, reviewStatusRevision]);
+
         const handleRefresh = async () => {
       setRefreshing(true);
+      setReviewStatusRevision((revision) => revision + 1);
 
       try {
         await Promise.all([
@@ -1504,28 +1519,21 @@ Toast.show({
             return;
           }
 
-          await postVendorReview(
-            userId,
-            {
-              vendorId:
-                vendorData._id,
-              reviewText:
-                newReview,
-              rating,
-              reviewerName:
-                user?.name,
-              media:
-                selectedMedia,
-            },
-          );
+          const review = await postVendorReview({
+            vendorId: vendorData._id,
+            reviewText: newReview,
+            rating,
+            media: selectedMedia,
+          });
 
           Toast.show({
             type: 'success',
-            text1:
-              'Review Submitted',
-            text2:
-              'Your review has been submitted successfully.',
+            text1: review.status === 'pending' ? 'Review Pending' : 'Review Published',
+            text2: review.status === 'pending'
+              ? 'Your review will appear publicly once approved.'
+              : 'Your review is now visible.',
           });
+          setReviewStatusRevision((revision) => revision + 1);
 
           setNewReview('');
           setRating(null);
@@ -5423,6 +5431,21 @@ const serviceCityNamesFromIds =
                   Write a
                   Review
                 </Text>
+
+                {moderatedReviews.map((review) => (
+                  <View key={review._id} style={{ marginVertical: 6, padding: 12, backgroundColor: '#f1f5f9', borderRadius: 8 }}>
+                    <Text style={{ fontWeight: '700', color: '#0f172a' }}>
+                      {review.status === 'pending' ? 'Pending approval' : review.status === 'hidden' ? 'Hidden by moderation' : 'Rejected by moderation'}
+                    </Text>
+                    <Text numberOfLines={2} style={{ marginTop: 4, color: '#334155' }}>{review.reviewText}</Text>
+                    <Text style={{ marginTop: 4, color: '#475569' }}>
+                      {review.status === 'pending'
+                        ? 'Only you and the moderation team can see this review.'
+                        : review.moderationReason || 'This review is no longer public.'}
+                    </Text>
+                  </View>
+                ))}
+
 
                 <TextInput
                   testID="review-input"

@@ -111,6 +111,12 @@ export class AdminReviewService {
   const moderatedAt = new Date();
   const moderatedBy = new Types.ObjectId(adminId);
   const moderationReason = reason?.trim() || undefined;
+  if (
+    (status === ReviewModerationStatus.HIDDEN || status === ReviewModerationStatus.REJECTED) &&
+    !moderationReason
+  ) {
+    throw new BadRequestException("A moderation reason is required.");
+  }
 
   const statusCondition =
     existingReview.status === undefined
