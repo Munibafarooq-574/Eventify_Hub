@@ -287,7 +287,7 @@ export default async function RefundsPage({
 
         <section className="min-w-0 flex-1">
           <header className="border-b border-slate-200 bg-white">
-            <div className="mx-auto max-w-[1600px] px-5 py-6 sm:px-8">
+            <div className="mx-auto max-w-[1800px] px-5 py-6 sm:px-8">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                   <p className="text-sm font-semibold text-slate-500">
@@ -318,7 +318,7 @@ export default async function RefundsPage({
             </div>
           </header>
 
-          <div className="mx-auto max-w-[1600px] space-y-6 px-5 py-6 sm:px-8">
+          <div className="mx-auto max-w-[1800px] space-y-6 px-5 py-6 sm:px-8">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm font-medium text-slate-500">
@@ -403,250 +403,75 @@ export default async function RefundsPage({
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-[1900px] w-full border-collapse">
-                    <thead className="bg-slate-50">
-                      <tr className="border-b border-slate-200">
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Client
-                        </th>
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Vendor
-                        </th>
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Booking
-                        </th>
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Cancellation
-                        </th>
-
-                        <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Booking Total
-                        </th>
-
-                        <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Amount Paid
-                        </th>
-
-                        <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Refund
-                        </th>
-
-                        <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Withheld
-                        </th>
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Initiated By
-                        </th>
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Policy
-                        </th>
-
-
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Status
-                        </th>
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Created
-                        </th>
-
-                        <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {refunds.map(
-                        (refund) => (
-                          <tr
-                            key={
-                              refund.refundId
-                            }
-                            className="border-b border-slate-100 align-top last:border-b-0 hover:bg-slate-50/70"
-                          >
-                            <td className="px-5 py-4">
-                              <p className="font-semibold text-slate-900">
-                                {refund
-                                  .client
-                                  ?.name ??
-                                  "Unknown Client"}
-                              </p>
-
-                              <p className="mt-1 text-xs text-slate-500">
-                                {refund
-                                  .client
-                                  ?.email ??
-                                  "—"}
-                              </p>
-                            </td>
-
-                            <td className="px-5 py-4">
-                              <p className="font-semibold text-slate-900">
-                                {refund
-                                  .vendor
-                                  ?.name ??
-                                  "Unknown Vendor"}
-                              </p>
-
-                              <p className="mt-1 text-xs text-slate-500">
-                                {refund
-                                  .vendor
-                                  ?.email ??
-                                  "—"}
-                              </p>
-                            </td>
-
-                            <td className="min-w-[240px] px-5 py-4">
-                              <Link href={`/bookings/${encodeURIComponent(refund.vendorOrderId)}`} className="font-semibold text-blue-700 underline">Open booking</Link>
-                              <p className="mt-1 break-all text-xs text-slate-500">{refund.vendorOrderId}</p>
-                              <p className="mt-2 font-semibold text-slate-900">
-                                {refund
-                                  .booking
-                                  ?.serviceName ??
-                                  "N/A"}
-                              </p>
-
-                              <p className="mt-1 text-xs text-slate-500">
-                                {readable(
-                                  refund
-                                    .booking
-                                    ?.status,
-                                )}
-                              </p>
-                            </td>
-
-                            <td className="min-w-[240px] max-w-[320px] break-words px-5 py-4">
-                              <p className="mb-2 text-sm font-semibold text-slate-900">Cancelled by {refund.initiatedBy === 'ORGANIZER_CANCELLED' ? `Client — ${refund.client?.name || 'Name unavailable'}` : `Vendor — ${refund.vendor?.name || 'Name unavailable'}`}</p>
-                              <p className="text-sm text-slate-700">
-                                {refund
-                                  .booking
-                                  ?.cancellationReason ??
-                                  "No reason provided"}
-                              </p>
-
-                              <p className="mt-1 text-xs text-slate-500">
-                                {formatDateTime(
-                                  refund
-                                    .booking
-                                    ?.cancelledAt,
-                                )}
-                              </p>
-                            </td>
-
-                            <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-slate-700">
-                              {money(
-                                refund
-                                  .booking
-                                  ?.totalAmount, currencyOf(refund)
-                              )}
-                            </td>
-
-                            <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-slate-700">
-                              {money(
-                                refund.amountPaid, currencyOf(refund)
-                              )}
-                            </td>
-
-                            <td className="whitespace-nowrap px-5 py-4 text-right font-bold text-emerald-700">
-                              {money(
-                                refund.refundAmount, currencyOf(refund)
-                              )}
-                            </td>
-
-                            <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-red-700">
-                              {money(
-                                refund.withheldAmount, currencyOf(refund)
-                              )}
-                            </td>
-
-                            <td className="px-5 py-4 text-sm font-semibold text-slate-700">
-                              {refund.initiatedBy ===
-                              "ORGANIZER_CANCELLED"
-                                ? "Client"
-                                : "Vendor"}
-                            </td>
-
-                            <td className="max-w-[240px] px-5 py-4">
-                              <p className="text-sm font-semibold text-slate-700">
-                                {readable(
-                                  refund.cancellationPolicyApplied,
-                                )}
-                              </p>
-
-                              <p className="mt-1 text-xs text-slate-500">
-                                {
-                                  refund.daysBeforeEvent
-                                }{" "}
-                                day(s) before
-                                event
-                              </p>
-                            </td>
-
-
-
-                            <td className="px-5 py-4">
-                              <span
-                                className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-bold ${refundStatusClass(
-                                  refund.status,
-                                )}`}
-                              >
-                                {readable(
-                                  refund.status,
-                                )}
-                              </span>
-
-                              {refund.status ===
-                              "REFUNDED" ? (
-                                <p className="mt-2 whitespace-nowrap text-xs text-slate-500">
-                                  {formatDateTime(
-                                    refund.refundedAt,
-                                  )}
-                                </p>
-                              ) : null}
-
-                              {refund.status === "NO_REFUND_DUE" && <p className="mt-2 text-xs text-slate-500">Closed {formatDateTime(refund.closedAt)} · No money returned</p>}
-
-                              {refund.status ===
-                              "REJECTED" ? (
-                                <p className="mt-2 whitespace-nowrap text-xs text-slate-500">
-                                  {formatDateTime(
-                                    refund.rejectedAt,
-                                  )}
-                                </p>
-                              ) : null}
-                            </td>
-
-                            <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
-                              {formatDateTime(
-                                refund.createdAt,
-                              )}
-                            </td>
-
-                            <td className="px-5 py-4">
-                              <RefundStatusActions
-                                refundId={
-                                  refund.refundId
-                                }
-                                currentStatus={
-                                  refund.status
-                                }
-                                refundAmount={refund.refundAmount}
-                              />
-                            </td>
-                          </tr>
-                        ),
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                <table role="table" aria-label="Refund records" className="block w-full text-left text-sm xl:table xl:table-fixed">
+                  <thead role="rowgroup" className="hidden bg-slate-50 xl:table-header-group">
+                    <tr role="row" className="border-b border-slate-200">
+                      <th role="columnheader" scope="col" className="w-[14%] px-3 py-3">Client</th>
+                      <th role="columnheader" scope="col" className="w-[14%] px-3 py-3">Vendor</th>
+                      <th role="columnheader" scope="col" className="w-[13%] px-3 py-3">Booking</th>
+                      <th role="columnheader" scope="col" className="w-[16%] px-3 py-3">Cancellation</th>
+                      <th role="columnheader" scope="col" className="w-[16%] px-3 py-3">Amounts</th>
+                      <th role="columnheader" scope="col" className="w-[13%] px-3 py-3">Status</th>
+                      <th role="columnheader" scope="col" className="w-[14%] px-3 py-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup" className="block divide-y divide-slate-200 xl:table-row-group">
+                    {refunds.map((refund) => {
+                      const currency = currencyOf(refund);
+                      const bookingQuery = new URLSearchParams({ from: "refunds", status: selectedStatus });
+                      const cancelledBy = refund.initiatedBy === "ORGANIZER_CANCELLED" ? "Client" : "Vendor";
+                      const cancelledByName = cancelledBy === "Client" ? refund.client?.name : refund.vendor?.name;
+                      return (
+                        <tr key={refund.refundId} role="row"
+                          className="grid min-w-0 grid-cols-1 gap-x-2 gap-y-2 p-2 hover:bg-slate-50/70 sm:grid-cols-2 xl:table-row xl:align-top">
+                          <RefundCell label="Client"><RefundContact person={refund.client} fallback="Unknown Client" /></RefundCell>
+                          <RefundCell label="Vendor"><RefundContact person={refund.vendor} fallback="Unknown Vendor" /></RefundCell>
+                          <RefundCell label="Booking">
+                            {refund.vendorOrderId && <Link href={`/bookings/${encodeURIComponent(refund.vendorOrderId)}?${bookingQuery}`}
+                              className="font-semibold text-blue-700 underline">Open booking</Link>}
+                            {refund.vendorOrderId && <p className="mt-1 break-all text-xs text-slate-500">{refund.vendorOrderId}</p>}
+                            <p className="mt-1 font-semibold">{refund.booking?.serviceName ?? "—"}</p>
+                            <p className="text-xs text-slate-500">{readable(refund.booking?.status)}</p>
+                          </RefundCell>
+                          <RefundCell label="Cancellation">
+                            <p className="font-semibold">Cancelled by {cancelledBy}{cancelledByName ? ` — ${cancelledByName}` : ""}</p>
+                            <p className="mt-1">{refund.booking?.cancellationReason ?? "No reason provided"}</p>
+                            <p className="mt-1 text-xs text-slate-500">{formatDateTime(refund.booking?.cancelledAt)}</p>
+                            <p className="mt-2 text-xs font-semibold">Policy · {readable(refund.cancellationPolicyApplied)}</p>
+                            <p className="text-xs text-slate-500">{refund.daysBeforeEvent} day(s) before event</p>
+                          </RefundCell>
+                          <RefundCell label="Amounts">
+                            <dl className="space-y-1 text-xs tabular-nums">
+                              {([
+                                ["Booking total", refund.booking?.totalAmount, "text-slate-700"],
+                                ["Paid", refund.amountPaid, "text-slate-700"],
+                                ["Refund", refund.refundAmount, "text-emerald-700"],
+                                ["Withheld", refund.withheldAmount, "text-red-700"],
+                              ] as const).map(([label, amount, color]) => (
+                                <div key={label} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                                  <dt className="text-slate-500">{label}</dt>
+                                  <dd className={`font-semibold ${color}`}>{money(amount, currency)}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </RefundCell>
+                          <RefundCell label="Status">
+                            <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-bold ${refundStatusClass(refund.status)}`}>
+                              {readable(refund.status)}
+                            </span>
+                            {refund.status === "REFUNDED" && <p className="mt-1 text-xs text-slate-500">{formatDateTime(refund.refundedAt)}</p>}
+                            {refund.status === "REJECTED" && <p className="mt-1 text-xs text-slate-500">{formatDateTime(refund.rejectedAt)}</p>}
+                            {refund.status === "NO_REFUND_DUE" && <p className="mt-1 text-xs text-slate-500">Closed {formatDateTime(refund.closedAt)} · No money returned</p>}
+                            <p className="mt-2 text-xs text-slate-500">Created {formatDateTime(refund.createdAt)}</p>
+                          </RefundCell>
+                          <RefundCell label="Actions">
+                            <RefundStatusActions refundId={refund.refundId} currentStatus={refund.status} refundAmount={refund.refundAmount} />
+                          </RefundCell>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               )}
             </div>
 
@@ -660,5 +485,24 @@ export default async function RefundsPage({
         </section>
       </div>
     </main>
+  );
+}
+
+function RefundCell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <td role="cell" className="block min-w-0 px-3 py-2 [overflow-wrap:anywhere] xl:table-cell xl:py-4">
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 xl:hidden">{label}</p>
+      {children}
+    </td>
+  );
+}
+
+function RefundContact({ person, fallback }: { person?: Person | null; fallback: string }) {
+  return (
+    <>
+      <p className="font-semibold text-slate-900">{person?.name ?? fallback}</p>
+      {person?.email && <p className="mt-1 text-xs text-slate-600">{person.email}</p>}
+      <p className="mt-1 text-xs text-slate-600">Phone · {person?.phone?.trim() || "—"}</p>
+    </>
   );
 }

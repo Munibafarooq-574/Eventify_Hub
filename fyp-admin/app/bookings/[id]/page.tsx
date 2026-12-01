@@ -129,7 +129,7 @@ type PageProps = {
   params: Promise<{
     id: string;
   }>;
-  searchParams: Promise<{ from?: string | string[]; client?: string | string[]; event?: string | string[] }>;
+  searchParams: Promise<{ from?: string | string[]; client?: string | string[]; event?: string | string[]; status?: string | string[] }>;
 };
 
 const money = (value?: number | null, currency?: unknown) =>
@@ -256,10 +256,13 @@ export default async function BookingDetailsPage({
 
   const vendorOrder = data.vendorOrder;
   const order = data.order;
-  const { from, client: sourceClient, event: sourceEvent } = await searchParams;
+  const { from, client: sourceClient, event: sourceEvent, status: refundStatus } = await searchParams;
   const clientHistoryHref = from === 'client-history' && typeof sourceClient === 'string' && /^[a-f\d]{24}$/i.test(sourceClient)
     && sourceClient === order?.organizerId?._id && typeof sourceEvent === 'string' && sourceEvent === order?._id
     ? `/clients/${sourceClient}?event=${sourceEvent}#event-${sourceEvent}` : null;
+  const refundStatusValid = typeof refundStatus === 'string' &&
+    ['PENDING', 'PROCESSING', 'REFUNDED', 'REJECTED', 'NO_REFUND_DUE'].includes(refundStatus);
+  const refundsHref = from === 'refunds' ? (refundStatusValid ? `/refunds?status=${refundStatus}` : '/refunds') : null;
   const fromPaymentPackages = from === 'payment-packages' || from === 'payment-packages-from-bookings';
   const backHref = !order?._id ? '/bookings' : fromPaymentPackages
     ? `/payments/${order._id}${from === 'payment-packages-from-bookings' ? '?from=booking-packages' : ''}`
@@ -301,10 +304,10 @@ export default async function BookingDetailsPage({
             <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
               <div>
                 <Link
-                  href={clientHistoryHref ?? backHref}
+                  href={refundsHref ?? clientHistoryHref ?? backHref}
                   className="text-sm font-semibold text-slate-500 transition hover:text-slate-900"
                 >
-                  ← {clientHistoryHref ? 'Back to Client Details' : backLabel}
+                  ← {refundsHref ? 'Back to Refunds' : clientHistoryHref ? 'Back to Client Details' : backLabel}
                 </Link>
 
                 <h2 className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">
