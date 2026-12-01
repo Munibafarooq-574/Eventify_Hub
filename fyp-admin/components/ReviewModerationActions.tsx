@@ -174,7 +174,7 @@ export default function ReviewModerationActions({
                 true,
               )
             }
-            className="rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-semibold text-amber-950 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading === "hidden"
               ? "Hiding..."
@@ -189,20 +189,20 @@ export default function ReviewModerationActions({
             onClick={() =>
               moderate(
                 "visible",
-                "Restore",
+                "Unhide",
               )
             }
             className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading === "visible"
-              ? "Restoring..."
-              : "Restore Review"}
+              ? "Unhiding..."
+              : "Unhide Review"}
           </button>
         ) : null}
       </div>
 
       {error ? (
-        <p className="mt-3 text-sm font-medium text-rose-600">
+        <p role="alert" className="mt-3 text-sm font-medium text-rose-600">
           {error}
         </p>
       ) : null}
