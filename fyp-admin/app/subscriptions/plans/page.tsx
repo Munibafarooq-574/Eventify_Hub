@@ -178,10 +178,10 @@ export default async function SubscriptionPlansPage({ searchParams }: {
   const catalog: Catalog | null = response.ok ? await response.json() : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-950">
-      <AdminSidebar />
-      <main className="mx-auto max-w-5xl space-y-6 p-6">
-        <Link href="/subscriptions" className="text-sm text-violet-700 underline">Subscription payments</Link>
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-950 lg:flex-row">
+      <div className="lg:w-72 lg:shrink-0 lg:border-r lg:border-slate-200 lg:bg-white"><AdminSidebar /></div>
+      <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 space-y-6 p-4 sm:p-6">
+        <Link href="/subscriptions" className="text-sm text-violet-700 underline">← Back to Subscription Payments</Link>
         <h1 className="text-2xl font-bold">Subscription plans</h1>
         <p className="text-sm text-slate-600">Create any number of plans, choose their existing app features and limits, and activate or deactivate sales. Existing subscriptions and payments are preserved.</p>
         {params.error && <p role="alert" className="rounded-md bg-red-50 p-3 text-red-900">{params.error}</p>}

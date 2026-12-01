@@ -72,7 +72,9 @@ export default function AdminSidebar() {
                 item.href === "/categories"
                   ? isActive &&
                     !pathname.startsWith("/categories/requests")
-                  : isActive;
+                  : item.href === "/subscriptions"
+                    ? pathname === item.href
+                    : isActive;
 
               return (
                 <Link

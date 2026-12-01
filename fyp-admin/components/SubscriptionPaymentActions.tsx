@@ -143,7 +143,7 @@ export default function SubscriptionPaymentActions({
   }
 
   return (
-    <div className="min-w-[210px]">
+    <div className="min-w-0">
       {!showReject ? (
         <div className="flex flex-wrap gap-2">
           <button

@@ -207,6 +207,9 @@ getRecentTransactions(
 
     @Query('skip')
     skip = 0,
+
+    @Query('search')
+    search?: string,
   ) {
     return this.service
       .getSubscriptionPayments(
@@ -214,6 +217,7 @@ getRecentTransactions(
         plan,
         limit,
         skip,
+        search,
       );
   }
 
