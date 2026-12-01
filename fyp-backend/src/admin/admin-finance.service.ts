@@ -1488,6 +1488,7 @@ if (status !== 'ALL') {
     status?: string,
     limit = 20,
     skip = 0,
+    search?: string,
   ) {
     const normalizedStatus =
       status &&
@@ -1503,6 +1504,27 @@ if (status !== 'ALL') {
               normalizedStatus,
           }
         : {};
+
+    const safeLimit = Number(limit);
+    const safeSkip = Number(skip);
+    if (!Number.isSafeInteger(safeLimit) || safeLimit < 1 || safeLimit > 100 ||
+        !Number.isSafeInteger(safeSkip) || safeSkip < 0) {
+      throw new BadRequestException('Invalid refund pagination.');
+    }
+    if (search !== undefined && (typeof search !== 'string' || search.length > 254)) {
+      throw new BadRequestException('Invalid refund search.');
+    }
+    const term = search?.trim();
+    if (term) {
+      const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const phoneDigits = /^[+\d\s().-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+      const phonePattern = phoneDigits ? phoneDigits.split('').join('[\\s().-]*') : literal;
+      const userIds = await this.refundModel.db.model('User').find({
+        $or: [{ email: new RegExp(literal, 'i') }, { phone_number: new RegExp(phonePattern, 'i') }],
+      }).distinct('_id');
+      if (!userIds.length) return [];
+      query.$or = [{ organizerId: { $in: userIds } }, { vendorId: { $in: userIds } }];
+    }
 
     const refunds =
       await this.refundModel
@@ -1521,13 +1543,10 @@ if (status !== 'ALL') {
         )
         .sort({
           createdAt: -1,
+          _id: -1,
         })
-        .skip(
-          Number(skip),
-        )
-        .limit(
-          Number(limit),
-        )
+        .skip(safeSkip)
+        .limit(safeLimit)
         .lean();
 
     return refunds.map(

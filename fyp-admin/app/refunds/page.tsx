@@ -1,5 +1,6 @@
 import { formatMoneyTotals, currencySymbol, currencyOf } from '@/lib/currency';
 import Link from "next/link";
+import { refundFilters, refundListParams, refundListQuery, refundsUrl, type RefundListParams } from "@/lib/refund-list";
 import { redirect } from "next/navigation";
 
 import AdminSidebar from "@/components/AdminSidebar";
@@ -66,9 +67,7 @@ type AdminRefundRow = {
   updatedAt?: string | null;
 };
 
-type SearchParams = Promise<{
-  status?: string | string[];
-}>;
+type SearchParams = Promise<RefundListParams>;
 
 const money = (
   value?: number | null, currency?: unknown
@@ -152,46 +151,12 @@ export default async function RefundsPage({
     redirect("/login");
   }
 
-  const params = await searchParams;
-
-  const rawStatus = Array.isArray(
-    params.status,
-  )
-    ? params.status[0]
-    : params.status;
-
-  const allowedStatuses = [
-    "ALL",
-    "PENDING",
-    "PROCESSING",
-    "REFUNDED",
-    "REJECTED",
-    "NO_REFUND_DUE",
-  ];
-
-  const requestedStatus = String(
-    rawStatus || "",
-  ).toUpperCase();
-
-  const selectedStatus =
-    allowedStatuses.includes(
-      requestedStatus,
-    )
-      ? requestedStatus
-      : "ALL";
-
-  const query =
-    new URLSearchParams();
-
-  query.set("limit", "100");
-  query.set("skip", "0");
-
-  if (selectedStatus !== "ALL") {
-    query.set(
-      "status",
-      selectedStatus,
-    );
-  }
+  const list = refundListParams(await searchParams);
+  const { status: selectedStatus, search, page, pageSize } = list;
+  const offset = (page - 1) * pageSize;
+  const query = new URLSearchParams({ limit: String(pageSize + 1), skip: String(offset) });
+  if (selectedStatus !== "ALL") query.set("status", selectedStatus);
+  if (search) query.set("search", search);
 
   const response = await backendFetch(
     `/admin/finance/refunds?${query.toString()}`,
@@ -217,18 +182,13 @@ export default async function RefundsPage({
     );
   }
 
-  const refunds =
-    (await response.json()) as AdminRefundRow[];
+  const loadedRefunds = (await response.json()) as AdminRefundRow[];
+  const hasNext = loadedRefunds.length > pageSize;
+  const refunds = loadedRefunds.slice(0, pageSize);
+  if (page > 1 && !refunds.length) redirect(refundsUrl({ ...list, page: 1 }));
 
-  const totalRefundDue =
-    refunds.reduce(
-      (total, refund) =>
-        total +
-        Number(
-          refund.refundAmount || 0,
-        ),
-      0,
-    );
+  const bookingQuery = refundListQuery(list);
+  bookingQuery.set("from", "refunds");
 
   const processingCount =
     refunds.filter(
@@ -236,46 +196,6 @@ export default async function RefundsPage({
         refund.status ===
         "PROCESSING",
     ).length;
-
-  const refundedAmount =
-    refunds
-      .filter(
-        (refund) =>
-          refund.status ===
-          "REFUNDED",
-      )
-      .reduce(
-        (total, refund) =>
-          total +
-          Number(
-            refund.refundAmount || 0,
-          ),
-        0,
-      );
-
-  const filters = [
-    {
-      label: "All",
-      value: "ALL",
-    },
-    {
-      label: "Pending",
-      value: "PENDING",
-    },
-    {
-      label: "Processing",
-      value: "PROCESSING",
-    },
-    {
-      label: "Refunded",
-      value: "REFUNDED",
-    },
-    {
-      label: "Rejected",
-      value: "REJECTED",
-    },
-    { label: "No refund due", value: "NO_REFUND_DUE" },
-  ];
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
@@ -322,7 +242,7 @@ export default async function RefundsPage({
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm font-medium text-slate-500">
-                  Loaded Refunds
+                  Refunds on this page
                 </p>
 
                 <p className="mt-3 text-3xl font-bold text-slate-950">
@@ -332,7 +252,7 @@ export default async function RefundsPage({
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm font-medium text-slate-500">
-                  Refund Amount
+                  Refund Amount on this page
                 </p>
 
                 <p className="mt-3 text-3xl font-bold text-amber-700">
@@ -342,7 +262,7 @@ export default async function RefundsPage({
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm font-medium text-slate-500">
-                  Processing Cases
+                  Processing Cases on this page
                 </p>
 
                 <p className="mt-3 text-3xl font-bold text-blue-700">
@@ -352,7 +272,7 @@ export default async function RefundsPage({
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p className="text-sm font-medium text-slate-500">
-                  Confirmed Refunded
+                  Confirmed Refunded on this page
                 </p>
 
                 <p className="mt-3 text-3xl font-bold text-emerald-700">
@@ -361,8 +281,27 @@ export default async function RefundsPage({
               </div>
             </div>
 
+            <form key={`${search}:${pageSize}:${selectedStatus}`} action="/refunds"
+              className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-end">
+              {selectedStatus !== "ALL" && <input type="hidden" name="status" value={selectedStatus} />}
+              <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
+                Client or vendor email or phone
+                <input type="search" name="search" defaultValue={search} maxLength={254}
+                  className="rounded-lg border border-slate-300 px-3 py-2" placeholder="Search by email or phone" />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Rows per page
+                <select name="pageSize" defaultValue={pageSize} className="rounded-lg border border-slate-300 bg-white px-3 py-2">
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                </select>
+              </label>
+              <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Apply</button>
+              {search && <Link href={refundsUrl({ ...list, search: "", page: 1 })} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Clear search</Link>}
+            </form>
+
             <div className="flex flex-wrap gap-2">
-              {filters.map(
+              {refundFilters.map(
                 (filter) => {
                   const active =
                     selectedStatus ===
@@ -371,12 +310,7 @@ export default async function RefundsPage({
                   return (
                     <Link
                       key={filter.value}
-                      href={
-                        filter.value ===
-                        "ALL"
-                          ? "/refunds"
-                          : `/refunds?status=${filter.value}`
-                      }
+                      href={refundsUrl({ ...list, status: filter.value, page: 1 })}
                       className={
                         active
                           ? "rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
@@ -418,7 +352,6 @@ export default async function RefundsPage({
                   <tbody role="rowgroup" className="block divide-y divide-slate-200 xl:table-row-group">
                     {refunds.map((refund) => {
                       const currency = currencyOf(refund);
-                      const bookingQuery = new URLSearchParams({ from: "refunds", status: selectedStatus });
                       const cancelledBy = refund.initiatedBy === "ORGANIZER_CANCELLED" ? "Client" : "Vendor";
                       const cancelledByName = cancelledBy === "Client" ? refund.client?.name : refund.vendor?.name;
                       return (
@@ -472,6 +405,15 @@ export default async function RefundsPage({
                     })}
                   </tbody>
                 </table>
+              )}
+              {refunds.length > 0 && (
+                <nav aria-label="Refund pagination" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm">
+                  <span className="text-slate-600">Showing {offset + 1}–{offset + refunds.length} · Page {page}</span>
+                  <div className="flex gap-2">
+                    {page > 1 && <Link className="rounded-lg border border-slate-300 px-3 py-2" href={refundsUrl({ ...list, page: page - 1 })}>Previous</Link>}
+                    {hasNext && <Link className="rounded-lg border border-slate-300 px-3 py-2" href={refundsUrl({ ...list, page: page + 1 })}>Next</Link>}
+                  </div>
+                </nav>
               )}
             </div>
 
