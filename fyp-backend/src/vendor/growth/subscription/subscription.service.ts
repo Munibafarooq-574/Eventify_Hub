@@ -544,21 +544,14 @@ export class SubscriptionService {
     plan?: string,
     limit = 20,
     skip = 0,
+    search?: string,
   ) {
-    const safeLimit =
-      Math.min(
-        Math.max(
-          Number(limit) || 20,
-          1,
-        ),
-        100,
-      );
-
-    const safeSkip =
-      Math.max(
-        Number(skip) || 0,
-        0,
-      );
+    const safeLimit = Number(limit);
+    const safeSkip = Number(skip);
+    if (!Number.isSafeInteger(safeLimit) || safeLimit < 1 || safeLimit > 100 ||
+        !Number.isSafeInteger(safeSkip) || safeSkip < 0) {
+      throw new BadRequestException('Invalid subscription payment pagination.');
+    }
 
     const query: Record<string, any> = {
       /**
@@ -614,6 +607,20 @@ export class SubscriptionService {
         normalizedPlan;
     }
 
+    if (search !== undefined && (typeof search !== 'string' || search.length > 254)) {
+      throw new BadRequestException('Invalid subscription payment search.');
+    }
+    const term = search?.trim();
+    if (term) {
+      const literal = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const digits = /^[+\d\s().-]+$/.test(term) ? term.replace(/\D/g, '') : '';
+      const phonePattern = digits ? digits.split('').join('[\\s().-]*') : literal;
+      query.vendorId = { $in: await this.userModel.find({
+        role: 'Vendor',
+        $or: [{ email: new RegExp(literal, 'i') }, { phone_number: new RegExp(phonePattern, 'i') }],
+      }).distinct('_id') };
+    }
+
     const [
       subscriptions,
       total,
@@ -630,6 +637,7 @@ export class SubscriptionService {
         )
         .sort({
           createdAt: -1,
+          _id: -1,
         })
         .skip(safeSkip)
         .limit(safeLimit)

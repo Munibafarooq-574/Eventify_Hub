@@ -1823,6 +1823,7 @@ if (status !== 'ALL') {
     plan?: string,
     limit = 20,
     skip = 0,
+    search?: string,
   ) {
     return this.subscriptionService
       .getAdminSubscriptionPayments(
@@ -1830,6 +1831,7 @@ if (status !== 'ALL') {
         plan,
         limit,
         skip,
+        search,
       );
   }
 

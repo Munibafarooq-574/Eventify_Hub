@@ -1,0 +1,30 @@
+name: Verify subscription payments
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fyp-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --legacy-peer-deps
+      - run: npm run build
+      - run: npm test -- --runInBand admin-subscription-payment-search
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fyp-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
