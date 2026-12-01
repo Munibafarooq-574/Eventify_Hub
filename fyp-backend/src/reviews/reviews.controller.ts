@@ -23,6 +23,13 @@ import { ReplyReviewDto } from './dto/reply-review.dto';
 import { ReviewsService } from './reviews.service';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
+function isReviewPhoto({ mimetype, buffer }: Express.Multer.File): boolean {
+  if (mimetype === 'image/jpeg') return buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  if (mimetype === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
+  return mimetype === 'image/webp' &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+}
+
 @Controller('reviews')
 export class ReviewsController {
      constructor(
@@ -40,21 +47,8 @@ export class ReviewsController {
       files: 8,
     },
     fileFilter: (req, file, callback) => {
-      const allowedTypes = [
-        'image/jpeg',
-        'image/png',
-        'image/webp',
-        'video/mp4',
-        'video/quicktime',
-      ];
-
-      if (!allowedTypes.includes(file.mimetype)) {
-        return callback(
-          new BadRequestException(
-            'Only JPG, PNG, WEBP, MP4 and MOV files are allowed.',
-          ),
-          false,
-        );
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+        return callback(new BadRequestException('Only JPG, PNG and WEBP photos are allowed.'), false);
       }
 
       callback(null, true);
@@ -75,8 +69,12 @@ async uploadReviewMedia(
 
   if (!files?.length) {
     throw new BadRequestException(
-      'Please select at least one photo or video.',
+      'Please select at least one photo.',
     );
+  }
+
+  if (!files.every(isReviewPhoto)) {
+    throw new BadRequestException('Only JPG, PNG and WEBP photos are allowed.');
   }
 
   const urls =

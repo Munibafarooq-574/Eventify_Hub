@@ -1058,6 +1058,11 @@ const getApplicablePublicCoupon = (packageId: string) => {
 
     const handlePickMedia =
       async () => {
+        if (selectedMedia.length >= 8) {
+          Toast.show({ type: 'info', text1: 'You can add up to 8 photos.' });
+          return;
+        }
+
         const permission =
           await ImagePicker.requestMediaLibraryPermissionsAsync();
 
@@ -1071,10 +1076,8 @@ const getApplicablePublicCoupon = (packageId: string) => {
         const result =
           await ImagePicker.launchImageLibraryAsync(
             {
-              mediaTypes: [
-                'images',
-                'videos',
-              ],
+              mediaTypes: ['images'],
+              selectionLimit: 8 - selectedMedia.length,
               allowsMultipleSelection: true,
               quality: 0.7,
             },
@@ -1109,103 +1112,29 @@ const getApplicablePublicCoupon = (packageId: string) => {
             );
           }
 
-          const uploadAssets =
-            result.assets.map(
-              (
-                asset,
-                index,
-              ) => {
-                const isVideo =
-                  asset.type ===
-                  'video';
+          if (result.assets.length > 8 - selectedMedia.length) {
+            throw new Error('You can add up to 8 photos.');
+          }
 
-                let extension =
-                  isVideo
-                    ? 'mp4'
-                    : 'jpg';
+          const uploadAssets = result.assets.map((asset, index) => {
+            if ((asset.type && asset.type !== 'image') ||
+                (asset.mimeType && !asset.mimeType.startsWith('image/'))) {
+              throw new Error('Only photos can be attached to a review.');
+            }
+            return {
+              uri: asset.uri,
+              name: asset.fileName || `photo_${Date.now()}_${index}.jpg`,
+              type: asset.mimeType || 'image/jpeg',
+            };
+          });
+          const token = await getSecureData('token');
+          if (!token) throw new Error('Your session has expired. Please log in again.');
 
-                if (
-                  asset.fileName
-                ) {
-                  const parts =
-                    asset.fileName.split(
-                      '.',
-                    );
-
-                  if (
-                    parts.length >
-                    1
-                  ) {
-                    extension =
-                      parts[
-                        parts.length -
-                          1
-                      ].toLowerCase();
-                  }
-                }
-
-                const mimeType =
-                  asset.mimeType ||
-                  (isVideo
-                    ? 'video/mp4'
-                    : 'image/jpeg');
-
-                return {
-                  uri: asset.uri,
-                  name:
-                    asset.fileName ||
-                    `${
-                      isVideo
-                        ? 'video'
-                        : 'photo'
-                    }_${Date.now()}_${index}.${extension}`,
-                  type: mimeType,
-                };
-              },
-            );
-
-          // Get existing JWT token
-const token = await getSecureData('token');
-
-if (!token) {
-  throw new Error(
-    'Your session has expired. Please log in again.',
-  );
-}
-
-// Upload review media using dedicated API
-const uploadedUrls = await uploadReviewMedia(
-  uploadAssets,
-  token,
-  (progress) => {
-    setUploadProgress(progress);
-  },
-);
-
-          const uploadedMedia:
-            ReviewMedia[] =
-            uploadedUrls.map(
-              (
-                url,
-                index,
-              ) => ({
-                type:
-                  result.assets[
-                    index
-                  ]?.type ===
-                  'video'
-                    ? 'video'
-                    : 'image',
-                url,
-                thumbnailUrl:
-                  result.assets[
-                    index
-                  ]?.type ===
-                  'video'
-                    ? undefined
-                    : url,
-              }),
-            );
+          const uploadedUrls = await uploadReviewMedia(uploadAssets, token, setUploadProgress);
+          const uploadedMedia: ReviewMedia[] = uploadedUrls.map(url => ({
+            type: 'image',
+            url,
+          }));
 
           setSelectedMedia(
             (prev) => [
@@ -5573,9 +5502,7 @@ const serviceCityNamesFromIds =
                           styles.pickMediaButtonText
                         }
                       >
-                        Upload
-                        Photos /
-                        Videos
+                        Upload Photos
                       </Text>
                     </>
                   )}

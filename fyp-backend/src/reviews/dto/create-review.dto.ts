@@ -10,17 +10,21 @@ import {
   IsArray,
   ArrayMaxSize,
   ValidateNested,
-  IsEnum,
+  Equals,
+  Matches,
   IsUrl,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ReviewMediaType } from 'src/schemas/review.schema';
 
 export class ReviewMediaDto {
-  @IsEnum(ReviewMediaType)
-  type: ReviewMediaType;
+  @Equals(ReviewMediaType.IMAGE, { message: "Only photos can be attached to a review." })
+  type: ReviewMediaType.IMAGE;
 
   @IsUrl()
+  @Matches(/^(?![^?#]*\.(?:mp4|mov|m4v|webm|mkv|avi|3gp)(?:[?#]|$))/i, {
+    message: "Only photo links can be attached to a review.",
+  })
   url: string;
 
   @IsOptional()

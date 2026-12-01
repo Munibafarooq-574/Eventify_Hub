@@ -1,3 +1,6 @@
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { ReviewMediaDto } from './dto/create-review.dto';
 import { MarketplaceGuard } from '../city/marketplace.guard';
 import { FileUploadService } from 'src/file-upload/file-upload.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -13,13 +16,15 @@ const mockReviewsService = {
 
 describe('ReviewsController', () => {
     let controller: ReviewsController;
+    const upload = jest.fn().mockResolvedValue(['https://example.test/photo.jpg']);
 
     beforeEach(async () => {
+        upload.mockClear();
         const module: TestingModule = await Test.createTestingModule({
             controllers: [ReviewsController],
             providers: [
                 { provide: ReviewsService, useValue: mockReviewsService },
-                { provide: FileUploadService, useValue: {} },
+                { provide: FileUploadService, useValue: { uploadMultipleFiles: upload } },
             ],
         }).overrideGuard(MarketplaceGuard).useValue({ canActivate: () => true }).compile();
 
@@ -28,6 +33,24 @@ describe('ReviewsController', () => {
 
     it('should be defined', () => {
         expect(controller).toBeDefined();
+    });
+
+    it('accepts photo uploads and rejects a video disguised as a JPEG', async () => {
+        const request = { user: { role: 'Client' } };
+        const photo = { mimetype: 'image/jpeg', buffer: Buffer.from([255, 216, 255]) } as Express.Multer.File;
+        const mislabeled = { mimetype: 'image/jpeg', buffer: Buffer.from('0000ftypmp42') } as Express.Multer.File;
+        await expect(controller.uploadReviewMedia(request, [photo])).resolves.toMatchObject({ urls: ['https://example.test/photo.jpg'] });
+        await expect(controller.uploadReviewMedia(request, [mislabeled])).rejects.toThrow('Only JPG, PNG and WEBP photos');
+        expect(upload).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['image', 'https://example.test/photo.jpg', true],
+        ['video', 'https://example.test/clip.mp4', false],
+        ['image', 'https://example.test/clip.MOV?source=test', false],
+    ])('validates a submitted %s attachment (%s)', async (type, url, accepted) => {
+        const errors = await validate(plainToInstance(ReviewMediaDto, { type, url }));
+        expect(errors.length === 0).toBe(accepted);
     });
 
     it('should create review (POST)', async () => {

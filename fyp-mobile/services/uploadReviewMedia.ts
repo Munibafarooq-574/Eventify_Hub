@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_BASE_URL } from './apiConfig';
 
 export interface ReviewUploadAsset {
   uri: string;
@@ -11,8 +12,7 @@ export async function uploadReviewMedia(
   token: string,
   onProgress?: (progress: number) => void,
 ): Promise<string[]> {
-  const url =
-    'https://eventify-hub.onrender.com/reviews/media';
+  const url = `${API_BASE_URL}/reviews/media`;
 
   if (!assets.length) {
     onProgress?.(100);
