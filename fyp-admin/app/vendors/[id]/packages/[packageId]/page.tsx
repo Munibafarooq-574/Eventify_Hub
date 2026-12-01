@@ -75,7 +75,7 @@ export default async function VendorPackagePage({ params, searchParams }: {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-950 sm:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
-        <Link href={`/vendors/${id}${source}#vendor-packages`} className="text-sm font-semibold text-indigo-800 hover:underline">← Back to vendor packages</Link>
+        <Link href={from === "dashboard" ? "/dashboard" : `/vendors/${id}${source}#vendor-packages`} className="text-sm font-semibold text-indigo-800 hover:underline">{from === 'dashboard' ? '← Back to Dashboard' : '← Back to vendor packages'}</Link>
 
         <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <p className="text-sm text-slate-600">{vendorName}</p>

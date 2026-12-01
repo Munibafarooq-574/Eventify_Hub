@@ -478,7 +478,7 @@ export default async function DashboardPage() {
                                 </p>
                               </div>
                               {isObjectId(item.vendorId) && isObjectId(item.packageId) && (
-                                <Link href={`/vendors/${item.vendorId}/packages/${item.packageId}`} className={detailsLink}>
+                                <Link href={`/vendors/${item.vendorId}/packages/${item.packageId}?from=dashboard`} className={detailsLink}>
                                   View package
                                 </Link>
                               )}
@@ -697,7 +697,7 @@ export default async function DashboardPage() {
                               )}
 
                               {vendor.vendorDetailsAvailable && isObjectId(vendor.vendorId) && (
-                                <Link href={`/vendors/${vendor.vendorId}`} className={`mt-3 ${detailsLink}`}>
+                                <Link href={`/vendors/${vendor.vendorId}?from=dashboard`} className={`mt-3 ${detailsLink}`}>
                                   View vendor details
                                 </Link>
                               )}

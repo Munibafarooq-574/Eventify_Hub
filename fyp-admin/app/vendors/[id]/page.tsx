@@ -377,10 +377,10 @@ export default async function VendorDetailPage({
             <div className="mx-auto flex max-w-[1400px] items-center justify-between">
               <div>
                 <Link
-                  href={clientHistoryHref ?? "/vendors"}
+                  href={from === "dashboard" ? "/dashboard" : clientHistoryHref ?? "/vendors"}
                   className="text-sm font-semibold text-slate-500 transition hover:text-slate-900"
                 >
-                  {clientHistoryHref ? '← Back to Client Details' : '← Back to Vendors'}
+                  {from === 'dashboard' ? '← Back to Dashboard' : clientHistoryHref ? '← Back to Client Details' : '← Back to Vendors'}
                 </Link>
 
                 <h2 className="mt-2 text-2xl font-bold">
