@@ -19,16 +19,21 @@ export class BookingChatAccessService {
   for(const [vendor,client] of [[first,second],[second,first]]){
    const user=await this.users.findById(vendor).select('role').lean();
    if(String(user?.role).toLowerCase()!=='vendor')continue;
-   const restricted=await this.isRestricted(vendor);
-   const parents=await this.orders.find({organizerId:client}).select('_id').lean();
-   const relation={vendorId:vendor,orderId:{$in:parents.map(o=>o._id)}};
+   // Legacy booking references can be strings or BSON ObjectIds.
+   const parents = await this.orders.find({
+    organizerId: { $in: [client, new Types.ObjectId(client)] },
+   }).select('_id').lean();
+   const relation = {
+    vendorId: { $in: [vendor, new Types.ObjectId(vendor)] },
+    orderId: { $in: parents.flatMap(order => [order._id, String(order._id)]) },
+   };
    const valid=await this.bookings.exists({...relation,status:{$in:['pending','accepted','completed']},paymentStatus:{$nin:['EXPIRED','PAYMENT_EXPIRED']},replacementOutcome:{$ne:'NO_LONGER_ASSIGNED'}});
    if(valid)continue;
    const previous=await this.bookings.exists(relation);
    if(previous){
     if(!readOnly)throw new ForbiddenException('This booking is closed. You can view chat history, but cannot send new messages.');
     historyOnly=true;
-   }else if(restricted)throw new ForbiddenException('Messaging is available only for your existing bookings. Open My Orders and tap Message.');
+   }else if(!(await this.features.hasActiveSubscription(vendor)))throw new ForbiddenException('Messaging is available only for your existing bookings. Open My Orders and tap Message.');
   }
   return historyOnly;
  }

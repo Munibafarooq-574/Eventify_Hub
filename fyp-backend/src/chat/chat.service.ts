@@ -41,8 +41,9 @@ export class ChatService {
         return { chatId: messages.length ? chatId : null, messages, readOnly: true };
     }
 
-    async chatReadOnly(chatId: string, userId: string) {
-        return this.bookingAccess.assertChat(chatId, userId, true);
+    async getConversationSnapshot(chatId: string, userId: string) {
+        const readOnly = await this.bookingAccess.assertChat(chatId, userId, true);
+        return { messages: await this.readMessages(chatId, userId), readOnly };
     }
 
     async createConversation(participants: string[]): Promise<Conversation> {
@@ -105,9 +106,10 @@ export class ChatService {
     async getUserConversations(userId: string): Promise<Conversation[]> {
         await this.bookingAccess.assertList(userId);
         const conversations = await this.conversationModel
-            .find({ participants: userId })
+            .find({ participants: { $in: Types.ObjectId.isValid(userId) ? [userId, new Types.ObjectId(userId)] : [userId] } })
             .populate({
                 path: 'participants',
+                select: 'name role profileImage coverImage images contactDetails.brandName contactDetails.brandLogo isOnline lastSeen',
                 match: { _id: { $ne: userId } },
             })
             .populate({
@@ -188,6 +190,9 @@ export class ChatService {
     audioDurationMs: number = 0,     // 🆕 ADD
 ): Promise<Message> {
 
+        if (videoUrl || thumbnailUrl || videoDurationMs) {
+            throw new BadRequestException('Only photo attachments are supported in chat.');
+        }
         await this.bookingAccess.assertChat(chatId, senderId);
         if ([senderId, receiverId].sort().join('-') !== chatId || senderId === receiverId) {
             throw new ForbiddenException('This booking conversation is unavailable.');

@@ -1,6 +1,6 @@
 import { reportMarketplaceLoadError } from '@/services/reportMarketplaceLoadError';
 import getConversationList from '@/services/getConversationList';
-import { getSecureData, saveSecureData, getUserData } from '@/store';
+import { getSecureData, getUserData } from '@/store';
 
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from "expo-router/react-navigation";
@@ -764,30 +764,6 @@ const MessagesScreen: React.FC<{ accessAllowed?: boolean }> = ({ accessAllowed =
         const chatId =
             normalizeId(item.chatId);
 
-        await saveSecureData(
-            'chatId',
-            chatId
-        );
-
-        await saveSecureData(
-            'receiverId',
-            normalizeId(
-                participant._id
-            )
-        );
-
-        await saveSecureData(
-            'receiverName',
-            participant.displayName ||
-                participant.name ||
-                'Conversation'
-        );
-
-        await saveSecureData(
-            'receiverAvatar',
-            participant.avatar || ''
-        );
-
         // Optimistically clear badge
         pendingReadConfirmRef.current.add(
             chatId
@@ -806,7 +782,15 @@ const MessagesScreen: React.FC<{ accessAllowed?: boolean }> = ({ accessAllowed =
             [chatId]: 0,
         }));
 
-        router.push('/message');
+        router.push({
+            pathname: '/message',
+            params: {
+                chatId,
+                receiverId: normalizeId(participant._id),
+                receiverName: participant.displayName || participant.name || 'Conversation',
+                receiverAvatar: participant.avatar || '',
+            },
+        });
     };
 
     // ============================================================
@@ -876,7 +860,6 @@ const MessagesScreen: React.FC<{ accessAllowed?: boolean }> = ({ accessAllowed =
                 <View style={styles.textContainer}>
                     <Text
                         style={styles.title}
-                        numberOfLines={1}
                     >
                         {participant.displayName ||
                             participant.name ||

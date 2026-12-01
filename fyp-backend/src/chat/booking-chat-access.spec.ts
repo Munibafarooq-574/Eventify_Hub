@@ -13,7 +13,16 @@ describe('Inactive vendor booking-only messaging',()=>{
  it('blocks conversation lists for an inactive vendor',async()=>{const f=fixture();await expect(f.s.assertList(f.vendor)).rejects.toThrow('Open an existing booking')});
  it('preserves active vendor and client conversation lists',async()=>{const f=fixture(true);await expect(f.s.assertList(f.vendor)).resolves.toBeUndefined();await expect(f.s.assertList(f.client)).resolves.toBeUndefined()});
  it('allows existing booking in either direction and preserves participant ownership',async()=>{const f=fixture();await f.s.assertPair(f.vendor,f.client);await f.s.assertPair(f.client,f.vendor);await f.s.assertChat([f.vendor,f.client].sort().join('-'),f.vendor);expect(f.s.bookings.exists).toHaveBeenCalled();await expect(f.s.assertChat([f.vendor,f.client].sort().join('-'),id())).rejects.toThrow('belong')});
- it('uses canonical booking states, owner and reassignment restrictions',async()=>{const f=fixture();await f.s.assertPair(f.vendor,f.client);expect(f.s.orders.find).toHaveBeenCalledWith({organizerId:f.client});expect(f.s.bookings.exists.mock.calls[0][0]).toMatchObject({vendorId:f.vendor,status:{$in:['pending','accepted','completed']},replacementOutcome:{$ne:'NO_LONGER_ASSIGNED'},paymentStatus:{$nin:['EXPIRED','PAYMENT_EXPIRED']}})});
+ it('loads booked conversations even when subscription initialization fails',async()=>{
+  const f=fixture();
+  f.s.features.hasActiveSubscription.mockRejectedValue(new Error('Missing vendor creation date'));
+  const chatId=[f.vendor,f.client].sort().join('-');
+  await expect(f.s.assertChat(chatId,f.client,true)).resolves.toBe(false);
+  f.s.bookings.exists.mockResolvedValueOnce(null);
+  await expect(f.s.assertChat(chatId,f.client,true)).resolves.toBe(true);
+  expect(f.s.features.hasActiveSubscription).not.toHaveBeenCalled();
+ });
+ it('uses canonical booking states, owner and reassignment restrictions',async()=>{const f=fixture();await f.s.assertPair(f.vendor,f.client);expect(f.s.orders.find).toHaveBeenCalledWith({organizerId:{$in:[f.client,new Types.ObjectId(f.client)]}});expect(f.s.bookings.exists.mock.calls[0][0]).toMatchObject({vendorId:{$in:[f.vendor,new Types.ObjectId(f.vendor)]},status:{$in:['pending','accepted','completed']},replacementOutcome:{$ne:'NO_LONGER_ASSIGNED'},paymentStatus:{$nin:['EXPIRED','PAYMENT_EXPIRED']}})});
  it('blocks unrelated clients and fails closed if subscription check fails',async()=>{const f=fixture(false,false);await expect(f.s.assertPair(f.vendor,f.client)).rejects.toThrow('existing bookings');f.s.features.hasActiveSubscription.mockRejectedValue(new Error('unavailable'));await expect(f.s.assertPair(f.vendor,f.client)).rejects.toThrow('unavailable')});
  it('preserves active vendor conversations with prospective clients',async()=>{const f=fixture(true,false);await expect(f.s.assertPair(f.vendor,f.client)).resolves.toBeUndefined()});
  it('authenticates socket sender before a message can be stored',async()=>{const g:any=Object.create(ChatGateway.prototype);g.logger={log:jest.fn()};g.jwt={verifyAsync:jest.fn(async()=>({id:'other'}))};g.config={get:()=> 'secret'};g.chatService={createMessage:jest.fn()};const c:any={emit:jest.fn()};await g.handleMessage(c,{user:id(),receiverId:id(),chatId:'fake',token:'bad'});expect(g.chatService.createMessage).not.toHaveBeenCalled();expect(c.emit).toHaveBeenCalledWith('chatError',expect.anything())});
@@ -68,7 +77,7 @@ describe('Closed booking chat history',()=>{
  it('validates both owners of the selected history booking',async()=>{
   const f=fixture();const bookingId=id();
   f.s.bookings.findById=()=>({select:()=>({lean:async()=>({vendorId:f.vendor,orderId:id()})})});
-  f.s.orders.findById=()=>({select:()=>({lean:async()=>({organizerId:f.client})})});
+  f.s.orders.findById=()=>({select:()=>({lean:async()=>({organizerId:{$in:[f.client,new Types.ObjectId(f.client)]}})})});
   await expect(f.s.assertHistoryBooking(bookingId,f.vendor,f.client)).resolves.toBeUndefined();
   await expect(f.s.assertHistoryBooking(bookingId,f.client,f.vendor)).resolves.toBeUndefined();
   await expect(f.s.assertHistoryBooking(bookingId,f.vendor,id())).rejects.toThrow('belong');

@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "./apiConfig";
 import { getSecureData } from '../store';
 import { reportMarketplaceLoadError } from './reportMarketplaceLoadError';
 //fyp-mobile/services/getConversationMessage.ts
@@ -12,16 +13,20 @@ export default async function getConversationMessages(
     const token = await getSecureData('token');
     if (!token) throw new Error('Your session has expired. Please sign in again.');
     const url =
-        `https://eventify-hub.onrender.com/chat/messages/${chatId}?userId=${userId}`;
+        `${API_BASE_URL}/chat/messages/${encodeURIComponent(chatId)}`;
 
     try {
         const response = await axios({
             headers: { Authorization: `Bearer ${token}` },
             method: "GET",
             url,
+            params: { userId },
+            timeout: 12000,
         });
 
-        return includeAccess ? response.data : response.data.messages;
+        const data = Array.isArray(response.data) ? { messages: response.data } : response.data;
+        if (!Array.isArray(data?.messages)) throw new Error("Invalid chat history response.");
+        return includeAccess ? data : data.messages;
 
     } catch (error) {
         reportMarketplaceLoadError('Booking chat unavailable', error);

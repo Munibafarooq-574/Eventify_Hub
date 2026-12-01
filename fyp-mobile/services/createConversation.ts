@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "./apiConfig";
 import { getSecureData } from '../store';
 import { reportMarketplaceLoadError } from './reportMarketplaceLoadError';
 //fyp-mobile/services/createConversation.ts
@@ -9,11 +10,11 @@ export default async function createConversation(userId: string, vendorId: strin
     const token = await getSecureData('token');
     if (!token) throw new Error('Your session has expired. Please sign in again.');
     const url = historyBookingId
-        ? `https://eventify-hub.onrender.com/chat/booking-history/${historyBookingId}/${vendorId}`
-        : `https://eventify-hub.onrender.com/chat/${userId}/${vendorId}`; // Backend URL
+        ? `${API_BASE_URL}/chat/booking-history/${historyBookingId}/${vendorId}`
+        : `${API_BASE_URL}/chat/${userId}/${vendorId}`; // Backend URL
     const config: AxiosRequestConfig = {
         headers: { Authorization: `Bearer ${token}` },
-        maxBodyLength: Infinity,
+        timeout: 12000,
         method: historyBookingId ? "GET" : "POST",
         url,
     };

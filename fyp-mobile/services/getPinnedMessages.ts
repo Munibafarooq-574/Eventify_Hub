@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "./apiConfig";
 // fyp-mobile/services/getPinnedMessages.ts
 //
 // Initial snapshot of pinned messages for a conversation, fetched once when
@@ -9,7 +10,7 @@
 import axios from "axios";
 
 export default async function getPinnedMessages(chatId: string, userId: string) {
-    const url = `https://eventify-hub.onrender.com/chat/conversations/${chatId}/pinned`;
+    const url = `${API_BASE_URL}/chat/conversations/${chatId}/pinned`;
 
     try {
         const response = await axios.get(url, {

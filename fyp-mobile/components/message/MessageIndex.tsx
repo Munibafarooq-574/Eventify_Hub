@@ -12,10 +12,8 @@ import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";
 import * as FileSystem from "expo-file-system/legacy";
 import uploadChatImage from "@/services/uploadChatImage";
-import uploadChatVideo from "@/services/uploadChatVideo";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { Image as ExpoImage } from "expo-image";
-import * as VideoThumbnails from "expo-video-thumbnails";
 import uploadChatAudio from "@/services/uploadChatAudio";
 import VoiceRecorderButton from "./Voice/VoiceRecorderButton";
 import VoiceMessageBubble from "./Voice/VoiceMessageBubble";
@@ -33,7 +31,6 @@ import {
   TouchableOpacity,
   View,
   Alert,
-  ActionSheetIOS,
   Image,
   Modal,
   ScrollView,
@@ -263,7 +260,6 @@ const ChatScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [viewerVisible, setViewerVisible] = useState(false);
   const [attachMenuVisible, setAttachMenuVisible] = useState(false);
   const [viewerUri, setViewerUri] = useState<string | null>(null);
@@ -305,7 +301,14 @@ useEffect(() => {
   const pendingTimeouts = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const seenMessageIdsRef = useRef<Set<string>>(new Set()); // avoid re-emitting messageSeen for the same id
   const router = useRouter();
-  const { history, bookingId, eventTimeZone } = useLocalSearchParams<{ history?: string; bookingId?: string; eventTimeZone?: string }>();
+  const {
+    history, bookingId, eventTimeZone, chatId: routeChatId, receiverId: routeReceiverId,
+    receiverName: routeReceiverName, receiverAvatar: routeReceiverAvatar,
+  } = useLocalSearchParams<{
+    history?: string; bookingId?: string; eventTimeZone?: string; chatId?: string;
+    receiverId?: string; receiverName?: string; receiverAvatar?: string;
+  }>();
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const chatTimeZone = validTimeZone(eventTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [readOnly, setReadOnly] = useState(true);
   const readOnlyRef = useRef(true);
@@ -361,7 +364,7 @@ useEffect(() => {
   }, []);
 
   const emitMessage = useCallback(
-    (tempId: string, text: string, repliedToMessageId: string | null = null) => {
+    (tempId: string, text: string, repliedToMessageId: string | null = null, attachment?: { imageUrl?: string; audioUrl?: string; audioDurationMs?: number }) => {
       if (readOnlyRef.current || !userRef.current) return;
 
       sendChatMessage({
@@ -369,6 +372,7 @@ useEffect(() => {
         receiverId: receiverIdRef.current,
         chatId: chatIdRef.current,
         content: text,
+        ...attachment,
         repliedToMessageId: repliedToMessageId || undefined,
       });
       // Dispatched over the wire successfully -> single tick.
@@ -410,7 +414,7 @@ useEffect(() => {
         if (readOnlyRef.current) return prev;
         stuck.forEach((m) => {
           const rid = idStr(getRepliedTo(m)) || null;
-          emitMessage(m._id, getMsgText(m), rid);
+          emitMessage(m._id, getMsgText(m), rid, { imageUrl: getMsgImage(m), audioUrl: getMsgAudio(m), audioDurationMs: getMsgAudioDuration(m) });
         });
         return prev.map((m) =>
           m.temp && (m.status === "sending" || m.status === "failed")
@@ -430,7 +434,7 @@ useEffect(() => {
     socket.on('chatError', handleChatError);
 
     const offNewMessage = onNewMessage((incoming: any) => {
-      if (!isMounted) return;
+      if (!isMounted || idStr(incoming.chatId) !== chatIdRef.current) return;
       setMessages((prev) => {
         if (prev.some((m) => m._id === incoming._id)) return prev;
 
@@ -439,7 +443,9 @@ useEffect(() => {
             m.temp &&
             (m.status === "sending" || m.status === "sent") &&
             getSenderId(m) === getSenderId(incoming) &&
-            getMsgText(m) === getMsgText(incoming)
+            getMsgText(m) === getMsgText(incoming) &&
+            getMsgImage(m) === getMsgImage(incoming) &&
+            getMsgAudio(m) === getMsgAudio(incoming)
         );
 
         let updated: any[];
@@ -551,21 +557,24 @@ useEffect(() => {
         setLoadError(false);
         readOnlyRef.current = true;
         setReadOnly(true);
-        const user = await getUserData();
-        if (!user) throw new Error("user not found");
+        const [user, chatIdValue, rName, rId, avatar] = await Promise.all([
+          getUserData(),
+          routeChatId ?? getSecureData("chatId"),
+          routeChatId ? routeReceiverName : getSecureData("receiverName"),
+          routeChatId ? routeReceiverId : getSecureData("receiverId"),
+          routeChatId ? routeReceiverAvatar : getSecureData("receiverAvatar"),
+        ]);
+        if (!isMounted) return;
+        if (!user?._id) throw new Error("Your session has expired. Please sign in again.");
         userRef.current = user;
         setCanViewVendorInfo(['organizer', 'client'].includes(String(user.role).toLowerCase()));
-
-        const chatIdValue = (await getSecureData("chatId")) || "";
-        const rName = (await getSecureData("receiverName")) || "Conversation";
-        const rId = (await getSecureData("receiverId")) || "";
-        const avatar = (await getSecureData('receiverAvatar')) || '';
-        chatIdRef.current = chatIdValue;
-        receiverIdRef.current = rId;
+        if (history !== "true" && !chatIdValue) throw new Error("Missing conversation ID.");
+        chatIdRef.current = chatIdValue || "";
+        receiverIdRef.current = rId || "";
 
         if (!isMounted) return;
-        setReceiverName(rName);
-        setReceiverAvatar(avatar);
+        setReceiverName(rName || "Conversation");
+        setReceiverAvatar(avatar || "");
         registerUser(user._id);
         if (rId) {
           getUserPresence(rId).then((p) => {
@@ -575,8 +584,8 @@ useEffect(() => {
 
         if (history === "true" && !bookingId) throw new Error('Please open chat history from your booking.');
         const chatData = history === "true"
-          ? await createConversation(user._id, rId, bookingId || '')
-          : await getConversationMessages(chatIdValue, user._id, true);
+          ? await createConversation(user._id, rId || '', bookingId || '')
+          : await getConversationMessages(chatIdRef.current, user._id, true);
         if (!isMounted) return;
         if (history === "true") {
           chatIdRef.current = chatData.chatId || '';
@@ -633,7 +642,7 @@ useEffect(() => {
       Object.values(pendingTimeouts.current).forEach(clearTimeout);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history, bookingId]);
+  }, [history, bookingId, routeChatId, routeReceiverId, routeReceiverName, routeReceiverAvatar, loadAttempt]);
 
   const handleChangeMessage = (text: string) => {
     setMessage(text);
@@ -737,109 +746,6 @@ useEffect(() => {
       setUploading(false);
     }
   };
-
-  const sendVideoMessage = async (
-  videoUri: string,
-  durationMs: number = 0
-) => {
-  if (readOnlyRef.current || !userRef.current) return;
-
-  setUploading(true);
-  setUploadProgress(0);
-
-  const replySnapshot = buildReplySnapshot(replyingTo);
-  const replyId = replyingTo?._id ?? null;
-
-  try {
-    // Generate lightweight thumbnail first
-    let thumbnailUrl = "";
-
-    try {
-      const { uri: localThumbUri } =
-        await VideoThumbnails.getThumbnailAsync(videoUri, {
-          time: 500,
-        });
-
-      thumbnailUrl = await uploadChatImage(localThumbUri);
-    } catch (thumbErr) {
-      console.log(
-        "Thumbnail generation failed, continuing without it",
-        thumbErr
-      );
-    }
-
-    // Upload actual video
-    const remoteUrl = await uploadChatVideo(
-      videoUri,
-      (percent) => {
-        setUploadProgress(percent);
-      }
-    );
-
-    if (!remoteUrl) {
-      throw new Error("Video upload did not return a URL");
-    }
-
-    const tempId = `temp-${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2, 8)}`;
-
-    const now = new Date().toISOString();
-
-    const optimisticMsg = {
-      _id: tempId,
-      chatId: chatIdRef.current,
-      senderId: userRef.current._id,
-      message: "",
-      content: "",
-      videoUrl: remoteUrl,
-      thumbnailUrl,
-      videoDurationMs: durationMs,
-      timestamp: now,
-      createdAt: now,
-      temp: true,
-      status: "sending" as const,
-      repliedToMessageId: replySnapshot,
-    };
-
-    setMessages((prev) =>
-      sortDesc([optimisticMsg, ...prev])
-    );
-
-    setReplyingTo(null);
-
-    sendChatMessage({
-      user: userRef.current._id,
-      receiverId: receiverIdRef.current,
-      chatId: chatIdRef.current,
-      content: "",
-      videoUrl: remoteUrl,
-      thumbnailUrl,
-      videoDurationMs: durationMs,
-      repliedToMessageId: replyId || undefined,
-    });
-
-    setMessages((prev) =>
-      prev.map((m) =>
-        m._id === tempId
-          ? { ...m, status: "sent" }
-          : m
-      )
-    );
-
-    scheduleFailureCheck(tempId);
-  } catch (error) {
-    console.error("VIDEO SEND ERROR:", error);
-
-    Alert.alert(
-      "Upload failed",
-      "Could not send video. Please try again."
-    );
-  } finally {
-    setUploading(false);
-    setUploadProgress(null);
-  }
-};
 
   const sendVoiceMessage = async (audioUri: string, durationMs: number) => {
     if (readOnly) return;
@@ -967,13 +873,11 @@ const runAttachAction = (fn: () => void) => {
 };
 
 const handleAttachOption = (
-  action: "photo" | "video" | "gallery"
+  action: "photo" | "gallery"
 ) => {
   const actionFn =
     action === "photo"
       ? openCamera
-      : action === "video"
-      ? openCameraVideo
       : openGallery;
 
   runAttachAction(actionFn);
@@ -1013,47 +917,6 @@ const handleAttachOption = (
   }
 };
 
- const openCameraVideo = async () => {
-  try {
-    const { status } =
-      await ImagePicker.requestCameraPermissionsAsync();
-
-    if (status !== "granted") {
-      Alert.alert(
-        "Permission needed",
-        "Camera access is required to record videos."
-      );
-      return;
-    }
-
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ["videos"],
-      videoMaxDuration: 60,
-    });
-
-    if (
-      result.canceled ||
-      !result.assets?.[0]?.uri
-    ) {
-      return;
-    }
-
-    const asset = result.assets[0];
-
-    await processPickedVideo(
-      asset.uri,
-      asset.duration ?? 0
-    );
-  } catch (error) {
-    console.error("OPEN VIDEO CAMERA ERROR:", error);
-
-    Alert.alert(
-      "Camera error",
-      "Could not open the video camera. Please try again."
-    );
-  }
-};
-
  const openGallery = async () => {
   try {
     const { status } =
@@ -1062,14 +925,14 @@ const handleAttachOption = (
     if (status !== "granted") {
       Alert.alert(
         "Permission needed",
-        "Gallery access is required to send media."
+        "Gallery access is required to send photos."
       );
       return;
     }
 
     const result =
       await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images", "videos"],
+        mediaTypes: ["images"],
         quality: 0.7,
       });
 
@@ -1082,14 +945,11 @@ const handleAttachOption = (
 
     const asset = result.assets[0];
 
-    if (asset.type === "video") {
-      await processPickedVideo(
-        asset.uri,
-        asset.duration ?? 0
-      );
-    } else {
-      await sendImageMessage(asset.uri);
+    if (asset.type && asset.type !== "image") {
+      Alert.alert("Photos only", "Choose an image to send in this chat.");
+      return;
     }
+    await sendImageMessage(asset.uri);
   } catch (error) {
     console.error("OPEN GALLERY ERROR:", error);
 
@@ -1100,42 +960,13 @@ const handleAttachOption = (
   }
 };
 
- const MAX_VIDEO_SIZE = 200 * 1024 * 1024; // 200 MB
-
-const processPickedVideo = async (videoUri: string, durationMs: number) => {
-  try {
-    const fileInfo = await FileSystem.getInfoAsync(videoUri);
-
-    if (!fileInfo.exists) {
-      Alert.alert("Video error", "Could not access the selected video.");
-      return;
-    }
-
-    const fileSize = fileInfo.size ?? 0;
-
-    if (fileSize > MAX_VIDEO_SIZE) {
-      const sizeMB = (fileSize / (1024 * 1024)).toFixed(1);
-      Alert.alert(
-        "Video too large",
-        `Selected video is ${sizeMB} MB.\n\nMaximum allowed size is 200 MB.\nPlease select a smaller video.`
-      );
-      return;
-    }
-
-    await sendVideoMessage(videoUri, durationMs);
-  } catch (error) {
-    console.error("VIDEO SIZE CHECK ERROR:", error);
-    Alert.alert("Video error", "Could not check the video size. Please try another video.");
-  }
-};
-
   const handleRetry = (msg: any) => {
     if (readOnly) return;
     setMessages((prev) =>
       prev.map((m) => (m._id === msg._id ? { ...m, status: "sending", timestamp: new Date().toISOString() } : m))
     );
     const rid = idStr(getRepliedTo(msg)) || null;
-    emitMessage(msg._id, getMsgText(msg), rid);
+    emitMessage(msg._id, getMsgText(msg), rid, { imageUrl: getMsgImage(msg), audioUrl: getMsgAudio(msg), audioDurationMs: getMsgAudioDuration(msg) });
   };
 
   const handleDeleteForMe = (item: any) => {
@@ -1554,7 +1385,7 @@ const handleMessageOption = (
               </View>
               <View style={styles.headerTextCol}>
                 <View style={styles.headerNameRow}>
-                  <Text style={styles.title} numberOfLines={1}>
+                  <Text style={styles.title}>
                     {receiverName}
                   </Text>
                   {canViewVendorInfo && <Ionicons
@@ -1660,12 +1491,17 @@ const handleMessageOption = (
             {/* Chat Area */}
             {loading ? (
               <View style={styles.emptyState}>
-                <ActivityIndicator color={PRIMARY} accessibilityLabel="Loading messages" />
+                <ActivityIndicator color={PRIMARY} />
+                <Text style={styles.emptySubtitle} accessibilityLiveRegion="polite">Loading messages…</Text>
               </View>
             ) : loadError ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyTitle}>Messages could not be loaded</Text>
-                <Text style={styles.emptySubtitle}>Please return to your booking and open the chat again.</Text>
+                <Text style={styles.emptySubtitle}>Check your connection and try again.</Text>
+                <TouchableOpacity accessibilityRole="button" style={styles.retryButton} onPress={() => setLoadAttempt((attempt) => attempt + 1)}>
+                  <Ionicons name="refresh" size={17} color="#FFFFFF" />
+                  <Text style={styles.retryButtonText}>Try again</Text>
+                </TouchableOpacity>
               </View>
             ) : !loading && messages.length === 0 ? (
               <View style={styles.emptyState}>
@@ -1728,23 +1564,7 @@ const handleMessageOption = (
               </View>
             )}
 
-            {uploading && uploadProgress !== null && (
-  <View
-    style={{
-      paddingHorizontal: 16,
-      paddingBottom: 4,
-    }}
-  >
-    <Text
-      style={{
-        fontSize: 11,
-        color: PRIMARY,
-      }}
-    >
-      Uploading video... {uploadProgress}%
-    </Text>
-  </View>
-)}
+            {uploading && <Text style={styles.footerText}>Sending attachment…</Text>}
 
             {/* Footer */}
             {!loading && !loadError && (readOnly ? <View style={[styles.footer, { flexDirection: 'column', padding: 16 }]}>
@@ -1755,6 +1575,7 @@ const handleMessageOption = (
             </View> : <View style={styles.footer}>
               <TouchableOpacity
                 style={styles.attachButton}
+                accessibilityLabel="Attach a photo"
                 onPress={handleAttachPress}
                 disabled={uploading}
               >
@@ -2202,11 +2023,6 @@ const handleMessageOption = (
         <Text style={styles.messageOptionText}>Take Photo</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.messageOption} onPress={() => handleAttachOption("video")}>
-        <Ionicons name="videocam-outline" size={22} color={PRIMARY} />
-        <Text style={styles.messageOptionText}>Record Video</Text>
-      </TouchableOpacity>
-
       <TouchableOpacity style={styles.messageOption} onPress={() => handleAttachOption("gallery")}>
         <Ionicons name="images-outline" size={22} color={PRIMARY} />
         <Text style={styles.messageOptionText}>Choose from Gallery</Text>
@@ -2377,8 +2193,20 @@ pinDurationConfirmText: {
     fontWeight: "700",
     color: PRIMARY,
   },
+  retryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 16,
+    backgroundColor: PRIMARY,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+  },
+  retryButtonText: { color: "#FFFFFF", fontWeight: "700" },
   headerTextCol: {
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   headerNameRow: {
     flexDirection: "row",
@@ -2424,7 +2252,7 @@ pinDurationConfirmText: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    marginHorizontal: 10,
   },
   headerAvatarCircle: {
     width: 44,
@@ -2455,7 +2283,7 @@ pinDurationConfirmText: {
     fontSize: 17,
     fontWeight: "800",
     color: "#FFFFFF",
-    maxWidth: 140,
+    flexShrink: 1,
   },
   // 🟢 NEW (Search feature)
   searchInput: {

@@ -89,3 +89,4 @@ pinExpiresAt: Date | null;
 }
 
 export const MessageSchema = SchemaFactory.createForClass(Message);
+MessageSchema.index({ chatId: 1, timestamp: -1 });

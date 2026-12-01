@@ -82,48 +82,16 @@ export const audioFileFilter = (
 };*/
 
 //fyp-backend/src/multer.d.ts
+import { BadRequestException } from '@nestjs/common';
 import { memoryStorage } from 'multer';
 
 export const chatImageStorage = memoryStorage();
 
-export const imageFileFilter = (
-  req: any,
-  file: any,
-  callback: any,
-) => {
-  console.log('UPLOAD FILE:', {
-    name: file.originalname,
-    type: file.mimetype,
-  });
-
-  if (
-    file.mimetype.startsWith('image/') ||
-    /\.(jpg|jpeg|png|gif|webp)$/i.test(file.originalname)
-  ) {
-    callback(null, true);
-  } else {
-    callback(new Error('Only image files are allowed!'), false);
+export const imageFileFilter = (_req: any, file: any, callback: any) => {
+  if (!file.mimetype.startsWith('image/') || /\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(file.originalname)) {
+    return callback(new BadRequestException('Only photo attachments are supported in chat.'), false);
   }
-};
-
-export const videoFileFilter = (
-  req: any,
-  file: any,
-  callback: any,
-) => {
-  console.log('UPLOAD FILE (video):', {
-    name: file.originalname,
-    type: file.mimetype,
-  });
-
-  if (
-    file.mimetype.startsWith('video/') ||
-    /\.(mp4|mov|m4v|webm|3gp|mkv)$/i.test(file.originalname)
-  ) {
-    callback(null, true);
-  } else {
-    callback(new Error('Only video files are allowed!'), false);
-  }
+  callback(null, true);
 };
 
 export const audioFileFilter = (

@@ -21,7 +21,6 @@ import { FileUploadService } from '../file-upload/file-upload.service';
 import {
   chatImageStorage,
   imageFileFilter,
-  videoFileFilter,
   audioFileFilter, // 🆕 ADD
 } from './multer.config';
 
@@ -108,55 +107,9 @@ async uploadChatAudio(
   // ============================================================
 
   @Post('upload/video')
-@UseInterceptors(
-  FileInterceptor('video', {
-    storage: chatImageStorage,
-    fileFilter: videoFileFilter,
-    limits: {
-      fileSize: 200 * 1024 * 1024,
-    },
-  }),
-)
-async uploadChatVideo(
-  @UploadedFile() file: Express.Multer.File,
-) {
-  if (!file) {
-    throw new BadRequestException('Video file is required');
+  rejectChatVideo() {
+    throw new BadRequestException('Only photo attachments are supported in chat.');
   }
-
-  console.log('VIDEO FILE:', {
-    originalname: file.originalname,
-    mimetype: file.mimetype,
-    size: file.size,
-  });
-
-  const response = await this.fileUploadService.uploadFile(file);
-
-  if (!response?.Location) {
-    throw new BadRequestException('Video upload failed');
-  }
-
-  console.log('VIDEO S3 URL:', response.Location);
-
-  return {
-    videoUrl: response.Location,
-  };
-}
-
-  // ============================================================
-  // CREATE / GET CONVERSATION
-  // ============================================================
-  // IMPORTANT:
-  // This dynamic route MUST come AFTER:
-  // /upload
-  // /upload/video
-  //
-  // Otherwise:
-  // POST /chat/upload/video
-  // can be interpreted as:
-  // userId = "upload"
-  // vendorId = "video"
-  // ============================================================
 
   @Get('booking-history/:bookingId/:peerId')
   @UseGuards(JwtAuthGuard)
@@ -213,16 +166,7 @@ async uploadChatVideo(
     @Req() req: any,
   ) {
     if (String(req.user.id) !== userId) throw new ForbiddenException('This conversation does not belong to you.');
-    const messages =
-      await this.chatService.getConversationMessages(
-        chatId,
-        userId,
-      );
-
-    return {
-      messages,
-      readOnly: await this.chatService.chatReadOnly(chatId, userId),
-    };
+    return this.chatService.getConversationSnapshot(chatId, userId);
   }
 
   // ============================================================

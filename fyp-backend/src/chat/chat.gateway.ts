@@ -1113,6 +1113,7 @@ export class ChatGateway
             chatId: string;
             userId: string;
             token?: string;
+            includeHistory?: boolean;
         },
     ) {
         if (!(await this.verifyChatActor(client, payload.token, payload.userId))) return;
@@ -1194,20 +1195,11 @@ export class ChatGateway
         // SEND PREVIOUS MESSAGES
         // --------------------------------------------------------
 
-        this.chatService
-            .getMessagesForConversation(
-                payload.chatId,
-            )
-            .then(
-                (
-                    messages,
-                ) => {
-                    client.emit(
-                        'previousMessages',
-                        messages,
-                    );
-                },
-            );
+        if (payload.includeHistory !== false) {
+            const messages = await this.chatService.getMessagesForConversation(payload.chatId, payload.userId);
+            client.emit('previousMessages', messages);
+        }
+
     }
 
     // ============================================================

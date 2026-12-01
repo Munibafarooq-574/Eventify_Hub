@@ -1,10 +1,11 @@
+import { API_BASE_URL } from "./apiConfig";
 //fyp-mobile/services/uploadChatImage.ts
 import axios from "axios";
 
 export default async function uploadChatImage(
   imageUri: string
 ): Promise<string> {
-  const url = "https://eventify-hub.onrender.com/chat/upload";
+  const url = `${API_BASE_URL}/chat/upload`;
 
   const formData = new FormData();
 

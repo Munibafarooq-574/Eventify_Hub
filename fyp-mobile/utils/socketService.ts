@@ -5,7 +5,7 @@ import { Alert } from 'react-native';
 
 import { io, Socket } from "socket.io-client";
 
-const SOCKET_URL = "https://eventify-hub.onrender.com";
+import { API_BASE_URL } from "@/services/apiConfig";
 
 let socket: Socket | null = null;
 let currentUserId: string | null = null;
@@ -13,7 +13,7 @@ let currentUserId: string | null = null;
 export function connectSocket(): Socket {
   if (socket) return socket;
 
-  socket = io(SOCKET_URL);
+  socket = io(API_BASE_URL);
   socket.on('chatError', (error) => Alert.alert('Booking chat', /booking is closed/i.test(error?.message || '') ? 'This booking is closed. You can still view chat history. Contact Support if you need help.' : 'Unable to open or send this conversation. Open an existing booking and tap Message. If the issue continues, sign in again.'));
 
   socket.on("connect", () => {
@@ -99,7 +99,7 @@ export function emitMessageSeen(conversationId: string, messageIds: string[], us
 // Conversation / message actions
 // ---------------------------------------------------------------------
 export function joinConversation(chatId: string, userId: string) {
-  void getSecureData('token').then(token => socket?.emit('joinConversation', { chatId, userId, token }));
+  void getSecureData('token').then(token => socket?.emit('joinConversation', { chatId, userId, token, includeHistory: false }));
 }
 
 export function sendChatMessage(payload: {

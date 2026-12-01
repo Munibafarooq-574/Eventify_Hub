@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "./apiConfig";
 // fyp-mobile/services/searchConversationMessages.ts
 //
 // Server-side, conversation-scoped, case-insensitive message search.
@@ -16,7 +17,7 @@ export default async function searchConversationMessages(
     userId: string,
     query: string
 ) {
-    const url = `https://eventify-hub.onrender.com/chat/conversations/${chatId}/messages/search`;
+    const url = `${API_BASE_URL}/chat/conversations/${chatId}/messages/search`;
 
     try {
         const response = await axios.get(url, {

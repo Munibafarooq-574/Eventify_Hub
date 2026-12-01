@@ -42,6 +42,7 @@ const mockNotificationModel = {
 
 describe('ChatService', () => {
     let service: ChatService;
+    let access: BookingChatAccessService;
 
     beforeEach(async () => {
         const module: TestingModule = await Test.createTestingModule({
@@ -56,6 +57,7 @@ describe('ChatService', () => {
         }).compile();
 
         service = module.get<ChatService>(ChatService);
+        access = module.get(BookingChatAccessService);
         jest.clearAllMocks();
     });
 
@@ -102,6 +104,31 @@ describe('ChatService', () => {
 
         const result = await service.getConversationMessages('chat1');
         expect(result).toEqual(messages);
+    });
+
+    it('loads the history and read-only status after a single access check', async () => {
+        jest.mocked(access.assertChat).mockResolvedValueOnce(true);
+        const messages = [{ message: 'Historical message', videoUrl: 'legacy-video' }];
+        mockMessageModel.exec.mockResolvedValueOnce(messages);
+        await expect(service.getConversationSnapshot('chat1', 'user1')).resolves.toEqual({
+            messages,
+            readOnly: true,
+        });
+        expect(access.assertChat).toHaveBeenCalledTimes(1);
+        expect(access.assertChat).toHaveBeenCalledWith('chat1', 'user1', true);
+        expect(mockMessageModel.find).toHaveBeenCalledWith({ chatId: 'chat1', deletedFor: { $ne: 'user1' } });
+    });
+
+    it('does not query history when access is denied', async () => {
+        jest.mocked(access.assertChat).mockRejectedValueOnce(new Error('Forbidden'));
+        await expect(service.getConversationSnapshot('chat1', 'user1')).rejects.toThrow('Forbidden');
+        expect(mockMessageModel.find).not.toHaveBeenCalled();
+    });
+
+    it('rejects new videos before storing a message', async () => {
+        await expect(service.createMessage('chat1', 'sender', 'receiver', '', '', 'video-url'))
+            .rejects.toThrow('Only photo attachments are supported');
+        expect(mockMessageModel.save).not.toHaveBeenCalled();
     });
 
     it('should throw if user not found for push token', async () => {

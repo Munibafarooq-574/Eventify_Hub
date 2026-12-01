@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "./apiConfig";
 import { getSecureData } from '../store';
 import { reportMarketplaceLoadError } from './reportMarketplaceLoadError';
 import axios, { AxiosRequestConfig } from "axios";
@@ -11,7 +12,7 @@ export default async function getConversationList(userId: string, showCached?: (
     if (snapshot?.userId === userId && snapshot.token === token) showCached?.(snapshot.rows);
     if (inFlight?.userId === userId && inFlight.token === token) return inFlight.request;
 
-    const url = `https://eventify-hub.onrender.com/chat/${userId}`;
+    const url = `${API_BASE_URL}/chat/${userId}`;
 
     const config: AxiosRequestConfig = {
         headers: { Authorization: `Bearer ${token}` },

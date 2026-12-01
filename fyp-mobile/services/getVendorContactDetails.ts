@@ -1,9 +1,10 @@
+import { API_BASE_URL } from "./apiConfig";
 //fyp-mobile/services/getVednorContactDetails.ts
 
 import axios from "axios";
 
 export default async function getVendorContactDetails(userId: string) {
-    const url = `https://eventify-hub.onrender.com/vendor/contact-details/${userId}`;
+    const url = `${API_BASE_URL}/vendor/contact-details/${userId}`;
 
     try {
         const response = await axios.get(url);

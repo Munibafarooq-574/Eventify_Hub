@@ -1,8 +1,9 @@
+import { API_BASE_URL } from "./apiConfig";
 // fyp-mobile/services/uploadChatAudio.ts
 
 import axios from "axios";
 
-const BASE_URL = "https://eventify-hub.onrender.com";
+const BASE_URL = API_BASE_URL;
 
 export default async function uploadChatAudio(
   audioUri: string,
