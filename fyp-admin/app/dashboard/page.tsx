@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { formatMoney } from '@/lib/currency';
 //fyp-admin/app/dashboard/page.tsx
 import { redirect } from "next/navigation";
@@ -27,10 +28,13 @@ type RevenueAnalyticsItem = {
 type PopularServiceItem = {
   service: string;
   bookings?: number;
+  vendorId?: string | null;
+  packageId?: string | null;
 };
 
 type VendorPerformanceItem = {
   vendorId: string;
+  vendorDetailsAvailable?: boolean;
 
   vendorName?: string;
   brandName?: string;
@@ -47,6 +51,12 @@ type VendorPerformanceItem = {
   revenue: number;
   revenueUSD?: number;
 };
+
+function isObjectId(value?: string | null): value is string {
+  return typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
+}
+
+const detailsLink = 'inline-flex whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100';
 
 function formatCurrency(value: number | undefined) {
   return new Intl.NumberFormat("en-PK", {
@@ -439,7 +449,7 @@ export default async function DashboardPage() {
                         ) => (
                           <div
                             key={`${item.service}-${index}`}
-                            className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3"
                           >
                             <div className="min-w-0">
                               <p className="truncate text-sm font-medium text-slate-900">
@@ -454,17 +464,24 @@ export default async function DashboardPage() {
                               </p>
                             </div>
 
-                            <div className="ml-4 text-right">
-                              <p className="text-sm font-semibold text-slate-950">
-                                {Number(
-                                  item.bookings ||
-                                    0,
-                                )}
-                              </p>
+                            <div className="ml-auto flex items-center gap-3 text-right">
+                              <div>
+                                <p className="text-sm font-semibold text-slate-950">
+                                  {Number(
+                                    item.bookings ||
+                                      0,
+                                  )}
+                                </p>
 
-                              <p className="text-xs text-slate-400">
-                                bookings
-                              </p>
+                                <p className="text-xs text-slate-400">
+                                  bookings
+                                </p>
+                              </div>
+                              {isObjectId(item.vendorId) && isObjectId(item.packageId) && (
+                                <Link href={`/vendors/${item.vendorId}/packages/${item.packageId}`} className={detailsLink}>
+                                  View package
+                                </Link>
+                              )}
                             </div>
                           </div>
                         ),
@@ -677,6 +694,12 @@ export default async function DashboardPage() {
                                       "Missing"}
                                   </p>
                                 </div>
+                              )}
+
+                              {vendor.vendorDetailsAvailable && isObjectId(vendor.vendorId) && (
+                                <Link href={`/vendors/${vendor.vendorId}`} className={`mt-3 ${detailsLink}`}>
+                                  View vendor details
+                                </Link>
                               )}
 
                               {/* Performance */}

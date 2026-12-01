@@ -148,36 +148,50 @@ export class AdminAnalyticsService {
     }
 
     async getPopularServices() {
-        const result = await this.vendorOrderModel.aggregate([
-            {
-                $match: {
-                    status: {
-                        $ne: 'cancelled',
-                    },
+        const groups = await this.vendorOrderModel.aggregate<{
+            _id: { vendorId?: string; packageId?: string | null; legacyName?: string | null };
+            service: string;
+            bookings: number;
+        }>([
+            { $match: { status: { $ne: 'cancelled' } } },
+            { $set: { analyticsPackageId: {
+                $convert: { input: '$packageId', to: 'objectId', onError: null, onNull: null },
+            } } },
+            { $group: {
+                _id: {
+                    vendorId: '$vendorId',
+                    packageId: '$analyticsPackageId',
+                    legacyName: { $cond: [{ $eq: ['$analyticsPackageId', null] }, '$serviceName', null] },
                 },
-            },
-            {
-                $group: {
-                    _id: '$serviceName',
-                    count: {
-                        $sum: 1,
-                    },
-                },
-            },
-            {
-                $sort: {
-                    count: -1,
-                },
-            },
-            {
-                $limit: 10,
-            },
+                service: { $first: '$serviceName' },
+                bookings: { $sum: 1 },
+            } },
+            { $sort: { bookings: -1, '_id.vendorId': 1, '_id.packageId': 1, '_id.legacyName': 1 } },
+            { $limit: 10 },
         ]);
 
-        return result.map((r) => ({
-            service: r._id,
-            bookings: r.count,
-        }));
+        const vendorIds = [...new Set(groups.flatMap(({ _id }) =>
+            _id.vendorId && _id.packageId ? [String(_id.vendorId)] : [],
+        ))];
+        const vendors = vendorIds.length ? await this.userModel.find({
+            _id: { $in: vendorIds }, role: 'Vendor',
+        }).select('packages._id packages.packageName').lean() : [];
+        const vendorsById = new Map(vendors.map(vendor => [String(vendor._id), vendor]));
+
+        return groups.map(({ _id, service, bookings }) => {
+            const vendorId = _id.vendorId ? String(_id.vendorId) : null;
+            const packageId = _id.packageId ? String(_id.packageId) : null;
+            const pkg = packageId && vendorId
+                ? vendorsById.get(vendorId)?.packages?.find(item => '_id' in item && String(item._id) === packageId)
+                : undefined;
+
+            return {
+                service: pkg?.packageName || service,
+                bookings,
+                vendorId,
+                packageId: pkg ? packageId : null,
+            };
+        });
     }
 
     async getVendorPerformance() {
@@ -290,6 +304,7 @@ export class AdminAnalyticsService {
 
             return {
                 vendorId: group._id,
+                vendorDetailsAvailable: vendor?.role === 'Vendor',
 
                 vendorName:
                     vendor?.name?.trim?.() ||
