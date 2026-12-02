@@ -235,6 +235,8 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
 
   return (
     <View pointerEvents="box-none" style={[styles.footer, { bottom: Math.max(6, bottom) }]}>
+      <View pointerEvents="none" style={styles.glowOuter} />
+      <View pointerEvents="none" style={styles.glowInner} />
       <View style={styles.dock} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
         <View pointerEvents="none" style={styles.glass}>
           {Platform.OS === 'ios' && <BlurView intensity={72} tint="light" style={StyleSheet.absoluteFill} />}
@@ -268,7 +270,7 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
               onPress={() => navigate(tab)}
               style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <Animated.View style={{ transform: [{ translateY: selected < 0 ? 0 : lift }, { scale }] }}>
-                <Ionicons name={tab.icon} size={23} color={isSelected ? '#481E52' : '#725D7B'} />
+                <Ionicons name={tab.icon} size={23} color="#080808" />
                 {count > 0 && (
                   <View style={[styles.badge, { backgroundColor: tab.color }]}>
                     <Text allowFontScaling={false} style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
@@ -286,10 +288,18 @@ export default function BottomNavigationFinal({ viewedNotifications, onNotificat
 
 const styles = StyleSheet.create({
   footer: { position: 'absolute', left: 10, right: 10, zIndex: 10, elevation: 5 },
+  glowOuter: {
+    position: 'absolute', top: -4, right: -4, bottom: -4, left: -4,
+    borderRadius: 25, borderWidth: 2, borderColor: '#FFD54A26',
+  },
+  glowInner: {
+    position: 'absolute', top: -2, right: -2, bottom: -2, left: -2,
+    borderRadius: 23, borderWidth: 2, borderColor: '#FFD54A66',
+  },
   dock: {
     flexDirection: 'row', height: 60, borderRadius: 21,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: '#FFFFFFCF',
-    shadowColor: '#684174', shadowOpacity: .18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 },
+    borderWidth: 1, borderColor: '#FFD54A',
+    shadowColor: '#F9C62F', shadowOpacity: .54, shadowRadius: 10, shadowOffset: { width: 0, height: 0 },
     elevation: 5,
   },
   glass: { ...StyleSheet.absoluteFill, borderRadius: 21, overflow: 'hidden', backgroundColor: '#F5EBFA32' },
