@@ -388,7 +388,7 @@ export class SubscriptionService {
       amountDue <= 0
     ) {
       throw new BadRequestException(
-        `${definition.name} subscription price has not been configured by Wevent yet.`,
+        `${definition.name} subscription price has not been configured by Wencia yet.`,
       );
     }
 
@@ -951,8 +951,8 @@ export class SubscriptionService {
             (await this.catalog.get(confirmedSubscription.plan))?.name || confirmedSubscription.plan;
           await this.emailService.sendTransactionalEmail({
             to: vendor.email,
-            senderName: 'Wevent',
-            subject: 'Subscription Payment Receipt — ' + planName + ' | Wevent',
+            senderName: 'Wencia',
+            subject: 'Subscription Payment Receipt — ' + planName + ' | Wencia',
             html: this.buildSubscriptionPaymentReceiptEmail({
               vendorName: vendor.name || 'Vendor',
               brandName: vendor.contactDetails?.brandName || null,
@@ -1012,7 +1012,7 @@ export class SubscriptionService {
       data.provider === PaymentProvider.BANK_TRANSFER ? 'Bank Transfer' : data.provider;
     const content = [
       '<div style="font-size:22px;font-weight:700;color:#278A4B;">Payment Successful</div>',
-      '<p>Your subscription payment has been verified and approved by Wevent.</p>',
+      '<p>Your subscription payment has been verified and approved by Wencia.</p>',
       emailReceiptSection('Subscription Details', [
         ['Vendor', data.vendorName],
         ['Business', data.brandName || data.vendorName],
@@ -1030,7 +1030,7 @@ export class SubscriptionService {
       ]),
       '<p style="margin-top:24px;color:#766B73;">' +
         (data.scheduled ? 'Your current plan remains active until the scheduled start date. ' : '') +
-        'You can view your subscription details inside the Wevent app.</p>',
+        'You can view your subscription details inside the Wencia app.</p>',
     ].join('');
     return renderEventifyPaymentEmail('Subscription Payment Receipt', content);
   }

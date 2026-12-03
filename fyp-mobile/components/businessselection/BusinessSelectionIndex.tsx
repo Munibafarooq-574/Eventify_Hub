@@ -112,7 +112,7 @@ const BusinessSelectionIndex: React.FC = () => {
                     <Text style={styles.subtitle}>
                         Select the category that best describes your business and
                         start connecting with thousands of customers through
-                        <Text style={{ fontWeight: 'bold' }}> Wevent.</Text>
+                        <Text style={{ fontWeight: 'bold' }}> Wencia.</Text>
                     </Text>
                 </View>
 

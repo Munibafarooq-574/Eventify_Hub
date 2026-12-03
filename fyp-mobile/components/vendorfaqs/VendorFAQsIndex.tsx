@@ -13,9 +13,9 @@ const FAQScreen: React.FC = () => {
 
     const faqData = [
         {
-            question: 'How do I register as a vendor on Wevent?',
+            question: 'How do I register as a vendor on Wencia?',
             answer:
-                'To register as a vendor, simply download the Wevent app, choose the "Vendor" registration option, and provide the required business details. Once submitted, our team will review and verify your profile.',
+                'To register as a vendor, simply download the Wencia app, choose the "Vendor" registration option, and provide the required business details. Once submitted, our team will review and verify your profile.',
         },
         {
             question: 'Is there a verification process for vendors?',
@@ -60,7 +60,7 @@ const FAQScreen: React.FC = () => {
         {
             question: 'Are there any fees for vendors?',
             answer:
-                'There are no upfront fees. Wevent charges a small service fee per successful booking to help maintain the platform and provide ongoing support.',
+                'There are no upfront fees. Wencia charges a small service fee per successful booking to help maintain the platform and provide ongoing support.',
         },
         {
             question: 'Can I cancel a booking after accepting it?',
@@ -119,7 +119,7 @@ const FAQScreen: React.FC = () => {
                 <View style={styles.headerTextWrapper}>
                     <Text style={styles.title}>Frequently Asked Questions</Text>
                     <Text style={styles.subtitle}>
-                        Everything you need to know about being an Wevent vendor
+                        Everything you need to know about being a Wencia vendor
                     </Text>
                 </View>
             </View>

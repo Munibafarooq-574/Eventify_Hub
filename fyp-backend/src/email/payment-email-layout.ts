@@ -9,7 +9,7 @@ export function renderEventifyPaymentEmail(title: string, body: string): string 
 <body style="margin:0;padding:0;background:#F8E9F6;font-family:Arial,sans-serif;color:#332633;">
   <div style="max-width:650px;margin:30px auto;background:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #EAD5E6;">
     <div style="background:#7D0C72;color:#FFFFFF;padding:28px;">
-      <div style="font-size:24px;font-weight:700;">Wevent</div>
+      <div style="font-size:24px;font-weight:700;">Wencia</div>
       <div style="margin-top:8px;font-size:16px;">${safeTitle}</div>
     </div>
     <div style="padding:28px;">

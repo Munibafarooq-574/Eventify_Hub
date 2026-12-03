@@ -228,7 +228,7 @@ export const PLAN_CONFIG: Record<
       false,
 
     description:
-      'Essential tools to run your Wevent vendor business.',
+      'Essential tools to run your Wencia vendor business.',
 
     features: {
       ...BASE_FEATURES,

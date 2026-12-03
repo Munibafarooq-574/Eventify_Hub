@@ -239,7 +239,7 @@ export default async function DashboardPage() {
     },
 
     {
-      label: "Wevent Commission",
+      label: "Wencia Commission",
       value: formatCurrency(
         data.eventifyCommission,
       ),
@@ -315,7 +315,7 @@ export default async function DashboardPage() {
 
                 <p className="mt-1 text-sm text-slate-500">
                   Current booking and finance
-                  summary from Wevent.
+                  summary from Wencia.
                 </p>
               </div>
 
@@ -355,7 +355,7 @@ export default async function DashboardPage() {
 
                     <p className="mt-1 text-sm text-slate-500">
                       Monthly booking value and
-                      Wevent commission.
+                      Wencia commission.
                     </p>
                   </div>
 
@@ -434,7 +434,7 @@ export default async function DashboardPage() {
 
                   <p className="mt-1 text-sm text-slate-500">
                     Most booked packages across
-                    Wevent.
+                    Wencia.
                   </p>
                 </div>
 

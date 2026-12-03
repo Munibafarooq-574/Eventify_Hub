@@ -90,7 +90,7 @@ export class PaymentVerificationController {
     />
 
     <title>
-        Wevent Payment Verification
+        Wencia Payment Verification
     </title>
 </head>
 
@@ -120,7 +120,7 @@ export class PaymentVerificationController {
                 font-weight:800;
             "
         >
-            <img src="/public/wevent-logo.webp" alt="" width="36" height="36" style="vertical-align:middle;margin-right:8px;">Wevent
+            <img src="/public/wevent-logo.webp" alt="" width="36" height="36" style="vertical-align:middle;margin-right:8px;">Wencia
         </div>
 
         <div
@@ -141,7 +141,7 @@ export class PaymentVerificationController {
             "
         >
             This payment receipt was verified
-            directly from Wevent.
+            directly from Wencia.
         </p>
 
         ${[
@@ -247,7 +247,7 @@ export class PaymentVerificationController {
                 text-align:center;
             "
         >
-            Verified by Wevent
+            Verified by Wencia
         </div>
     </div>
 </body>

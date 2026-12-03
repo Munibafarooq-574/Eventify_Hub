@@ -42,7 +42,7 @@ const sortLabels: Record<ReviewSort, string> = {
 const VendorProfileDetailsScreen: React.FC = () => {
     const [activeTab, setActiveTab] = useState<'Details' | 'Packages' | 'Reviews'>('Details');
     const [activePackage, setActivePackage] = useState<string | null>(null);
-    const [activeReviewTab, setActiveReviewTab] = useState<'Wevent' | 'Google'>('Wevent');
+    const [activeReviewTab, setActiveReviewTab] = useState<'Wencia' | 'Google'>('Wencia');
     const [vendorData, setVendorData] = useState<any>(null);
     const [loading, setLoading] = useState<boolean>(true);
     const { id, tab } = useGlobalSearchParams<{
@@ -1840,7 +1840,7 @@ const category =
             )}
 
         {/* Existing Eventify reviews */}
-        {activeReviewTab === "Wevent" && (
+        {activeReviewTab === "Wencia" && (
     <View>
         {!reviewsLoading && reviews.length === 0 && reviewSummary?.totalReviews === 0 ? (
                     <View style={styles.emptyReviewsCreative}>

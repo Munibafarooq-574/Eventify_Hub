@@ -1856,7 +1856,7 @@ export default function SubscriptionScreen() {
             }
           >
             Subscription payments are
-            manually verified by Wevent
+            manually verified by Wencia
             Hub. Your current access will
             not change until a submitted
             payment is approved.

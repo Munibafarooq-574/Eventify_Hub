@@ -36,7 +36,7 @@ import {
 import { getVendorBadges } from '../../services/getVendorBadges';
 import { VendorBadge } from '../../types/badge.types';
 
-// TODO: swap these for Wevent's existing theme constants if you have
+// TODO: swap these for Wencia's existing theme constants if you have
 // a theme/colors file already (e.g. src/theme/colors.ts).
 // Brand color (used only for header + earned accents, as requested):
 const tintColorLight = '#7D0C72';

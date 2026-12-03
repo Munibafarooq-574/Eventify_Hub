@@ -15,11 +15,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Wevent Admin",
-    template: "%s | Wevent Admin",
+    default: "Wencia Admin",
+    template: "%s | Wencia Admin",
   },
   description:
-    "Wevent administration dashboard",
+    "Wencia administration dashboard",
 };
 
 export default function RootLayout({

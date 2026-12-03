@@ -1,5 +1,5 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
 import { restoreStartupSession } from '@/store';
@@ -10,6 +10,7 @@ const splashSource = { html: weventSplashDocument };
 
 export default function SplashScreen() {
     const router = useRouter();
+    const opacity = useRef(new Animated.Value(1)).current;
     const webFrame = useRef<HTMLIFrameElement>(null);
     const [attempt, setAttempt] = useState(0);
     const [showRetry, setShowRetry] = useState(false);
@@ -64,47 +65,60 @@ export default function SplashScreen() {
     }, []);
 
     useEffect(() => {
-        if (destination && animationFinished) router.replace(destination);
-    }, [animationFinished, destination, router]);
+        if (!destination || !animationFinished) return;
+
+        const transition = Animated.timing(opacity, {
+            toValue: 0,
+            duration: 220,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: Platform.OS !== 'web',
+        });
+        transition.start(({ finished }) => {
+            if (finished) router.replace(destination);
+        });
+        return () => transition.stop();
+    }, [animationFinished, destination, opacity, router]);
 
     return (
         <View style={styles.container}>
-            {artworkFailed ? (
-                <View style={styles.fallback}>
-                    <Text style={styles.title}>Wevent</Text>
-                    <Text style={styles.tagline}>We plan. You celebrate.</Text>
-                </View>
-            ) : Platform.OS === 'web' ? (
-                createElement('iframe', {
-                    ref: webFrame,
-                    title: 'Wevent splash screen',
-                    srcDoc: weventSplashDocument,
-                    sandbox: 'allow-scripts',
-                    style: { width: '100%', height: '100%', border: 0, position: 'absolute' },
-                })
-            ) : (
-                <WebView
-                    source={splashSource}
-                    originWhitelist={['*']}
-                    style={styles.artwork}
-                    scrollEnabled={false}
-                    bounces={false}
-                    onMessage={({ nativeEvent }) => {
-                        if (nativeEvent.data === 'wevent-splash-finished') setAnimationFinished(true);
-                    }}
-                    onError={() => {
-                        setArtworkFailed(true);
-                    }}
-                />
-            )}
-            {showRetry && animationFinished && (
-                <Pressable accessibilityRole="button" style={styles.retry} onPress={() => {
-                    setShowRetry(false);
-                    setAttempt(value => value + 1);
-                }}>
-                    <Text style={styles.retryText}>Could not verify session. Try again</Text>
-                </Pressable>
-            )}
+            <Animated.View style={[styles.container, { opacity }]}>
+                {artworkFailed ? (
+                    <View style={styles.fallback}>
+                        <Text style={styles.title}>Wencia</Text>
+                        <Text style={styles.tagline}>We plan. You celebrate.</Text>
+                    </View>
+                ) : Platform.OS === 'web' ? (
+                    createElement('iframe', {
+                        ref: webFrame,
+                        title: 'Wencia splash screen',
+                        srcDoc: weventSplashDocument,
+                        sandbox: 'allow-scripts',
+                        style: { width: '100%', height: '100%', border: 0, position: 'absolute' },
+                    })
+                ) : (
+                    <WebView
+                        source={splashSource}
+                        originWhitelist={['*']}
+                        style={styles.artwork}
+                        scrollEnabled={false}
+                        bounces={false}
+                        onMessage={({ nativeEvent }) => {
+                            if (nativeEvent.data === 'wevent-splash-finished') setAnimationFinished(true);
+                        }}
+                        onError={() => {
+                            setArtworkFailed(true);
+                        }}
+                    />
+                )}
+                {showRetry && animationFinished && (
+                    <Pressable accessibilityRole="button" style={styles.retry} onPress={() => {
+                        setShowRetry(false);
+                        setAttempt(value => value + 1);
+                    }}>
+                        <Text style={styles.retryText}>Could not verify session. Try again</Text>
+                    </Pressable>
+                )}
+            </Animated.View>
         </View>
     );
 }

@@ -373,7 +373,7 @@ export default async function SubscriptionsPage({
               <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
                 Review vendor subscription payment
                 references and confirm actual
-                Wevent subscription revenue.
+                Wencia subscription revenue.
                 Booking payments are tracked
                 separately.
               </p>

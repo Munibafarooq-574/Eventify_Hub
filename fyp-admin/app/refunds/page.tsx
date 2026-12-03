@@ -221,7 +221,7 @@ export default async function RefundsPage({
                   <p className="mt-2 max-w-3xl text-sm text-slate-500">
                     Review and track
                     client-vendor refund
-                    settlements. Wevent
+                    settlements. Wencia
                     records settlement status
                     but does not treat booking
                     funds as platform revenue.

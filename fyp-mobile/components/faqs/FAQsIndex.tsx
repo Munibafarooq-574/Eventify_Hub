@@ -1,5 +1,5 @@
 //fyp-mobile/components/faqs/FAQsIndex.tsx
-//(organized and styled FAQ screen for the Wevent app — Organizer)
+//(organized and styled FAQ screen for the Wencia app — Organizer)
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -15,9 +15,9 @@ const FAQScreen: React.FC = () => {
 
     const faqData = [
         {
-            question: 'What is Wevent?',
+            question: 'What is Wencia?',
             answer:
-                'Wevent is a mobile app that makes event planning easier by connecting organizers with vendors and providing AI-powered event package recommendations based on their event needs and budget.',
+                'Wencia is a mobile app that makes event planning easier by connecting organizers with vendors and providing AI-powered event package recommendations based on their event needs and budget.',
         },
         {
             question: 'How do I create an event as an Organizer?',
@@ -67,7 +67,7 @@ const FAQScreen: React.FC = () => {
         {
             question: 'Are vendor badges the same as vendor ratings?',
             answer:
-                'No. Ratings are based on customer feedback, while badges represent specific achievements or qualifications based on the Wevent badge system.',
+                'No. Ratings are based on customer feedback, while badges represent specific achievements or qualifications based on the Wencia badge system.',
         },
         {
             question: 'How do I view vendor ratings and reviews?',
@@ -110,9 +110,9 @@ const FAQScreen: React.FC = () => {
                 'Simply create your Organizer account, complete your profile, and start exploring vendors, packages, and services. You can then create an event and begin planning according to your requirements and budget.',
         },
         {
-            question: 'What types of events can I plan with Wevent?',
+            question: 'What types of events can I plan with Wencia?',
             answer:
-                'Wevent can be used to plan different types of events, including weddings, birthdays, corporate events, parties, private gatherings, and other special occasions.',
+                'Wencia can be used to plan different types of events, including weddings, birthdays, corporate events, parties, private gatherings, and other special occasions.',
         },
         {
             question: 'Can I cancel or modify my booking?',
@@ -122,7 +122,7 @@ const FAQScreen: React.FC = () => {
         {
             question: 'Are the vendors verified?',
             answer:
-                'Vendors on Wevent go through the platform\'s verification process to help organizers find reliable and trustworthy service providers. You can also review their profiles, ratings, reviews, packages, features, and badges before booking.',
+                'Vendors on Wencia go through the platform\'s verification process to help organizers find reliable and trustworthy service providers. You can also review their profiles, ratings, reviews, packages, features, and badges before booking.',
         },
         {
             question: 'Can I customize my event package?',
@@ -166,7 +166,7 @@ const FAQScreen: React.FC = () => {
                 <View style={styles.headerTextWrapper}>
                     <Text style={styles.title}>Frequently Asked Questions</Text>
                     <Text style={styles.subtitle}>
-                        Everything you need to know about planning events on Wevent
+                        Everything you need to know about planning events on Wencia
                     </Text>
                 </View>
             </View>

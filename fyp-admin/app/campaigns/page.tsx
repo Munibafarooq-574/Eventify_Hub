@@ -323,7 +323,7 @@ export default async function CampaignsPage({
 
               <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
                 Review vendor campaign submissions before
-                they are allowed to run in Wevent.
+                they are allowed to run in Wencia.
                 Approve valid advertisements or reject them
                 with a clear reason.
               </p>

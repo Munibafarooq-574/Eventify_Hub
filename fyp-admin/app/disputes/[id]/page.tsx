@@ -221,7 +221,7 @@ export default async function DisputeDetailsPage({
         <aside className="hidden w-72 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
           <div className="border-b border-slate-200 px-6 py-6">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
-              Wevent
+              Wencia
             </p>
             <h1 className="mt-2 text-xl font-bold">
               Admin Console
