@@ -24,16 +24,14 @@ main { min-height: 100svh; display: grid; place-items: center; position: relativ
 .e::before { width: 117%; left: -20%; clip-path: inset(0 0 0 56%) }
 .spark { background: var(--art) center / contain no-repeat }
 .spark { z-index: 2; transform-origin: 84% 28%; clip-path: polygon(72% 15%, 97% 15%, 97% 37.6%, 82.3% 37.6%, 80.5% 34.2%, 72% 33.8%) }
+/* WebKit can paint the HTML before the load event starts the animation. */
+main:not(.play) > * { visibility: hidden }
 h1 {
-  margin: 6px 0 0;
-  font: italic 900 clamp(2.9rem, 12vw, 4.4rem)/1.15 "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
-  letter-spacing: -.095em;
-  padding: 0 .16em .08em .07em;
-  color: #fff5fb;
-  -webkit-text-stroke: .025em #fff4fc;
-  text-shadow: 0 .035em #f5d8eb, 0 .07em #d9aacb, 0 .105em #a05b8b, 0 .15em .18em #33042d;
+  margin: 6px auto 0;
+  width: min(72vw, 250px, 47svh);
   transform-origin: center 75%;
 }
+.wordmark { display: block; width: 100%; overflow: visible }
 p { margin: 13px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
 .lights {
   position: absolute; top: 0; left: 50%; width: min(94vw, 440px); height: min(25svh, 175px);
@@ -110,7 +108,23 @@ p { margin: 13px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
         <div class="piece spark"></div>
       </div>
     </div>
-    <h1>Wevent</h1>
+    <h1 aria-label="Wevent">
+      <svg class="wordmark" viewBox="0 0 220 76" aria-hidden="true">
+        <defs>
+          <linearGradient id="wordmark-gloss" x2="0" y2="100%">
+            <stop stop-color="#fff"/>
+            <stop offset=".55" stop-color="#fff7fc"/>
+            <stop offset="1" stop-color="#e7b8d7"/>
+          </linearGradient>
+          <path id="wevent-script" d="M12 23 C16 16 24 17 22 29 L18 51 C17 61 24 65 29 55 L43 28 L40 52 C39 62 46 63 51 53 L64 23 M51 53 Q59 47 65 46 Q87 43 81 34 Q76 27 68 38 Q56 56 68 60 Q77 63 90 47 L95 34 L95 55 Q96 64 105 56 Q114 47 117 34 M105 56 Q115 48 119 46 Q141 43 135 34 Q130 27 122 38 Q110 56 122 60 Q131 63 143 47 L148 34 L141 58 L150 42 Q162 28 167 37 Q170 41 164 52 Q161 60 168 61 Q178 62 185 47 L194 23 L184 51 Q180 63 190 61 Q200 59 208 50 M181 38 L203 35"/>
+        </defs>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <use href="#wevent-script" stroke="#2e0627" stroke-width="11" opacity=".55" transform="translate(0 5)"/>
+          <use href="#wevent-script" stroke="#b773a5" stroke-width="10" transform="translate(0 3)"/>
+          <use href="#wevent-script" stroke="url(#wordmark-gloss)" stroke-width="9"/>
+        </g>
+      </svg>
+    </h1>
     <p>We plan. You celebrate.</p>
   </section>
 </main>
