@@ -1,7 +1,5 @@
-import Sandwich1Index from '@/components/sandwich1/Sandwich1Index';
+import WeventOnboarding from '@/components/onboarding/WeventOnboarding';
 
-export default function Sandwich1Screen() {
-  return (
-    <Sandwich1Index/>
-  );
+export default function SandwichScreen() {
+    return <WeventOnboarding initialStep={0} />;
 }
