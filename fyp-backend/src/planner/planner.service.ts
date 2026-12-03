@@ -1,0 +1,249 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Cron } from '@nestjs/schedule';
+import { randomBytes } from 'node:crypto';
+import { Model, Types } from 'mongoose';
+import { NotificationService } from '../notifications/notifications.service';
+import { Order } from '../schemas/order.schema';
+
+export const categories = ['Venue', 'Catering', 'Decor', 'Photography', 'Dress', 'Makeup', 'Cards', 'Transport', 'Other'] as const;
+export const groups = ['Family', 'Friends', 'Colleagues', 'Dulha side', 'Dulhan side', 'Other'] as const;
+export const statuses = ['Pending', 'Confirmed', 'Declined'] as const;
+export const templates = ['Shaadi', 'Mehndi', 'Barat', 'Walima', 'Birthday', 'Engagement', 'Corporate'] as const;
+type Status = typeof statuses[number];
+type Category = typeof categories[number];
+type Group = typeof groups[number];
+type Template = typeof templates[number];
+type User = { id: string; role: string };
+type Guest = { id: string; name: string; phone: string; email: string; group: Group; status: Status; notes: string; invite?: string };
+type Expense = { id: string; category: Category; vendor: string; estimate: number; actual: number; paid: number; due: string; remind: boolean; remindedFor?: string };
+type Task = { id: string; title: string; date: string; done: boolean };
+type Event = { name: string; date: string; time: string; venue: string; currency: 'PKR' | 'USD' };
+type Card = { host: string; template: Template; language: 'en' | 'ur'; color: string; font: 'serif' | 'sans-serif'; photo: string; message: string };
+type Planner = {
+  _id: Types.ObjectId; owner: string; revision: number; orderId?: string;
+  event: Event; card: Card; guests: Guest[]; expenses: Expense[];
+  budget: number; limits: Partial<Record<Category, number>>; tasks: Task[];
+  share: { viewer?: string; editor?: string };
+};
+type Row = Record<string, unknown>;
+const token = () => randomBytes(24).toString('base64url');
+const text = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) : '';
+const record = (v: unknown): Row => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new BadRequestException('Invalid planner data');
+  return v as Row;
+};
+const required = (v: unknown, max: number, label: string) => {
+  const value = text(v, max);
+  if (!value) throw new BadRequestException(label + ' is required');
+  return value;
+};
+const id = (v: unknown) => {
+  const value = text(v, 60);
+  if (!/^[\w-]{8,60}$/.test(value)) throw new BadRequestException('Invalid row ID');
+  return value;
+};
+const money = (v: unknown) => {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e9) throw new BadRequestException('Invalid amount');
+  return Math.round(v * 100) / 100;
+};
+const dateOnly = (v: unknown) => {
+  const value = text(v, 10);
+  if (value && (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(Date.parse(value)))) {
+    throw new BadRequestException('Invalid date');
+  }
+  return value;
+};
+const choice = <T extends string>(v: unknown, choices: readonly T[]): T => {
+  if (!choices.includes(v as T)) throw new BadRequestException('Invalid selection');
+  return v as T;
+};
+function collection<T extends { id: string }>(value: unknown, limit: number, convert: (row: Row) => T): T[] {
+  if (!Array.isArray(value) || value.length > limit) throw new BadRequestException('Too many or invalid entries');
+  const rows = value.map(item => convert(record(item)));
+  if (new Set(rows.map(item => item.id)).size !== rows.length) throw new BadRequestException('Duplicate entries');
+  return rows;
+}
+
+@Injectable()
+export class PlannerService {
+  private readonly logger = new Logger(PlannerService.name);
+  constructor(
+    @InjectModel('EventPlanner') private readonly planners: Model<Planner>,
+    @InjectModel(Order.name) private readonly orders: Model<Order>,
+    private readonly notifications: NotificationService,
+  ) {}
+
+  private owner(user: User) {
+    if (!['client', 'organizer'].includes(user.role?.toLowerCase())) throw new ForbiddenException('Only clients can create a planner');
+    return user.id;
+  }
+
+  async list(user: User) {
+    const owner = this.owner(user);
+    const [plans, orders] = await Promise.all([
+      this.planners.find({ owner }).select('event orderId').sort({ updatedAt: -1 }).lean(),
+      this.orders.find({ organizerId: owner }).select('eventName eventDate eventTime eventAddress currency').sort({ eventDate: -1 }).limit(200).lean(),
+    ]);
+    return { plans, orders };
+  }
+
+  async create(user: User, body: unknown) {
+    const owner = this.owner(user), input = record(body);
+    const orderId = text(input.orderId, 24);
+    let event: Event;
+    if (orderId) {
+      if (!Types.ObjectId.isValid(orderId)) throw new BadRequestException('Invalid event ID');
+      const order = await this.orders.findOne({ _id: orderId, organizerId: owner }).lean();
+      if (!order) throw new NotFoundException('Event not found');
+      event = { name: order.eventName, date: order.eventDate.toISOString().slice(0, 10), time: order.eventTime, venue: order.eventAddress, currency: order.currency || 'PKR' };
+    } else {
+      event = this.event(input);
+    }
+    const data = { owner, event, card: { host: '', template: 'Birthday', language: 'en', color: '#780c60', font: 'serif', photo: '', message: '' } };
+    if (orderId) {
+      return this.planners.findOneAndUpdate({ owner, orderId }, { $setOnInsert: { ...data, orderId } }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean();
+    }
+    return (await this.planners.create(data)).toObject();
+  }
+
+  async get(user: User, plannerId: string) {
+    const owner = this.owner(user);
+    const planner = Types.ObjectId.isValid(plannerId) && await this.planners.findOne({ _id: plannerId, owner }).lean();
+    if (!planner) throw new NotFoundException('Planner not found');
+    return planner;
+  }
+
+  private event(input: Row): Event {
+    return { name: required(input.name, 120, 'Event name'), date: dateOnly(input.date), time: text(input.time, 30), venue: text(input.venue, 200), currency: choice(input.currency, ['PKR', 'USD'] as const) };
+  }
+
+  private guests(value: unknown, previous: Guest[]) {
+    const byId = new Map(previous.map(guest => [guest.id, guest]));
+    return collection(value, 1000, row => {
+      const key = id(row.id);
+      return { id: key, name: required(row.name, 100, 'Guest name'), phone: text(row.phone, 40), email: text(row.email, 160),
+        group: choice(row.group, groups), status: choice(row.status, statuses), notes: text(row.notes, 500),
+        ...(byId.get(key)?.invite && { invite: byId.get(key)!.invite }) };
+    });
+  }
+
+  async save(user: User, plannerId: string, body: unknown) {
+    const input = record(body), planner = await this.get(user, plannerId);
+    const updates: Partial<Planner> = {};
+    if ('event' in input) {
+      updates.event = this.event(record(input.event));
+      if (planner.orderId) updates.event.currency = planner.event.currency;
+    }
+    if ('guests' in input) updates.guests = this.guests(input.guests, planner.guests);
+    if ('budget' in input) updates.budget = money(input.budget);
+    if ('limits' in input) {
+      const limits = record(input.limits);
+      updates.limits = Object.fromEntries(categories.filter(category => category in limits).map(category => [category, money(limits[category])]));
+    }
+    if ('expenses' in input) {
+      const previous = new Map(planner.expenses.map(expense => [expense.id, expense]));
+      updates.expenses = collection(input.expenses, 300, row => {
+        const key = id(row.id), actual = money(row.actual), paid = money(row.paid);
+        if (paid > actual) throw new BadRequestException('Paid amount cannot exceed actual cost');
+        return { id: key, category: choice(row.category, categories), vendor: text(row.vendor, 120),
+          estimate: money(row.estimate), actual, paid, due: dateOnly(row.due), remind: row.remind === true,
+          remindedFor: previous.get(key)?.remindedFor };
+      });
+    }
+    if ('tasks' in input) updates.tasks = collection(input.tasks, 200, row => ({
+      id: id(row.id), title: required(row.title, 120, 'Task'), date: dateOnly(row.date), done: row.done === true,
+    }));
+    if ('card' in input) {
+      const card = record(input.card), color = text(card.color, 7), photo = text(card.photo, 500000);
+      if (!/^#[\da-f]{6}$/i.test(color) || (photo && !/^data:image\/jpeg;base64,[A-Za-z\d+/=]+$/.test(photo))) {
+        throw new BadRequestException('Invalid card color or photo');
+      }
+      updates.card = { host: text(card.host, 100), template: choice(card.template, templates),
+        language: choice(card.language, ['en', 'ur'] as const), font: choice(card.font, ['serif', 'sans-serif'] as const),
+        color, photo, message: text(card.message, 400) };
+    }
+    if (!Object.keys(updates).length) throw new BadRequestException('No planner changes supplied');
+    return this.update(planner, input.revision, updates);
+  }
+
+  private async update(planner: Planner, revision: unknown, updates: Partial<Planner>, extra = {}) {
+    if (revision !== planner.revision) throw new ConflictException('The planner changed. Reload before saving.');
+    const result = await this.planners.findOneAndUpdate(
+      { _id: planner._id, owner: planner.owner, revision, ...extra },
+      { $set: updates, $inc: { revision: 1 } }, { new: true },
+    ).lean();
+    if (!result) throw new ConflictException('The planner changed. Reload before saving.');
+    return result;
+  }
+
+  async share(user: User, plannerId: string, body: unknown) {
+    const planner = await this.get(user, plannerId), input = record(body);
+    const role = choice(input.role, ['viewer', 'editor'] as const);
+    const share = { ...planner.share };
+    if (input.revoke === true) delete share[role];
+    else share[role] = token();
+    return this.update(planner, input.revision, { share });
+  }
+
+  async invite(user: User, plannerId: string, body: unknown) {
+    const planner = await this.get(user, plannerId), input = record(body);
+    if (!Array.isArray(input.guestIds) || !input.guestIds.length || input.guestIds.length > 1000) throw new BadRequestException('Select guests');
+    const keys = new Set(input.guestIds.map(id));
+    if ([...keys].some(key => !planner.guests.some(guest => guest.id === key))) throw new NotFoundException('Guest not found');
+    const guests = planner.guests.map(guest => keys.has(guest.id) ? { ...guest, invite: guest.invite ?? token() } : guest);
+    return this.update(planner, input.revision, { guests });
+  }
+
+  async shared(plannerId: string, key: string, body?: unknown) {
+    if (!Types.ObjectId.isValid(plannerId) || !/^[\w-]{32}$/.test(key)) throw new NotFoundException('Guest list not found');
+    const access = { $or: [{ 'share.viewer': key }, { 'share.editor': key }] };
+    let planner = await this.planners.findOne({ _id: plannerId, ...access }).lean();
+    if (!planner) throw new NotFoundException('Guest list not found');
+    const role = planner.share.editor === key ? 'editor' : 'viewer';
+    if (body !== undefined) {
+      if (role !== 'editor') throw new ForbiddenException('This link is view-only');
+      const input = record(body);
+      planner = await this.update(planner, input.revision, { guests: this.guests(input.guests, planner.guests) }, { 'share.editor': key });
+    }
+    return { role, revision: planner.revision, name: planner.event.name, guests: planner.guests.map(({ invite, ...guest }) => guest) };
+  }
+
+  async rsvp(key: string, body?: unknown) {
+    if (!/^[\w-]{32}$/.test(key)) throw new NotFoundException('Invitation not found');
+    const filter = { 'guests.invite': key };
+    let planner: Planner | null;
+    if (body !== undefined) {
+      const status = choice(record(body).status, ['Confirmed', 'Declined'] as const);
+      planner = await this.planners.findOneAndUpdate(filter, {
+        $set: { 'guests.$.status': status }, $inc: { revision: 1 },
+      }, { new: true }).lean();
+    } else planner = await this.planners.findOne(filter).lean();
+    const guest = planner?.guests.find(row => row.invite === key);
+    if (!guest || !planner) throw new NotFoundException('Invitation not found');
+    return { event: planner.event, card: planner.card, guest: guest.name, status: guest.status };
+  }
+
+  @Cron('*/15 * * * *')
+  async remindPayments() {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    const due = { $gte: today, $lte: tomorrow };
+    const cursor = this.planners.find({ expenses: { $elemMatch: { remind: true, due } } }).select('owner event expenses').lean().cursor();
+    for await (const plan of cursor) {
+      for (const expense of plan.expenses) {
+        if (!expense.remind || expense.paid >= expense.actual || expense.due < today || expense.due > tomorrow || expense.remindedFor === expense.due) continue;
+        const claim = await this.planners.updateOne({
+          _id: plan._id, expenses: { $elemMatch: { id: expense.id, due: expense.due, remind: true, paid: expense.paid, actual: expense.actual, remindedFor: { $ne: expense.due } } },
+        }, { $set: { 'expenses.$.remindedFor': expense.due }, $inc: { revision: 1 } });
+        if (!claim.modifiedCount) continue;
+        try {
+          await this.notifications.notifyUser(plan.owner, 'Vendor payment due', (expense.vendor || expense.category) + ' · ' + plan.event.name + ' · ' + expense.due, 'planner-payment');
+        } catch {
+          await this.planners.updateOne({ _id: plan._id, expenses: { $elemMatch: { id: expense.id, remindedFor: expense.due } } }, { $unset: { 'expenses.$.remindedFor': '' }, $inc: { revision: 1 } });
+          this.logger.warn('Could not persist a planner payment reminder');
+        }
+      }
+    }
+  }
+}

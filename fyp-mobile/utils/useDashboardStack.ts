@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 
 export type DashboardRoute = '/dashboard' | '/vendordashboard';
 export type DashboardTabRoute = DashboardRoute | '/myevents' | '/vendormyevents' |
-    '/vendormessages' | '/bottomnotification' | '/vendorordersummary' | '/account' | '/vendoraccount';
+    '/vendormessages' | '/planner' | '/bottomnotification' | '/vendorordersummary' | '/account' | '/vendoraccount';
 
 // Root routes are flat in app/_layout. Preserve the mounted dashboard when changing tabs.
 export function useDashboardStack() {

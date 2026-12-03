@@ -20,6 +20,7 @@ import { CancellationModule } from './cancellation/cancellation.module';
 import { BookingChangeModule } from './booking-change/booking-change.module';
 import { AdminModule } from './admin/admin.module';
 import { CityModule } from './city/city.module';
+import { PlannerModule } from './planner/planner.module';
 
 
 @Module({
@@ -45,6 +46,7 @@ import { CityModule } from './city/city.module';
     CancellationModule,
     BookingChangeModule,
     AdminModule,
+    PlannerModule,
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'public'),
       exclude: ['/api/(.*)'],

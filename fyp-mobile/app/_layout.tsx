@@ -98,6 +98,7 @@ export default function RootLayout() {
         <Stack.Screen name="packages" options={{ headerShown: false }} />
         <Stack.Screen name="images" options={{ headerShown: false }} />
         <Stack.Screen name="vendorreview" options={{ headerShown: false }} />
+        <Stack.Screen name="planner" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="bottomnotification" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="bottommessages" options={{ headerShown: false }} />
         <Stack.Screen name="bdphotographer" options={{ headerShown: false }} />

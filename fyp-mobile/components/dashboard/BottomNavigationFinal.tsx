@@ -30,7 +30,7 @@ const organizerTabs: Tab[] = [
   { label: 'My Events', icon: 'calendar-outline', route: '/myevents', color: '#FFD474' },
   messages,
   { label: 'Home', icon: 'home-outline', route: '/dashboard', color: '#FF737D' },
-  { label: 'Notifications', icon: 'notifications-outline', route: '/bottomnotification', color: '#A3EC77', badge: 'notifications' },
+  { label: 'Planner', icon: 'clipboard-outline', route: '/planner', color: '#A3EC77' },
   { label: 'Account', icon: 'person-outline', route: '/account', color: '#8FAAFF' },
 ];
 const vendorTabs: Tab[] = [

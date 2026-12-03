@@ -1,3 +1,4 @@
+import { json } from 'express';
 
 //file: fyp-backend/src/main.ts
 import * as dns from 'dns';
@@ -66,6 +67,7 @@ async function bootstrap() {
   app.useGlobalFilters(new AllExceptionsFilter());
 
   app.enableCors();
+  app.use('/event-planner', json({ limit: '4mb' }));
 
   const port = process.env.PORT || 3000;
 
