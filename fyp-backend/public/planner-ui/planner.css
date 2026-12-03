@@ -46,3 +46,10 @@ summary{cursor:pointer;font-weight:700}
 .form-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .event-picker small{flex:0 1 auto;max-width:49%}
 .event-total{display:block}
+.time-field{display:grid;gap:4px;font-size:.88rem;font-weight:650;align-content:start}
+button.time-trigger:not(.primary){display:flex;align-items:center;justify-content:space-between;gap:4px;background:white;color:inherit;border:1px solid #caaec1;border-radius:8px;min-height:0;padding:8px;font:inherit;text-align:left}
+.time-trigger .glyph{width:auto;height:auto;background:none;color:var(--muted)}
+.time-trigger svg{width:17px;height:17px}
+dialog{width:min(92vw,360px);padding:16px;border:1px solid var(--border);border-radius:16px;color:inherit}
+dialog::backdrop{background:#34112a77}
+.clock-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}

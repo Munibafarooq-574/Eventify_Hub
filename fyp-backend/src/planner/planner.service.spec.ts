@@ -61,7 +61,7 @@ describe('Event Planner permissions and RSVP', () => {
 });
 
 describe('Planner event details', () => {
-  const event = { ...plan.event, time: '2:30 PM', totalGuests: 45 };
+  const event = { ...plan.event, date: '2099-02-20', venue: 'Garden Pavilion', time: '2:30 PM', totalGuests: 45 };
 
   it.each([['2:30 PM', '14:30'], ['12:00 am', '00:00'], ['12:00 PM', '12:00'], ['14:30', '14:30']])(
     'stores %s as %s and saves the planned guest total',
@@ -85,8 +85,8 @@ describe('Planner event details', () => {
   });
 
   it('keeps the total when an older client omits it from an update', async () => {
-    const { model, service } = fixture({ ...plan, event: { ...plan.event, totalGuests: 45 } });
-    await service.save(owner, plannerId.toString(), { revision: 3, event: { ...plan.event, time: '2:30 PM' } });
+    const { model, service } = fixture({ ...plan, event });
+    await service.save(owner, plannerId.toString(), { revision: 3, event: { ...plan.event, date: event.date, venue: event.venue, time: '2:30 PM' } });
     expect(model.findOneAndUpdate.mock.calls[0]).toEqual([
       { _id: plannerId, owner: owner.id, revision: 3 },
       { $set: { event: { ...event, time: '14:30' } }, $inc: { revision: 1 } },
@@ -111,6 +111,21 @@ describe('Planner event details', () => {
       { $setOnInsert: expect.objectContaining({ event: expect.objectContaining({ totalGuests: 80 }) }) },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
+  });
+
+  it.each([{ date: '2000-01-01' }, { date: '2099-02-30' }, { date: '' },
+    { time: '' }, { venue: '  ' }, { totalGuests: null }])('rejects incomplete or invalid new plans (%j)', async update => {
+    const { model, service } = fixture();
+    await expect(service.create(owner, { ...event, ...update })).rejects.toBeInstanceOf(BadRequestException);
+    expect(model.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects changing an existing event to a past date', async () => {
+    const { model, service } = fixture({ ...plan, event });
+    await expect(service.save(owner, plannerId.toString(), {
+      revision: 3, event: { ...event, date: '2000-01-01' },
+    })).rejects.toBeInstanceOf(BadRequestException);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it('keeps the planned total private on an invitation link', async () => {

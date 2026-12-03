@@ -71,12 +71,63 @@
     const hour = Number(match[1]);
     return (hour % 12 || 12) + ':' + match[2] + ' ' + (match[3]?.toUpperCase() || (hour >= 12 ? 'PM' : 'AM'));
   }
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  function today() {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'})
+      .formatToParts(new Date()).map(({type,value})=>[type,value]));
+    return [parts.year,parts.month,parts.day].join('-');
+  }
+  function timePicker(value) {
+    const stored = el('input',{type:'hidden',name:'time',value:value || ''});
+    const trigger = button(displayTime(value) || 'Select time',()=>{
+      const [,hour='2',minute='00',period='PM'] = /^(\d+):(\d+) (AM|PM)$/.exec(displayTime(stored.value)) || [];
+      const padded = n=>String(n).padStart(2,'0');
+      const dialog = el('dialog',{'aria-label':'Select event time'},
+        section('Select time'),
+        el('div',{class:'clock-options'},
+          select('hour','Hour',Array.from({length:12},(_,i)=>String(i+1)),hour),
+          select('minute','Minute',Array.from({length:60},(_,i)=>padded(i)),minute),
+          select('period','AM or PM',['AM','PM'],period)),
+        el('div',{class:'form-actions'},
+          button('Set time',()=>{
+            const [h,m,p] = [...dialog.querySelectorAll('select')].map(field=>field.value);
+            stored.value = h+':'+m+' '+p;
+            trigger.querySelector('.time-label').textContent = stored.value;
+            stored.dispatchEvent(new Event('change',{bubbles:true}));
+            dialog.close();
+          },{class:'primary'}),
+          button('Cancel',()=>dialog.close())));
+      dialog.addEventListener('close',()=>{dialog.remove();trigger.focus();},{once:true});
+      document.body.append(dialog);
+      dialog.showModal();
+    },{class:'time-trigger','aria-label':'Time','aria-haspopup':'dialog'});
+    trigger.replaceChildren(el('span',{class:'time-label'},displayTime(value) || 'Select time'),
+      tileIcon('M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-16v6l4 2'));
+    return el('div',{class:'time-field'},el('span',{},'Time'),trigger,stored);
+  }
   function eventData(values) {
-    return { ...values, totalGuests:values.totalGuests === '' ? null : Number(values.totalGuests) };
+    return { ...values, timeZone, totalGuests:values.totalGuests === '' ? null : Number(values.totalGuests) };
   }
   function form(fields, submit, label = 'Save', cancel) {
-    const node = el('form', { class:'stack', onsubmit:event => { event.preventDefault(); void action(() => submit(data(node),node)); } },
-      el('div',{ class:'grid' },fields),el('div',{ class:cancel ? 'form-actions' : undefined },el('button',{ class:'primary', type:'submit' },label),cancel));
+    const submitButton = el('button',{class:'primary',type:'submit'},label);
+    const node = el('form', { class:'stack', onsubmit:event => {
+      event.preventDefault();
+      if (!submitButton.disabled) void action(() => submit(data(node),node));
+    } },el('div',{class:'grid'},fields),
+    el('div',{class:cancel?'form-actions':undefined},submitButton,cancel));
+    if (label === 'Create plan') {
+      const update = () => {
+        const values = data(node);
+        const date = node.elements.date;
+        date.min = today();
+        submitButton.disabled = !node.checkValidity() ||
+          ['name','date','time','venue','totalGuests','currency'].some(key=>!values[key]?.trim());
+      };
+      node.addEventListener('input',update);
+      node.addEventListener('change',update);
+      node.addEventListener('focusin',update);
+      update();
+    }
     return node;
   }
   function table(headers, rows, extra = '') {
@@ -149,20 +200,20 @@
         plan.event.totalGuests != null ? el('span',{class:'event-total'},'Total guests: '+plan.event.totalGuests) : null) : null);
   }
   function createPanel() {
-    return panel(section('Create an event plan'),form(eventInputs({currency:'PKR'}),async values=>{
+    return panel(section('Create an event plan'),form(eventInputs({currency:'PKR'},false,true),async values=>{
       const created=await request('','POST',eventData(values));
       creating=false;
       await load(created._id);
       await list();
     },'Create plan',button('Cancel',()=>{creating=false;render();})));
   }
-  function eventInputs(event, locked = false) {
+  function eventInputs(event, locked = false, create = false) {
     return [
       input('name','Event name',{ value:event.name, maxlength:120, required:true }),
-      input('date','Date',{ type:'date',value:event.date }),
-      input('time','Time',{ value:displayTime(event.time),placeholder:'2:00 PM',maxlength:12 }),
-      input('venue','Venue',{ value:event.venue,maxlength:200 }),
-      input('totalGuests','Total guests',{ type:'number',min:0,step:1,value:event.totalGuests }),
+      input('date','Date',{ type:'date',value:event.date,required:create,min:!create && event.date && event.date<today()?event.date:today() }),
+      timePicker(event.time),
+      input('venue','Venue',{ value:event.venue,maxlength:200,required:create }),
+      input('totalGuests','Total guests',{ type:'number',min:0,step:1,max:Number.MAX_SAFE_INTEGER,value:event.totalGuests,required:create }),
       locked ? input('currency','Currency',{ value:event.currency,readonly:true }) : select('currency','Currency',['PKR','USD'],event.currency),
     ];
   }

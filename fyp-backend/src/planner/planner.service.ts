@@ -54,6 +54,25 @@ const dateOnly = (v: unknown) => {
   }
   return value;
 };
+function validatePlanDate(date: string, zone: unknown) {
+  if (!date) throw new BadRequestException('Event date is required');
+  const parsed = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== date) {
+    throw new BadRequestException('Invalid event date');
+  }
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en', {
+      timeZone: text(zone, 100) || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+  } catch {
+    throw new BadRequestException('Invalid time zone');
+  }
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  if (date < [values.year, values.month, values.day].join('-')) {
+    throw new BadRequestException('Event date cannot be in the past');
+  }
+}
 function eventTime(value: unknown) {
   const time = text(value, 30);
   if (!time) return '';
@@ -118,6 +137,10 @@ export class PlannerService {
       event = { name: order.eventName, date: order.eventDate.toISOString().slice(0, 10), time: order.eventTime, venue: order.eventAddress, totalGuests: order.guests, currency: order.currency || 'PKR' };
     } else {
       event = this.event(input);
+      validatePlanDate(event.date, input.timeZone);
+      if (!event.time || !event.venue || event.totalGuests === undefined) {
+        throw new BadRequestException('Time, venue and total guests are required');
+      }
     }
     const data = { owner, event, card: { host: '', template: 'Birthday', language: 'en', color: '#780c60', font: 'serif', photo: '', message: '' } };
     if (orderId) {
@@ -159,6 +182,7 @@ export class PlannerService {
     if ('event' in input) {
       const event = record(input.event);
       updates.event = this.event(event);
+      if (updates.event.date !== planner.event.date) validatePlanDate(updates.event.date, event.timeZone);
       if (!('totalGuests' in event) && planner.event.totalGuests !== undefined) {
         updates.event.totalGuests = planner.event.totalGuests;
       }
