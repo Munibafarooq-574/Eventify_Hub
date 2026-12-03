@@ -8,7 +8,7 @@ const sections = [
     icon: "information-circle-outline",
     title: "Introduction",
     body:
-      "At EventifyHub, we are committed to protecting your privacy and safeguarding your personal information. This Privacy Policy explains how we collect, use, store, and protect your data while you use our platform.",
+      "At Wevent, we are committed to protecting your privacy and safeguarding your personal information. This Privacy Policy explains how we collect, use, store, and protect your data while you use our platform.",
   },
 
   {
@@ -61,7 +61,7 @@ const sections = [
     icon: "globe-outline",
     title: "Cookies & Analytics",
     body:
-      "EventifyHub may use cookies, analytics tools, and similar technologies to improve user experience, monitor application performance, remember preferences, and analyze usage patterns. These technologies help us continuously enhance our services.",
+      "Wevent may use cookies, analytics tools, and similar technologies to improve user experience, monitor application performance, remember preferences, and analyze usage patterns. These technologies help us continuously enhance our services.",
   },
 
   {
@@ -75,7 +75,7 @@ const sections = [
     icon: "refresh-outline",
     title: "Changes to This Privacy Policy",
     body:
-      "EventifyHub reserves the right to update or modify this Privacy Policy whenever necessary. Significant changes will be communicated through app notifications or email. Continued use of the platform after updates indicates acceptance of the revised policy.",
+      "Wevent reserves the right to update or modify this Privacy Policy whenever necessary. Significant changes will be communicated through app notifications or email. Continued use of the platform after updates indicates acceptance of the revised policy.",
   },
 
   {
@@ -94,7 +94,7 @@ return <View style={s.c}>
 <TouchableOpacity onPress={()=>router.back()} style={s.b}><Ionicons name="arrow-back" size={22} color="#fff"/></TouchableOpacity>
 <View style={s.ic}><Ionicons name="shield-checkmark-outline" size={32} color="#fff"/></View>
 <Text style={s.t}>Privacy Policy</Text>
-<Text style={s.st}>Your privacy matters. Learn how EventifyHub collects, uses and protects your information.</Text>
+<Text style={s.st}>Your privacy matters. Learn how Wevent collects, uses and protects your information.</Text>
 </View>
 <ScrollView contentContainerStyle={s.content}>
 {sections.map((x,i)=><View key={i} style={s.card}>
@@ -103,9 +103,9 @@ return <View style={s.c}>
 <Text style={s.cb}>{x.body}</Text>
 </View>)}
 <View style={s.footer}>
-<Text style={s.ft}>EventifyHub</Text>
+<Text style={s.ft}>Wevent</Text>
 <Text style={s.fs}>Making Every Event Memorable</Text>
-<Text style={s.fc}>© 2026 EventifyHub • All Rights Reserved</Text>
+<Text style={s.fc}>© 2026 Wevent • All Rights Reserved</Text>
 </View>
 </ScrollView>
 </View>

@@ -59,7 +59,7 @@ export class EmailService {
           sender: {
             name:
               params.senderName ||
-              'Eventify Hub',
+              'Wevent',
             email:
               this.getSenderEmail(),
           },

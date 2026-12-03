@@ -90,7 +90,7 @@ export class PaymentVerificationController {
     />
 
     <title>
-        Eventify Hub Payment Verification
+        Wevent Payment Verification
     </title>
 </head>
 
@@ -120,7 +120,7 @@ export class PaymentVerificationController {
                 font-weight:800;
             "
         >
-            Eventify Hub
+            <img src="/public/wevent-logo.webp" alt="" width="36" height="36" style="vertical-align:middle;margin-right:8px;">Wevent
         </div>
 
         <div
@@ -141,7 +141,7 @@ export class PaymentVerificationController {
             "
         >
             This payment receipt was verified
-            directly from Eventify Hub.
+            directly from Wevent.
         </p>
 
         ${[
@@ -247,7 +247,7 @@ export class PaymentVerificationController {
                 text-align:center;
             "
         >
-            Verified by Eventify Hub
+            Verified by Wevent
         </div>
     </div>
 </body>

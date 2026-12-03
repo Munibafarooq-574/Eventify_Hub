@@ -20,7 +20,7 @@ jest.mock("expo-router", () => ({
 describe("IntroIndex Component", () => {
   it("renders correctly", async () => {
     const { getByText } = await render(<IntroIndex />);
-    expect(getByText("Welcome to Eventify Hub")).toBeTruthy();
+    expect(getByText("Welcome to Wevent")).toBeTruthy();
     expect(getByText("Create Account")).toBeTruthy();
     expect(getByText("Login")).toBeTruthy();
   });

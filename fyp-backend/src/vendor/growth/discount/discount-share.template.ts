@@ -21,7 +21,7 @@ export function buildShareBannerSvg(discountText: string, code: string): string 
   <circle cx="1090" cy="80" r="190" fill="#ffffff" fill-opacity="0.10"/>
   <circle cx="90" cy="600" r="120" fill="#ffffff" fill-opacity="0.08"/>
   <text x="80" y="140" font-family="Arial, Helvetica, sans-serif" font-size="38"
-        letter-spacing="6" fill="#F3DCEF">EVENTIFY HUB</text>
+        letter-spacing="6" fill="#F3DCEF">Wevent</text>
   <text x="80" y="340" font-family="Arial, Helvetica, sans-serif" font-size="190"
         font-weight="700" fill="#FFFFFF">${esc(big)}<tspan font-size="110" dx="20">OFF</tspan></text>
   <rect x="80" y="400" rx="22" ry="22" width="620" height="130" fill="#F8E9F6"
@@ -63,7 +63,7 @@ export function buildSharePageHtml(opts: {
   </style>
   <title>${esc(title)}</title>
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Eventify Hub" />
+  <meta property="og:site_name" content="Wevent" />
   <meta property="og:title" content="${esc(title)}" />
   <meta property="og:description" content="${esc(desc)}" />
   <meta property="og:image" content="${esc(opts.imageUrl)}" />
@@ -75,7 +75,7 @@ export function buildSharePageHtml(opts: {
 </head>
 <body style="margin:0;font-family:Arial,sans-serif;background:#F8E9F6;color:#332633;">
   <div style="background:#7D0C72;color:#fff;padding:28px 24px 60px;">
-    <div style="font-size:20px;font-weight:600;">Eventify Hub</div>
+    <div style="font-size:20px;font-weight:600;"><img src="/public/wevent-logo.webp" alt="" width="36" height="36" style="vertical-align:middle;margin-right:8px;">Wevent</div>
     <div style="margin-top:22px;opacity:.9;">Exclusive vendor offer</div>
     <div style="font-size:26px;font-weight:600;margin-top:4px;">A special discount is waiting for you</div>
   </div>
@@ -112,7 +112,7 @@ export function buildSharePageHtml(opts: {
         <a id="openApp" href="${esc(opts.appScheme)}"
        style="display:block;margin-top:16px;background:#7D0C72;color:#fff;text-decoration:none;
               text-align:center;padding:18px;border-radius:16px;font-size:18px;font-weight:600;">
-      Open Eventify Hub &rarr;
+      Open Wevent &rarr;
     </a>
   </div>
 
@@ -131,7 +131,7 @@ export function buildSharePageHtml(opts: {
     document.getElementById('openApp').addEventListener('click', function (e) {
       e.preventDefault();
       var fallback = setTimeout(function () {
-        alert('Please open the Eventify Hub app and enter the code at checkout.');
+        alert('Please open the Wevent app and enter the code at checkout.');
       }, 1500);
       window.location = this.getAttribute('href');
       window.addEventListener('pagehide', function () { clearTimeout(fallback); });

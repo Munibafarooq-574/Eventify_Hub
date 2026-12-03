@@ -14,7 +14,7 @@ import { useRouter } from 'expo-router';
 const ContactUsScreen: React.FC = () => {
     const router = useRouter();
 
-    // TODO: Replace the numbers/email below with EventifyHub's official
+    // TODO: Replace the numbers/email below with Wevent's official
     // contact details before publishing this screen.
     const contactMethods = [
         {
@@ -67,7 +67,7 @@ const ContactUsScreen: React.FC = () => {
         },
     ];
 
-    // Social links: replace the '#' url below with EventifyHub's real
+    // Social links: replace the '#' url below with Wevent's real
     // profile links (Facebook page, Instagram handle, LinkedIn page, etc.)
     const socials = [
         { icon: 'logo-facebook' as const, name: 'Facebook', url: '#' },
@@ -98,7 +98,7 @@ const ContactUsScreen: React.FC = () => {
                 </View>
                 <Text style={styles.title}>Contact Us</Text>
                 <Text style={styles.subtitle}>
-                    We're here to help — reach out anytime and the EventifyHub
+                    We're here to help — reach out anytime and the Wevent
                     team will get back to you
                 </Text>
             </View>
@@ -155,7 +155,7 @@ const ContactUsScreen: React.FC = () => {
                 </View>
 
                 {/* Social Media */}
-                <Text style={styles.sectionTitle}>Follow EventifyHub</Text>
+                <Text style={styles.sectionTitle}>Follow Wevent</Text>
                 <View style={styles.socialRow}>
                     {socials.map((social, index) => (
                         <TouchableOpacity

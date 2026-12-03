@@ -395,7 +395,7 @@ return (
         </Text>
 
         <Text style={styles.subtitle}>
-          Join Eventify Hub and start creating
+          Join Wevent and start creating
           unforgettable events.
         </Text>
             </Animated.View>

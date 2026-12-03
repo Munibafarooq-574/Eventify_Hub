@@ -262,7 +262,7 @@ const CategoryRequestIndex: React.FC = () => {
                 !error?.response
             ) {
                 message =
-                    "Unable to connect to Eventify Hub. Please check your internet connection and try again.";
+                    "Unable to connect to Wevent. Please check your internet connection and try again.";
             }
 
             Alert.alert(
@@ -377,7 +377,7 @@ const CategoryRequestIndex: React.FC = () => {
                                 Your request will be
                                 reviewed before a new
                                 category is added to
-                                Eventify Hub.
+                                Wevent.
                             </Text>
                         </View>
 
@@ -769,7 +769,7 @@ const CategoryRequestIndex: React.FC = () => {
                                         styles.infoText
                                     }
                                 >
-                                    Eventify Hub
+                                    Wevent
                                     will review your
                                     request to prevent
                                     duplicate

@@ -15,11 +15,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Eventify Hub Admin",
-    template: "%s | Eventify Hub Admin",
+    default: "Wevent Admin",
+    template: "%s | Wevent Admin",
   },
   description:
-    "Eventify Hub administration dashboard",
+    "Wevent administration dashboard",
 };
 
 export default function RootLayout({

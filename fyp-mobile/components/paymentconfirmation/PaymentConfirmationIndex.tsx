@@ -17,6 +17,7 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -479,7 +480,7 @@ try {
         <table class="header-table">
           <tr>
             <td>
-              <div class="brand">Eventify Hub</div>
+              <div class="brand">Wevent</div>
               <div class="receipt-label">Official Payment Receipt</div>
             </td>
             <td class="header-badge">
@@ -551,7 +552,7 @@ try {
 
                 <div class="qr-subtitle">
                   Scan this QR code to verify this receipt
-                  directly with Eventify Hub.
+                  directly with Wevent.
                 </div>
 
                 <div class="qr-box">
@@ -573,7 +574,7 @@ try {
         }
 
         <div class="footer">
-          Thank you for choosing <strong>Eventify Hub</strong>.<br />
+          Thank you for choosing <strong>Wevent</strong>.<br />
           This receipt was generated electronically.
         </div>
 
@@ -602,7 +603,7 @@ await Sharing.shareAsync(
   {
     mimeType: 'application/pdf',
     dialogTitle:
-      'Share Eventify Hub Payment Receipt',
+      'Share Wevent Payment Receipt',
     UTI: 'com.adobe.pdf',
   },
 );
@@ -666,7 +667,10 @@ await Sharing.shareAsync(
           <View style={{ height: 18 }} />
 
           <View style={styles.ticketHeader}>
-            <Text style={styles.brand}>Eventify Hub</Text>
+            <View style={styles.brandLockup}>
+              <Image source={require('@/assets/images/GetStarted.png')} style={styles.brandIcon} />
+              <Text style={styles.brand}>Wevent</Text>
+            </View>
             <Ionicons name="receipt-outline" size={20} color="#B9B9B9" />
           </View>
 
@@ -871,6 +875,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
+  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandIcon: { width: 25, height: 25 },
   brand: {
     fontSize: 16,
     fontWeight: '800',

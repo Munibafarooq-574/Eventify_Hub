@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Image, StyleSheet } from 'react-native';
 
 interface WelcomeImageDisplayProps {
-  imageUri: string;
+  imageUri?: string;
 }
 
 const WelcomeImageDisplay: React.FC<WelcomeImageDisplayProps> = ({ imageUri }) => {
@@ -10,7 +10,7 @@ const WelcomeImageDisplay: React.FC<WelcomeImageDisplayProps> = ({ imageUri }) =
     <View style={styles.logoContainer}>
       <Image
         resizeMode="contain"
-        source={{ uri: imageUri }}
+        source={imageUri ? { uri: imageUri } : require("@/assets/images/GetStarted.png")}
         style={styles.logoImage}
         accessibilityLabel="Company Logo"
       />

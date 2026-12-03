@@ -360,7 +360,7 @@ const thisYearUrl =
 
             <section className="space-y-4">
               <h2 className="text-lg font-semibold text-slate-900">
-                Eventify Hub Revenue
+                Wevent Revenue
               </h2>
 
               <div className="grid gap-4 md:grid-cols-3">
@@ -387,7 +387,7 @@ const thisYearUrl =
 
               <p className="text-sm text-slate-500">
                 Client-to-Vendor payment activity. These collections
-                are not Eventify Hub revenue.
+                are not Wevent revenue.
               </p>
 
               <div className="grid gap-4 md:grid-cols-3">
@@ -594,7 +594,7 @@ const thisYearUrl =
 
             <p className="text-xs text-slate-500">
             Financial figures and daily chart reflect the selected date range.
-Date boundaries use UTC. Eventify Hub earns revenue from verified
+Date boundaries use UTC. Wevent earns revenue from verified
 vendor subscriptions only; booking payments are not platform revenue.
 </p>
 

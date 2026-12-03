@@ -36,7 +36,7 @@ import { getSubscriptionPlans } from '../../services/getSubscriptionPlans';
 import { FEATURED_VENDOR_DURATION_OPTIONS, PromotionStatus, VendorPromotion } from '../../types/promotion.types';
 import { GrowthApiError } from '../../services/growthApiClient';
 
-// TODO: swap these for EventifyHub's existing theme constants if you have
+// TODO: swap these for Wevent's existing theme constants if you have
 // a theme/colors file already (e.g. src/theme/colors.ts).
 // Brand color (used only for header + primary buttons, as requested):
 const tintColorLight = '#7D0C72';

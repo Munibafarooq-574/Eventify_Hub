@@ -582,7 +582,7 @@ export default function CityManagement() {
                 <p className="mt-1 text-sm text-slate-500">
                   {editingCity
                     ? "Update this marketplace city."
-                    : "Add a city to Eventify Hub's marketplace locations."}
+                    : "Add a city to Wevent's marketplace locations."}
                 </p>
               </div>
 

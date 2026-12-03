@@ -1,6 +1,6 @@
 // fyp-backend/src/vendor/growth/analytics/schemas/vendor-view-event.schema.ts
 //
-// EventifyHub has no view-tracking anywhere today (no `views` counter on
+// Wevent has no view-tracking anywhere today (no `views` counter on
 // User or on packages). The spec asks for "Most Viewed Package" and
 // "Featured views" — both need *some* record of views to exist, or
 // they'd have to be faked. This is the minimal thing that makes them

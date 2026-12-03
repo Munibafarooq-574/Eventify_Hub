@@ -1375,7 +1375,7 @@ private buildPaymentReceiptEmail(
         "
       >
         You can also view this receipt inside
-        the Eventify Hub app.
+        the Wevent app.
       </p>
 
     `);
@@ -1781,7 +1781,7 @@ try {
                     receiptHtml,
 
                 senderName:
-                    'Eventify Hub',
+                    'Wevent',
             });
     }
 } catch (error) {

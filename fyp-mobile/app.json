@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "fyp-frontend-v3",
+    "name": "Wevent",
     "slug": "fyp-frontend-v3",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -17,7 +17,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#780c60"
       },
       "package": "com.munibafarooq574.fypfrontendv3",
       "permissions": [

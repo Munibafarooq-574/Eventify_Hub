@@ -34,7 +34,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import axios from 'axios';
 
-// TODO: swap these for EventifyHub's existing theme constants if you have
+// TODO: swap these for Wevent's existing theme constants if you have
 // a theme/colors file already (e.g. src/theme/colors.ts).
 // Brand color (used only for header + primary buttons, as requested):
 const tintColorLight = '#7D0C72';
@@ -207,7 +207,7 @@ const insets = useSafeAreaInsets();
   const discount = discountSummary(entry);
 
   return (
-    `🎉 Get ${discount} on Eventify Hub.\n` +
+    `🎉 Get ${discount} on Wevent.\n` +
     `Use code: ${entry.code}\n` +
     `Valid till ${formatDate(entry.endDate)}`
   );
