@@ -89,7 +89,7 @@ export default async function CategoryDetailPage({
           <div className="sticky top-0 flex h-screen flex-col">
             <div className="border-b border-slate-200 px-6 py-6">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
-                Wencia
+                WEncia
               </p>
 
               <h1 className="mt-1 text-xl font-bold text-slate-900">

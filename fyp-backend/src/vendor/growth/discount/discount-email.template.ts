@@ -105,7 +105,7 @@ export function buildDiscountOfferEmail(
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td style="font-size:22px;font-weight:600;color:#ffffff;">
-                    Wencia
+                    WEncia
                   </td>
                   <td align="right">
                     <span style="
@@ -149,7 +149,7 @@ export function buildDiscountOfferEmail(
                             ${vendorBrandName}
                           </div>
                           <div style="margin-top:5px;font-size:14px;color:${BRAND};">
-                            &#10003; Verified vendor on Wencia
+                            &#10003; Verified vendor on WEncia
                           </div>
                         </td>
                       </tr>
@@ -230,7 +230,7 @@ export function buildDiscountOfferEmail(
                   <td style="padding:22px 26px;">
                     <div style="font-size:20px;color:${TEXT};margin-bottom:14px;">How to redeem</div>
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                      ${stepRow(1, "Open Wencia and choose this vendor's service")}
+                      ${stepRow(1, "Open WEncia and choose this vendor's service")}
                       ${stepRow(2, step2)}
                       ${stepRow(
                         3,
@@ -249,7 +249,7 @@ export function buildDiscountOfferEmail(
                           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td align="center" bgcolor="${BRAND}" style="background-color:${BRAND};background-image:linear-gradient(${BRAND},${BRAND});border-radius:16px;padding:22px 20px;color:#ffffff;font-size:18px;font-weight:600;">
-                    <span style="color:#ffffff;">Open the Wencia app to claim this offer</span>
+                    <span style="color:#ffffff;">Open the WEncia app to claim this offer</span>
                   </td>
                 </tr>
               </table>
@@ -265,7 +265,7 @@ export function buildDiscountOfferEmail(
               </div>
 
               <div style="margin-top:12px;font-size:14px;">
-                Wencia, seamless event planning.
+                WEncia, seamless event planning.
               </div>
             </td>
           </tr>

@@ -582,7 +582,7 @@ export default function CityManagement() {
                 <p className="mt-1 text-sm text-slate-500">
                   {editingCity
                     ? "Update this marketplace city."
-                    : "Add a city to Wencia's marketplace locations."}
+                    : "Add a city to WEncia's marketplace locations."}
                 </p>
               </div>
 

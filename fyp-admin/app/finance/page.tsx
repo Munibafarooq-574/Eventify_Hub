@@ -360,7 +360,7 @@ const thisYearUrl =
 
             <section className="space-y-4">
               <h2 className="text-lg font-semibold text-slate-900">
-                Wencia Revenue
+                WEncia Revenue
               </h2>
 
               <div className="grid gap-4 md:grid-cols-3">
@@ -387,7 +387,7 @@ const thisYearUrl =
 
               <p className="text-sm text-slate-500">
                 Client-to-Vendor payment activity. These collections
-                are not Wencia revenue.
+                are not WEncia revenue.
               </p>
 
               <div className="grid gap-4 md:grid-cols-3">
@@ -594,7 +594,7 @@ const thisYearUrl =
 
             <p className="text-xs text-slate-500">
             Financial figures and daily chart reflect the selected date range.
-Date boundaries use UTC. Wencia earns revenue from verified
+Date boundaries use UTC. WEncia earns revenue from verified
 vendor subscriptions only; booking payments are not platform revenue.
 </p>
 

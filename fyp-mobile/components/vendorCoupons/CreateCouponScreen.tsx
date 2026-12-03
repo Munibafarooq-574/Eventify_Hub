@@ -33,7 +33,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createVendorCoupon } from '../../services/createVendorCoupon';
 import { DiscountKind } from '../../types/discount.types';
 
-// TODO: swap these for Wencia's existing theme constants if you have
+// TODO: swap these for WEncia's existing theme constants if you have
 // a theme/colors file already (e.g. src/theme/colors.ts).
 // Brand color (used only for header + primary button, as requested):
 const tintColorLight = '#7D0C72';

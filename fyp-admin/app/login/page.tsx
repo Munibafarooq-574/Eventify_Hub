@@ -72,13 +72,13 @@ export default function AdminLoginPage() {
             <Image src="/wevent-logo.webp" width={48} height={48} alt="" />
 
             <p className="mt-5 text-sm font-medium uppercase tracking-[0.24em] text-gray-400">
-              Wencia
+              WEncia
             </p>
           </div>
 
           <div className="max-w-lg">
             <h1 className="text-5xl font-semibold leading-tight">
-              Manage Wencia from one secure workspace.
+              Manage WEncia from one secure workspace.
             </h1>
 
             <p className="mt-6 max-w-md text-lg leading-8 text-gray-300">
@@ -89,7 +89,7 @@ export default function AdminLoginPage() {
           </div>
 
           <p className="text-sm text-gray-500">
-            Wencia Administration
+            WEncia Administration
           </p>
         </section>
 
@@ -99,7 +99,7 @@ export default function AdminLoginPage() {
               <Image src="/wevent-logo.webp" width={44} height={44} alt="" />
 
               <p className="mt-3 font-semibold">
-                Wencia
+                WEncia
               </p>
             </div>
 
@@ -112,7 +112,7 @@ export default function AdminLoginPage() {
             </h2>
 
             <p className="mt-3 text-base leading-7 text-gray-600">
-              Sign in with your authorized Wencia
+              Sign in with your authorized WEncia
               administrator account.
             </p>
 
@@ -183,7 +183,7 @@ export default function AdminLoginPage() {
 
             <p className="mt-8 text-center text-xs leading-5 text-gray-500">
               Access is restricted to authorized
-              Wencia administrators.
+              WEncia administrators.
             </p>
           </div>
         </section>

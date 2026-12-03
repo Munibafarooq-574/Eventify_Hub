@@ -864,7 +864,7 @@ if (!hasValidSubscription) {
                                 )}
                             </View>
                             <View style={{ marginLeft: 12 }}>
-                                <Text style={styles.welcomeText}>Welcome to Wencia</Text>
+                                <Text style={styles.welcomeText}>Welcome to WEncia</Text>
                                 <Text style={styles.username}>{username || "..."}</Text>
                             </View>
                         </View>

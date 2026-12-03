@@ -486,7 +486,7 @@ async notifySelectedClients(
   const title = 'Exclusive Discount Code';
 
   const body =
-    `${discountText} on Wencia. ` +
+    `${discountText} on WEncia. ` +
     `Use code: ${discountCode.code}. ` +
     `Valid till ${validTill}.`;
 
@@ -497,7 +497,7 @@ async notifySelectedClients(
 
 const vendorBrandName =
   vendor?.contactDetails?.brandName ||
-  'Wencia Vendor';
+  'WEncia Vendor';
 
 const selectedClients = await this.userModel
   .find({
@@ -708,7 +708,7 @@ const vendor = await this.userModel
   await this.sendDiscountOfferEmail(
     email,
     vendor?.contactDetails?.brandName ||
-  'Wencia Vendor',
+  'WEncia Vendor',
     discountCode,
   );
 
@@ -910,7 +910,7 @@ async validateCoupon(
     .lean();
 
   const vendorName =
-    vendor?.contactDetails?.brandName || 'Wencia Vendor';
+    vendor?.contactDetails?.brandName || 'WEncia Vendor';
 
   const discountText =
     entry.discountType === DiscountKind.PERCENTAGE
@@ -929,8 +929,8 @@ async validateCoupon(
 
   const firstLine =
     entry.audience === DiscountAudience.NEW_CLIENTS
-      ? `Get ${discountText} on your first booking on Wencia.`
-      : `Get ${discountText} on your next booking on Wencia.`;
+      ? `Get ${discountText} on your first booking on WEncia.`
+      : `Get ${discountText} on your next booking on WEncia.`;
 
   const minimumText =
   minimumOrder > 0 ? `${currencySymbol(entry.currency)} ${minimumOrder.toLocaleString()}` : 'No minimum';

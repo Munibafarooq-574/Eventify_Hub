@@ -22,7 +22,7 @@ export default function BookingUserGuide({ kind, primary = '#780C60' }: Props) {
       <View style={[styles.overlay, { paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View accessibilityViewIsModal style={[styles.panel, { maxHeight: Math.max(180, height - insets.top - Math.max(insets.bottom, 12) - 24) }]}>
           <View style={[styles.header, { backgroundColor: primary }]}>
-            <View style={styles.headingCopy}><Text style={styles.eyebrow}>Wencia · HELP</Text><Text accessibilityRole="header" style={styles.heading}>{guide.title}</Text></View>
+            <View style={styles.headingCopy}><Text style={styles.eyebrow}>WEncia · HELP</Text><Text accessibilityRole="header" style={styles.heading}>{guide.title}</Text></View>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close user guide" onPress={close} style={styles.close}><Ionicons name="close" size={23} color="#FFFFFF" /></TouchableOpacity>
           </View>
           <ScrollView showsVerticalScrollIndicator contentContainerStyle={styles.content}>

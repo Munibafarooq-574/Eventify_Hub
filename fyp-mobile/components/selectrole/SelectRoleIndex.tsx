@@ -93,7 +93,7 @@ export default function SelectRoleScreen() {
         </Text>
 
         <Text style={styles.subtitle}>
-          Choose how you want to join Wencia.
+          Choose how you want to join WEncia.
         </Text>
       </Animated.View>
 

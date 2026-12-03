@@ -1375,7 +1375,7 @@ private buildPaymentReceiptEmail(
         "
       >
         You can also view this receipt inside
-        the Wencia app.
+        the WEncia app.
       </p>
 
     `);
@@ -1781,7 +1781,7 @@ try {
                     receiptHtml,
 
                 senderName:
-                    'Wencia',
+                    'WEncia',
             });
     }
 } catch (error) {

@@ -227,7 +227,7 @@ export default function CategoryEditForm({
 
           <p className="mt-1 text-sm text-slate-500">
             Update the category information used throughout
-            Wencia.
+            WEncia.
           </p>
         </div>
 

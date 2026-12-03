@@ -176,7 +176,7 @@ const Header = ({ unreadNotifications = 0 }: { unreadNotifications?: number }) =
               </View>
             )}
             <View style={styles.welcomeTextWrap}>
-              <Text style={styles.welcomeText}>Welcome to Wencia</Text>
+              <Text style={styles.welcomeText}>Welcome to WEncia</Text>
               <Text numberOfLines={1} style={styles.username}>{username}</Text>
             </View>
           </View>

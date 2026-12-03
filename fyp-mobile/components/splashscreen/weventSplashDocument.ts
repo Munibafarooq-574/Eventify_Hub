@@ -1,9 +1,9 @@
-// Local artwork and keyframes from the approved Wencia prototype.
+// Local artwork and keyframes from the approved WEncia prototype.
 export const weventSplashDocument = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wencia Splash Prototype</title>
+<title>WEncia Splash Prototype</title>
 <style>
 * { box-sizing: border-box }
 html { color-scheme: dark; background: #50083f }
@@ -98,7 +98,7 @@ p { margin: 13px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
       </g>
     </g>
   </svg>
-  <section class="stage" aria-label="Wencia splash screen">
+  <section class="stage" aria-label="WEncia splash screen">
     <div class="icon" role="img" aria-label="Glossy white W and E with a gold sparkle">
       <div class="mark" aria-hidden="true">
         <div class="piece w"></div>
@@ -106,9 +106,9 @@ p { margin: 13px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
         <div class="piece spark"></div>
       </div>
     </div>
-    <h1 aria-label="Wencia">
+    <h1 aria-label="WEncia">
       <svg class="wordmark" viewBox="5 13 210 55" aria-hidden="true">
-        <path fill="none" stroke="#fff4e9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" d="M12 23 C16 16 24 17 22 29 L18 51 C17 61 24 65 29 55 L43 28 L40 52 C39 62 46 63 51 53 L64 23 M51 53 Q59 49 64 41 Q72 30 81 38 Q85 42 81 50 Q76 61 68 60 Q59 59 64 44 M84 35 L79 54 Q77 62 85 60 Q91 58 99 44 M102 35 L95 60 L104 45 Q113 32 120 36 Q126 39 121 50 Q116 61 124 61 Q130 61 136 53 M154 38 Q148 32 140 40 Q131 48 135 56 Q140 66 154 55 L161 47 M165 36 L159 55 Q157 62 165 60 Q172 58 177 47 M168 24 L168.5 24 M194 38 Q188 31 180 40 Q173 48 175 56 Q180 65 189 54 L197 35 L191 55 Q189 64 200 59 L207 54"/>
+        <path fill="none" stroke="#fff4e9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" d="M12 23 C16 16 24 17 22 29 L18 51 C17 61 24 65 29 55 L43 28 L40 52 C39 62 46 63 51 53 L64 23 M63 24 Q65 21 70 21 H91 M65 23 L57 52 Q55 60 63 60 H83 Q92 60 99 44 M61 40 H84 M102 35 L95 60 L104 45 Q113 32 120 36 Q126 39 121 50 Q116 61 124 61 Q130 61 136 53 M154 38 Q148 32 140 40 Q131 48 135 56 Q140 66 154 55 L161 47 M165 36 L159 55 Q157 62 165 60 Q172 58 177 47 M168 24 L168.5 24 M194 38 Q188 31 180 40 Q173 48 175 56 Q180 65 189 54 L197 35 L191 55 Q189 64 200 59 L207 54"/>
       </svg>
     </h1>
     <p>We plan. You celebrate.</p>

@@ -36,7 +36,7 @@ export default function WeventOnboarding({ initialStep }: { initialStep: 0 | 1 |
         <SafeAreaView style={styles.screen}>
             {Platform.OS === 'web' ? createElement('iframe', {
                 ref: webFrame,
-                title: 'Wencia onboarding',
+                title: 'WEncia onboarding',
                 srcDoc: source.html,
                 sandbox: 'allow-scripts',
                 style: { flex: 1, width: '100%', border: 0 },

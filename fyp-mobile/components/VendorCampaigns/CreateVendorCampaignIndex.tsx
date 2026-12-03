@@ -601,7 +601,7 @@ const [subscriptionEndDate, setSubscriptionEndDate] =
 
                 <Text style={styles.headerInfoText}>
                   Your campaign will be reviewed by
-                  Wencia before it becomes visible
+                  WEncia before it becomes visible
                   to clients.
                 </Text>
               </View>

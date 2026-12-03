@@ -84,13 +84,13 @@ export default function SplashScreen() {
             <Animated.View style={[styles.container, { opacity }]}>
                 {artworkFailed ? (
                     <View style={styles.fallback}>
-                        <Text style={styles.title}>Wencia</Text>
+                        <Text style={styles.title}>WEncia</Text>
                         <Text style={styles.tagline}>We plan. You celebrate.</Text>
                     </View>
                 ) : Platform.OS === 'web' ? (
                     createElement('iframe', {
                         ref: webFrame,
-                        title: 'Wencia splash screen',
+                        title: 'WEncia splash screen',
                         srcDoc: weventSplashDocument,
                         sandbox: 'allow-scripts',
                         style: { width: '100%', height: '100%', border: 0, position: 'absolute' },

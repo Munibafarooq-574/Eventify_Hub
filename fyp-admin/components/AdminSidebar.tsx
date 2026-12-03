@@ -105,7 +105,7 @@ export default function AdminSidebar() {
       {/* ============ MOBILE / TABLET TOP BAR ============ */}
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-4 lg:hidden">
         <div>
-          <p className="flex items-center gap-2 text-xs font-semibold tracking-widest text-slate-600"><Image src="/wevent-logo.webp" width={24} height={24} alt="" />Wencia</p>
+          <p className="flex items-center gap-2 text-xs font-semibold tracking-widest text-slate-600"><Image src="/wevent-logo.webp" width={24} height={24} alt="" />WEncia</p>
 
           <p className="mt-1 text-lg font-bold text-slate-950">
             Admin Console
@@ -146,7 +146,7 @@ export default function AdminSidebar() {
           <aside className="absolute left-0 top-0 flex h-dvh w-72 max-w-[85%] flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-6">
               <div>
-                <p className="flex items-center gap-2 text-xs font-semibold tracking-widest text-slate-600"><Image src="/wevent-logo.webp" width={24} height={24} alt="" />Wencia</p>
+                <p className="flex items-center gap-2 text-xs font-semibold tracking-widest text-slate-600"><Image src="/wevent-logo.webp" width={24} height={24} alt="" />WEncia</p>
 
                 <p className="mt-2 text-xl font-bold text-slate-950">
                   Admin Console
@@ -186,7 +186,7 @@ export default function AdminSidebar() {
       {/* ============ DESKTOP STATIC SIDEBAR ============ */}
       <aside className="sticky top-0 hidden h-dvh flex-col bg-white lg:flex">
         <div className="border-b border-slate-200 px-6 py-6">
-          <p className="flex items-center gap-2 text-xs font-semibold tracking-widest text-slate-600"><Image src="/wevent-logo.webp" width={24} height={24} alt="" />Wencia</p>
+          <p className="flex items-center gap-2 text-xs font-semibold tracking-widest text-slate-600"><Image src="/wevent-logo.webp" width={24} height={24} alt="" />WEncia</p>
 
           <p className="mt-2 text-xl font-bold text-slate-950">
             Admin Console

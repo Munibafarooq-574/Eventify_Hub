@@ -10,14 +10,14 @@ export default function TermsOfServiceScreen() {
     icon: 'book-outline',
     title: 'Introduction',
     body:
-      'Welcome to Wencia! By using our application, you agree to comply with and be bound by these Terms of Service. Please read them carefully before accessing or using any feature of our platform.',
+      'Welcome to WEncia! By using our application, you agree to comply with and be bound by these Terms of Service. Please read them carefully before accessing or using any feature of our platform.',
   },
 
   {
     icon: 'shield-checkmark-outline',
     title: 'Acceptance of Terms',
     body:
-      'By accessing or using Wencia, you acknowledge that you have read, understood, and agreed to these Terms of Service. If you do not agree with any part of these terms, please discontinue use of the platform.',
+      'By accessing or using WEncia, you acknowledge that you have read, understood, and agreed to these Terms of Service. If you do not agree with any part of these terms, please discontinue use of the platform.',
   },
 
   {
@@ -35,21 +35,21 @@ export default function TermsOfServiceScreen() {
     icon: 'business-outline',
     title: 'Vendor Policies',
     body:
-      'All vendors listed on Wencia operate independently and are solely responsible for the quality, availability, pricing, and execution of their services. Wencia acts only as a marketplace connecting customers with vendors and is not responsible for disputes between either party.',
+      'All vendors listed on WEncia operate independently and are solely responsible for the quality, availability, pricing, and execution of their services. WEncia acts only as a marketplace connecting customers with vendors and is not responsible for disputes between either party.',
   },
 
   {
     icon: 'card-outline',
     title: 'Payments',
     body:
-      'Payments made through Wencia are processed securely. Down payments, cancellations, refunds, and remaining balances are governed by each vendor’s individual policies, which are displayed before confirming a booking.',
+      'Payments made through WEncia are processed securely. Down payments, cancellations, refunds, and remaining balances are governed by each vendor’s individual policies, which are displayed before confirming a booking.',
   },
 
   {
     icon: 'refresh-circle-outline',
     title: 'Refund & Cancellation',
     body:
-      'Refund requests are handled according to the cancellation policy selected by each vendor. Wencia does not guarantee refunds unless specified by the vendor.',
+      'Refund requests are handled according to the cancellation policy selected by each vendor. WEncia does not guarantee refunds unless specified by the vendor.',
   },
 
   {
@@ -83,14 +83,14 @@ export default function TermsOfServiceScreen() {
     icon: 'document-text-outline',
     title: 'Intellectual Property',
     body:
-      'All logos, designs, graphics, text, trademarks, and content available on Wencia remain the exclusive property of Wencia unless otherwise stated.',
+      'All logos, designs, graphics, text, trademarks, and content available on WEncia remain the exclusive property of WEncia unless otherwise stated.',
   },
 
   {
     icon: 'alert-circle-outline',
     title: 'Limitation of Liability',
     body:
-      'Wencia shall not be liable for any direct, indirect, incidental, special, or consequential damages arising from the use of our platform or services provided by independent vendors.',
+      'WEncia shall not be liable for any direct, indirect, incidental, special, or consequential damages arising from the use of our platform or services provided by independent vendors.',
   },
 
   {
@@ -104,7 +104,7 @@ export default function TermsOfServiceScreen() {
     icon: 'sync-outline',
     title: 'Changes to Terms',
     body:
-      'Wencia reserves the right to modify these Terms of Service at any time. Updated terms become effective immediately after publication. Continued use of the platform constitutes acceptance of the revised terms.',
+      'WEncia reserves the right to modify these Terms of Service at any time. Updated terms become effective immediately after publication. Continued use of the platform constitutes acceptance of the revised terms.',
   },
 
   {
@@ -135,7 +135,7 @@ export default function TermsOfServiceScreen() {
 
         <Text style={styles.title}>Terms of Service</Text>
         <Text style={styles.subtitle}>
-          Please read these terms carefully before using Wencia.
+          Please read these terms carefully before using WEncia.
         </Text>
       </View>
 
@@ -149,9 +149,9 @@ export default function TermsOfServiceScreen() {
         ))}
 
         <View style={styles.footer}>
-          <Text style={styles.footerTitle}>Wencia</Text>
+          <Text style={styles.footerTitle}>WEncia</Text>
           <Text style={styles.footerText}>Making Every Event Memorable</Text>
-          <Text style={styles.footerCopy}>© 2026 Wencia. All Rights Reserved.</Text>
+          <Text style={styles.footerCopy}>© 2026 WEncia. All Rights Reserved.</Text>
         </View>
       </ScrollView>
     </View>

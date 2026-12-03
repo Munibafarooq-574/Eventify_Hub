@@ -44,7 +44,7 @@ import { getVendorSubscription } from '../../services/getVendorSubscription';
 import { getSubscriptionPlans } from '../../services/getSubscriptionPlans';
 import { PromotionStatus, VendorPromotion } from '../../types/promotion.types';
 
-// TODO: swap these for Wencia's existing theme constants if you have
+// TODO: swap these for WEncia's existing theme constants if you have
 // a theme/colors file already (e.g. src/theme/colors.ts).
 // Brand color (used only for header + primary buttons, as requested):
 const tintColorLight = '#7D0C72';

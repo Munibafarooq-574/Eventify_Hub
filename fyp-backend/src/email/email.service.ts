@@ -59,7 +59,7 @@ export class EmailService {
           sender: {
             name:
               params.senderName ||
-              'Wencia',
+              'WEncia',
             email:
               this.getSenderEmail(),
           },

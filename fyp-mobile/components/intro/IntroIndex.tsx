@@ -223,7 +223,7 @@ const IntroIndex: React.FC = () => {
       >
 
         <Text style={styles.title}>
-          Welcome to Wencia
+          Welcome to WEncia
         </Text>
 
         <Text style={styles.description}>

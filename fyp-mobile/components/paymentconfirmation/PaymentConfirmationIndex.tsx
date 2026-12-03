@@ -480,7 +480,7 @@ try {
         <table class="header-table">
           <tr>
             <td>
-              <div class="brand">Wencia</div>
+              <div class="brand">WEncia</div>
               <div class="receipt-label">Official Payment Receipt</div>
             </td>
             <td class="header-badge">
@@ -552,7 +552,7 @@ try {
 
                 <div class="qr-subtitle">
                   Scan this QR code to verify this receipt
-                  directly with Wencia.
+                  directly with WEncia.
                 </div>
 
                 <div class="qr-box">
@@ -574,7 +574,7 @@ try {
         }
 
         <div class="footer">
-          Thank you for choosing <strong>Wencia</strong>.<br />
+          Thank you for choosing <strong>WEncia</strong>.<br />
           This receipt was generated electronically.
         </div>
 
@@ -603,7 +603,7 @@ await Sharing.shareAsync(
   {
     mimeType: 'application/pdf',
     dialogTitle:
-      'Share Wencia Payment Receipt',
+      'Share WEncia Payment Receipt',
     UTI: 'com.adobe.pdf',
   },
 );
@@ -669,7 +669,7 @@ await Sharing.shareAsync(
           <View style={styles.ticketHeader}>
             <View style={styles.brandLockup}>
               <Image source={require('@/assets/images/GetStarted.png')} style={styles.brandIcon} />
-              <Text style={styles.brand}>Wencia</Text>
+              <Text style={styles.brand}>WEncia</Text>
             </View>
             <Ionicons name="receipt-outline" size={20} color="#B9B9B9" />
           </View>

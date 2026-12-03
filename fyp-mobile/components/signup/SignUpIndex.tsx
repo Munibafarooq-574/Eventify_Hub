@@ -395,7 +395,7 @@ return (
         </Text>
 
         <Text style={styles.subtitle}>
-          Join Wencia and start creating
+          Join WEncia and start creating
           unforgettable events.
         </Text>
             </Animated.View>
