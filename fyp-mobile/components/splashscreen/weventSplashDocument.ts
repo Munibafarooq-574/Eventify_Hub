@@ -24,19 +24,52 @@ main { min-height: 100svh; display: grid; place-items: center; position: relativ
 .e::before { width: 117%; left: -20%; clip-path: inset(0 0 0 56%) }
 .spark { background: var(--art) center / contain no-repeat }
 .spark { z-index: 2; transform-origin: 84% 28%; clip-path: polygon(72% 15%, 97% 15%, 97% 37.6%, 82.3% 37.6%, 80.5% 34.2%, 72% 33.8%) }
-h1 { margin: 12px 0 0; font-size: clamp(2.65rem, 10vw, 3.9rem); line-height: 1.04; letter-spacing: -.055em }
-p { margin: 10px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
-.play .w, .play .e { animation: swoop 1.1s both }
-.play .e { animation-delay: .035s }
-.play .spark { animation: sparkle .96s .38s both }
-.play h1 { animation: rise .5s 1.24s both }
-.play p { animation: rise .47s 1.51s both }
+h1 {
+  margin: 6px 0 0;
+  font: italic 900 clamp(2.9rem, 12vw, 4.4rem)/1.15 "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
+  letter-spacing: -.095em;
+  padding: 0 .16em .08em .07em;
+  color: #fff5fb;
+  -webkit-text-stroke: .025em #fff4fc;
+  text-shadow: 0 .035em #f5d8eb, 0 .07em #d9aacb, 0 .105em #a05b8b, 0 .15em .18em #33042d;
+  transform-origin: center 75%;
+}
+p { margin: 13px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
+.lights {
+  position: absolute; top: 0; left: 50%; width: min(94vw, 440px); height: min(25svh, 175px);
+  overflow: visible; pointer-events: none; transform: translateX(-50%);
+  color: #fff7fc;
+}
+.bulbs { filter: drop-shadow(0 0 4px #fff9); }
+.play .lights { animation: hang .92s .04s both }
+.play .bulbs { animation: light-up .85s .62s both }
+.play .w, .play .e { animation: swoop 1.34s .12s both }
+.play .e { animation-delay: .17s }
+.play .spark { animation: sparkle .96s .84s both }
+.play h1 { animation: wordmark-pop .7s 1.56s both }
+.play p { animation: rise .47s 2.12s both }
+@keyframes hang {
+  0% { opacity: 0; transform: translate(-50%,-110%) rotate(-9deg) }
+  65% { opacity: 1; transform: translate(-50%,7%) rotate(3deg) }
+  84% { transform: translate(-50%,-3%) rotate(-2deg) }
+  100% { opacity: 1; transform: translateX(-50%) }
+}
+@keyframes light-up {
+  0% { opacity: .35 }
+  45% { opacity: 1; filter: drop-shadow(0 0 8px #fff) }
+  100% { opacity: .84 }
+}
 @keyframes swoop {
-  0% { opacity: 0; transform: translate(calc(var(--side) * 56vw), 19px) rotate(calc(var(--side) * 25deg)) scale(.84,1.13); animation-timing-function: cubic-bezier(.18,.68,.34,1) }
-  19% { opacity: 1 }
-  53% { transform: translate(calc(var(--side) * 7%), -14px) rotate(calc(var(--side) * -9deg)) scale(.97,1.07); animation-timing-function: cubic-bezier(.5,0,.8,.45) }
-  72% { transform: translate(calc(var(--side) * -1.1%), 5px) rotate(0deg) scale(1.07,.88); animation-timing-function: ease-out }
-  87% { transform: translateY(-4px) rotate(calc(var(--side) * 2deg)) scale(.98,1.04); animation-timing-function: ease-in-out }
+  0% { transform: translate(calc(var(--side) * 93vw), 24px) rotate(calc(var(--side) * 29deg)) scale(1.16,.86); animation-timing-function: cubic-bezier(.25,.68,.35,1) }
+  44% { transform: translate(calc(var(--side) * 25%), -18px) rotate(calc(var(--side) * -12deg)) scale(.91,1.14); animation-timing-function: cubic-bezier(.45,.02,.85,.68) }
+  67% { transform: translate(calc(var(--side) * -1.8%), 7px) rotate(0deg) scale(1.1,.85); animation-timing-function: ease-out }
+  82% { transform: translate(calc(var(--side) * 1%), -8px) rotate(calc(var(--side) * 3deg)) scale(.98,1.07); animation-timing-function: ease-in-out }
+  100% { transform: none }
+}
+@keyframes wordmark-pop {
+  0% { opacity: 0; transform: translateY(19px) rotate(-7deg) scale(.52,.64) }
+  54% { opacity: 1; transform: translateY(-7px) rotate(2deg) scale(1.11,1.16) }
+  76% { transform: translateY(2px) rotate(-1deg) scale(1.04,.93) }
   100% { opacity: 1; transform: none }
 }
 @keyframes sparkle {
@@ -52,10 +85,23 @@ p { margin: 10px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
   100% { opacity: 1; transform: none }
 }
 @media (prefers-reduced-motion: reduce) {
-  .play .w, .play .e, .play .spark, .play h1, .play p { animation: none }
+  .play .lights, .play .bulbs, .play .w, .play .e, .play .spark, .play h1, .play p { animation: none }
 }
 </style>
 <main>
+  <svg class="lights" viewBox="0 0 360 132" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4">
+      <path opacity=".8" d="M10 12C103 91 249 93 350 12M12 14C111 89 253 90 348 14"/>
+      <path opacity=".7" d="M54 42v12m57 12v13m69-4v15m68-24v13m57-37v12"/>
+      <g class="bulbs">
+        <path id="bulb" d="M51 53h6v4c0 2 5 4 5 9a8 8 0 0 1-16 0c0-5 5-7 5-9zm1 3h4m-2 14 2-5h-4zm-11-5h-3m24 0h3m-13 12v3"/>
+        <use href="#bulb" x="57" y="25"/>
+        <use href="#bulb" x="126" y="36"/>
+        <use href="#bulb" x="194" y="25"/>
+        <use href="#bulb" x="251"/>
+      </g>
+    </g>
+  </svg>
   <section class="stage" aria-label="Wevent splash screen">
     <div class="icon" role="img" aria-label="Glossy white W and E with a gold sparkle">
       <div class="mark" aria-hidden="true">
@@ -65,7 +111,7 @@ p { margin: 10px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
       </div>
     </div>
     <h1>Wevent</h1>
-    <p>Your event, your way.</p>
+    <p>We plan. You celebrate.</p>
   </section>
 </main>
 <script>
@@ -75,7 +121,7 @@ window.addEventListener('load', () => {
     const message = 'wevent-splash-finished';
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(message);
     else if (window.parent !== window) window.parent.postMessage(message, '*');
-  }, 2650);
+  }, 3250);
 });
 </script>
 </html>`;

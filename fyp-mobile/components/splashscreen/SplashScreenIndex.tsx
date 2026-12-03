@@ -72,7 +72,7 @@ export default function SplashScreen() {
             {artworkFailed ? (
                 <View style={styles.fallback}>
                     <Text style={styles.title}>Wevent</Text>
-                    <Text style={styles.tagline}>Your event, your way.</Text>
+                    <Text style={styles.tagline}>We plan. You celebrate.</Text>
                 </View>
             ) : Platform.OS === 'web' ? (
                 createElement('iframe', {
