@@ -9,8 +9,7 @@ export const weventOnboardingDocument = `<!doctype html>
 *{box-sizing:border-box} :root{font-family:system-ui,sans-serif;color:#35102a;background:#f8e9f1}
 body{margin:0;min-height:100svh;display:grid;place-items:center;padding:22px}
 main{width:min(100%,438px);background:#f8e9f1;border-radius:34px;padding:20px 18px 18px;box-shadow:0 24px 80px #44203330}
-header{display:flex;justify-content:space-between;align-items:center;margin:0 3px 14px}
-.brand{display:inline-flex;align-items:flex-start;gap:5px;font:italic 900 27px/1.15 "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;letter-spacing:-.095em;color:#780c60;-webkit-text-stroke:.016em #780c60;text-shadow:0 .035em #a54486,0 .075em .11em #4b12364d}
+header{display:flex;justify-content:flex-end;align-items:center;min-height:41px;margin:0 3px 14px}
 
 button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid #ac3a89;outline-offset:4px}
 .skip{background:transparent;color:#6a3a59;border:0;padding:10px 8px;font-size:14px;font-weight:650}
@@ -39,7 +38,7 @@ nav{display:flex;align-items:center;justify-content:space-between;gap:10px;paddi
 </head>
 <body>
 <main>
-<header><div class="brand">Wevent</div><button class="skip">Skip</button></header>
+<header><button class="skip">Skip</button></header>
 <section class="hero" aria-label="Interactive Wevent pendulum">
   <div class="art" aria-hidden="true"><div class="art-layer art-before"></div><div class="art-layer art-after"></div></div>
   <div class="headlines"><h1></h1><div class="answer" aria-hidden="true"></div></div>
