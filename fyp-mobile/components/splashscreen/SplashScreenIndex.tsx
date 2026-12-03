@@ -1,93 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-    View,
-    StyleSheet,
-    Animated,
-    Dimensions,
-    Easing,
-    Image,
-    Text,
-    ActivityIndicator,
-    Pressable,
-} from 'react-native';
+import { createElement, useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
+import { WebView } from 'react-native-webview';
 import { restoreStartupSession } from '@/store';
+import { weventSplashDocument } from './weventSplashDocument';
 
 const routes = { onboarding: '/sandwich1', login: '/login', organizer: '/dashboard', vendor: '/vendordashboard' } as const;
+const splashSource = { html: weventSplashDocument };
 
-const { width, height } = Dimensions.get('window');
-
-const SplashScreen: React.FC = () => {
+export default function SplashScreen() {
     const router = useRouter();
-
-    // Animation values
-    const bubbleOpacity = useRef(new Animated.Value(0.7)).current;
-    const logoOpacity = useRef(new Animated.Value(0)).current; // Start with opacity 0
-    const logoScale = useRef(new Animated.Value(0.8)).current; // Start smaller
-
-    const [bubbleAnimations] = useState(() => Array.from({ length: 12 }, () => new Animated.Value(0)));
+    const webFrame = useRef<HTMLIFrameElement>(null);
     const [attempt, setAttempt] = useState(0);
     const [showRetry, setShowRetry] = useState(false);
-
-    useEffect(() => {
-        // Function to animate bubbles
-        const animateBubble = (animation: Animated.Value, delay: number) => {
-            const loop = Animated.loop(
-                Animated.sequence([
-                    Animated.timing(animation, {
-                        toValue: 1,
-                        duration: 4000,
-                        delay,
-                        easing: Easing.inOut(Easing.ease),
-                        useNativeDriver: true,
-                    }),
-                    Animated.timing(animation, {
-                        toValue: 0,
-                        duration: 4000,
-                        easing: Easing.inOut(Easing.ease),
-                        useNativeDriver: true,
-                    }),
-                ])
-            );
-            loop.start();
-            return loop;
-        };
-
-        // Start bubble animations
-        const loops = bubbleAnimations.map((animation, index) => animateBubble(animation, index * 300));
-
-        // Animate bubble opacity out and logo fade-in with scale-up
-        const hideBubblesTimer = setTimeout(() => {
-            Animated.parallel([
-            Animated.timing(bubbleOpacity, {
-             toValue: 0,
-            duration: 1000,
-            useNativeDriver: true,
-            }),
-        Animated.timing(logoOpacity, {
-        toValue: 1,
-        duration: 1200,
-        useNativeDriver: true,
-        }),
-         Animated.spring(logoScale, {
-        toValue: 1,
-        friction: 6,
-        tension: 60,
-        useNativeDriver: true,
-         }),
-    ]).start();
-        }, 2000);
-
-        
-        return () => {
-            clearTimeout(hideBubblesTimer);
-            loops.forEach(loop => loop.stop());
-            bubbleOpacity.stopAnimation();
-            logoOpacity.stopAnimation();
-            logoScale.stopAnimation();
-        };
-    }, [bubbleAnimations, bubbleOpacity, logoScale, logoOpacity]);
+    const [animationFinished, setAnimationFinished] = useState(false);
+    const [artworkFailed, setArtworkFailed] = useState(false);
+    const [destination, setDestination] = useState<(typeof routes)[keyof typeof routes] | null>(null);
 
     useEffect(() => {
         let active = true;
@@ -99,21 +27,16 @@ const SplashScreen: React.FC = () => {
                 controller.abort();
             }, 20_000);
         });
-        let animationTimer: ReturnType<typeof setTimeout> | undefined;
-        const animationDelay = new Promise<void>(resolve => {
-            animationTimer = setTimeout(resolve, attempt === 0 ? 4000 : 0);
-        });
-
         const session = Promise.race([restoreStartupSession(controller.signal), deadline])
             .finally(() => clearTimeout(timeout));
 
-        void Promise.all([session, animationDelay]).then(([result]) => {
+        void session.then(result => {
             if (!active) return;
             if (result === 'retry' || result === 'cancelled') {
                 setShowRetry(true);
                 return;
             }
-            router.replace(routes[result]);
+            setDestination(routes[result]);
         }).catch(() => {
             if (active) setShowRetry(true);
         });
@@ -121,141 +44,78 @@ const SplashScreen: React.FC = () => {
         return () => {
             active = false;
             clearTimeout(timeout);
-            clearTimeout(animationTimer);
             controller.abort();
         };
-    }, [attempt, router]);
+    }, [attempt]);
 
-    // Function to render bubbles
-    const renderBubbles = () => {
-        return bubbleAnimations.map((animation, index) => {
-            const translateY = animation.interpolate({
-                inputRange: [0, 1],
-                outputRange: [height, -200],
-            });
+    useEffect(() => {
+        // Keep startup usable if the local rendering surface fails to report completion.
+        const timeout = setTimeout(() => setAnimationFinished(true), 5000);
+        const finishWebAnimation = (event: MessageEvent) => {
+            if (event.source === webFrame.current?.contentWindow && event.data === 'wevent-splash-finished') {
+                setAnimationFinished(true);
+            }
+        };
+        if (Platform.OS === 'web') window.addEventListener('message', finishWebAnimation);
+        return () => {
+            clearTimeout(timeout);
+            if (Platform.OS === 'web') window.removeEventListener('message', finishWebAnimation);
+        };
+    }, []);
 
-            const translateX = animation.interpolate({
-                inputRange: [0, 1],
-                outputRange: [
-                    Math.random() * width,
-                    Math.random() * width - 100,
-                ],
-            });
-
-            const scale = animation.interpolate({
-                inputRange: [0, 1],
-                outputRange: [1, 2],
-            });
-
-            const bubbleSize = Math.random() * 100 + 80;
-
-            return (
-                <Animated.View
-                    key={index}
-                    style={[
-                        styles.bubble,
-                        {
-                            width: bubbleSize,
-                            height: bubbleSize,
-                            backgroundColor:
-                                index % 3 === 0 ? '#FFDEE9' : index % 2 === 0 ? '#7B2869' : '#C08552', // Alternate colors
-                            transform: [{ translateY }, { translateX }, { scale }],
-                            opacity: bubbleOpacity,
-                        },
-                    ]}
-                />
-            );
-        });
-    };
+    useEffect(() => {
+        if (destination && animationFinished) router.replace(destination);
+    }, [animationFinished, destination, router]);
 
     return (
-        <LinearGradient
-            colors={['#FFDEE9', '#FFFFFF']} // Gradient background
-            style={styles.container}
-        >
-            {/* Logo with scale and fade-in animation */}
-              <Animated.View
-                style={[
-                    styles.logoContainer,
-                    { opacity: logoOpacity, transform: [{ scale: logoScale }] },
-                ]}
-            >
-                <Image
-                    resizeMode="contain"
-                    source={{
-                        uri: 'https://cdn.builder.io/api/v1/image/assets/TEMP/ee8619c3ba7069ac2ac92e880c53f6a08b69c1a800aaf83f5653c512dd5631a5?apiKey=0a92af3bc6e24da3a9ef8b1ae693931a&',
+        <View style={styles.container}>
+            {artworkFailed ? (
+                <View style={styles.fallback}>
+                    <Text style={styles.title}>Wevent</Text>
+                    <Text style={styles.tagline}>Your event, your way.</Text>
+                </View>
+            ) : Platform.OS === 'web' ? (
+                createElement('iframe', {
+                    ref: webFrame,
+                    title: 'Wevent splash screen',
+                    srcDoc: weventSplashDocument,
+                    sandbox: 'allow-scripts',
+                    style: { width: '100%', height: '100%', border: 0, position: 'absolute' },
+                })
+            ) : (
+                <WebView
+                    source={splashSource}
+                    originWhitelist={['*']}
+                    style={styles.artwork}
+                    scrollEnabled={false}
+                    bounces={false}
+                    onMessage={({ nativeEvent }) => {
+                        if (nativeEvent.data === 'wevent-splash-finished') setAnimationFinished(true);
                     }}
-                    style={styles.logoImage}
-                    accessibilityLabel="Company Logo"
+                    onError={() => {
+                        setArtworkFailed(true);
+                        setAnimationFinished(true);
+                    }}
                 />
-
-                <Animated.View style={{
-                marginTop: 25,
-                 opacity: logoOpacity,
-                     }} >
-                {showRetry ? (
-                    <Pressable accessibilityRole="button" onPress={() => {
-                        setShowRetry(false);
-                        setAttempt(value => value + 1);
-                    }} style={{ padding: 12 }}>
-                        <Text style={{ color: '#7B2869', fontWeight: '700' }}>Could not verify session. Try again</Text>
-                    </Pressable>
-                ) : <ActivityIndicator size="large" color="#7B2869" />}
-            </Animated.View>
-            </Animated.View>
-
-            {/* Animated bubbles */}
-            {renderBubbles()}
-        </LinearGradient>
+            )}
+            {showRetry && animationFinished && (
+                <Pressable accessibilityRole="button" style={styles.retry} onPress={() => {
+                    setShowRetry(false);
+                    setAttempt(value => value + 1);
+                }}>
+                    <Text style={styles.retryText}>Could not verify session. Try again</Text>
+                </Pressable>
+            )}
+        </View>
     );
-};
+}
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#ffffff', // Background color
-        overflow: 'hidden', // Hide bubbles outside the screen
-    },
-    bubble: {
-        position: 'absolute',
-        borderRadius: 100, // Perfect circle
-        opacity: 0.5, // Semi-transparent bubbles
-    },
-    logoContainer: {
-        borderRadius: 60,
-        display: 'flex',
-        marginLeft: 'auto',
-        marginRight: 'auto',
-        maxWidth: 480,
-        width: '100%',
-        paddingTop: 150,
-        paddingBottom: 246,
-        flexDirection: 'column',
-        overflow: 'hidden',
-        alignItems: 'center',
-        justifyContent: 'center',
-
-    },
-    logoImage: {
-        position: 'relative',
-        display: 'flex',
-        width: '100%',
-        aspectRatio: 0.87,
-    },
-    title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#7B2869',
-    marginTop: 20,
-    textAlign: 'center',
-    },
-
-    subtitle: {
-    fontSize: 16,
-    color: '#666',
-    marginTop: 8,
-    textAlign: 'center',
-    },
+    container: { flex: 1, backgroundColor: '#50083f' },
+    artwork: { backgroundColor: '#50083f' },
+    fallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    title: { color: '#fff', fontWeight: '800', fontSize: 44 },
+    tagline: { color: '#ffdc72', marginTop: 10 },
+    retry: { position: 'absolute', bottom: 48, alignSelf: 'center', padding: 14 },
+    retryText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
 });
-
-export default SplashScreen;
