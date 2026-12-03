@@ -106,7 +106,7 @@ function show(index, direction = 1, start = -direction * swingLimit(), immediate
   question.textContent = content.question; answer.textContent = content.answer;
   $('.copy h2').textContent = content.title; $('.copy p').textContent = content.body;
   dots.forEach((dot, i) => i === step ? dot.setAttribute('aria-current','step') : dot.removeAttribute('aria-current'));
-  next.textContent = step === steps.length - 1 ? 'Get started ↗' : 'Next →';
+  next.textContent = step === steps.length - 1 ? 'Get started' : 'Next →';
   paint(start);
   if (!motion.matches) {
     if (immediate) swing();
