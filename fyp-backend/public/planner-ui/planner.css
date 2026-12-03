@@ -14,7 +14,7 @@ main{max-width:460px;padding:24px 18px 30px}
 h1{font-size:29px;letter-spacing:-1px}
 header{gap:11px}
 header img{width:42px;height:42px;border-radius:13px}
-.event-picker,.section-heading,.tile-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.event-picker,.section-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .event-picker{margin-bottom:16px;padding:12px 14px;border-radius:16px;background:#efdfeb}
 .event-picker label{flex:1;min-width:0;font-size:.75rem;color:var(--muted)}
 .event-picker select{background:transparent;border:0;padding:4px 0;color:#30162b;font-weight:750}
@@ -22,7 +22,6 @@ header img{width:42px;height:42px;border-radius:13px}
 .tile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
 .tile{display:grid;align-content:start;gap:7px;min-height:115px;padding:13px;text-align:left;border-radius:17px;color:#30162b}
 .tile strong{font-size:15px}.tile small{font-size:13px;font-weight:400}
-.tile-top{color:#780c60}
 .glyph{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#f2e0ed;color:#780c60}
 .glyph svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .tile:nth-child(2) .glyph,.tile:nth-child(5) .glyph{background:#f9eac7;color:#734f10}
@@ -44,3 +43,6 @@ summary{cursor:pointer;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
 .chips button{min-height:35px;padding:6px 10px}
 .chips button[aria-pressed=true]{background:#780c60;color:#fff;border-color:#780c60}
+.form-actions{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.event-picker small{flex:0 1 auto;max-width:49%}
+.event-total{display:block}

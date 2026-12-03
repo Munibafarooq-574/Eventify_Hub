@@ -65,9 +65,18 @@
   }
   const data = form => Object.fromEntries(new FormData(form));
   const amount = (name,label,value = 0) => input(name,label,{ type:'number', min:0, max:1e9, step:'.01', value, required:true });
-  function form(fields, submit, label = 'Save') {
+  function displayTime(value = '') {
+    const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(value.trim());
+    if (!match) return value;
+    const hour = Number(match[1]);
+    return (hour % 12 || 12) + ':' + match[2] + ' ' + (match[3]?.toUpperCase() || (hour >= 12 ? 'PM' : 'AM'));
+  }
+  function eventData(values) {
+    return { ...values, totalGuests:values.totalGuests === '' ? null : Number(values.totalGuests) };
+  }
+  function form(fields, submit, label = 'Save', cancel) {
     const node = el('form', { class:'stack', onsubmit:event => { event.preventDefault(); void action(() => submit(data(node),node)); } },
-      el('div',{ class:'grid' },fields),el('div',{},el('button',{ class:'primary', type:'submit' },label)));
+      el('div',{ class:'grid' },fields),el('div',{ class:cancel ? 'form-actions' : undefined },el('button',{ class:'primary', type:'submit' },label),cancel));
     return node;
   }
   function table(headers, rows, extra = '') {
@@ -136,22 +145,24 @@
     return el('div',{class:'event-picker'},
       select('activeEvent','Current event', [['','Select an event'],...eventOptions.map(item=>[item.id,item.name])],
         plan?._id || '',event=>{ const key=event.target.value; event.target.value=plan?._id||''; void action(()=>chooseEvent(key)); }),
-      plan?.event.date ? el('small',{},plan.event.date) : null);
+      plan ? el('small',{},[plan.event.date,displayTime(plan.event.time)].filter(Boolean).join(' · '),
+        plan.event.totalGuests != null ? el('span',{class:'event-total'},'Total guests: '+plan.event.totalGuests) : null) : null);
   }
   function createPanel() {
     return panel(section('Create an event plan'),form(eventInputs({currency:'PKR'}),async values=>{
-      const created=await request('','POST',values);
+      const created=await request('','POST',eventData(values));
       creating=false;
       await load(created._id);
       await list();
-    },'Create plan'),button('Cancel',()=>{creating=false;render();}));
+    },'Create plan',button('Cancel',()=>{creating=false;render();})));
   }
   function eventInputs(event, locked = false) {
     return [
       input('name','Event name',{ value:event.name, maxlength:120, required:true }),
       input('date','Date',{ type:'date',value:event.date }),
-      input('time','Time',{ type:'time',value:/^\d\d:\d\d$/.test(event.time || '') ? event.time : undefined }),
+      input('time','Time',{ value:displayTime(event.time),placeholder:'2:00 PM',maxlength:12 }),
       input('venue','Venue',{ value:event.venue,maxlength:200 }),
+      input('totalGuests','Total guests',{ type:'number',min:0,step:1,value:event.totalGuests }),
       locked ? input('currency','Currency',{ value:event.currency,readonly:true }) : select('currency','Currency',['PKR','USD'],event.currency),
     ];
   }
@@ -165,7 +176,7 @@
       title.textContent = 'Planner';
       content.replaceChildren(eventPicker(),
         el('div',{class:'tile-grid'},tiles.map(([key,label,subtitle,path])=>button(
-          [el('span',{class:'tile-top'},tileIcon(path),el('span',{'aria-hidden':'true'},'↗')),
+          [tileIcon(path),
             el('strong',{},label),el('small',{},subtitle)],
           ()=>{
             notice('');tab=key;render();window.scrollTo(0,0);
@@ -330,7 +341,7 @@
       type: ur ? urdu[card.template] : card.template,
       name: event.name,
       text: [guest && (ur ? 'برائے ' : 'For ') + guest, card.host && (ur ? 'میزبان: ' : 'Hosted by ') + card.host,
-        [event.date,event.time].filter(Boolean).join(' · '),event.venue,card.message].filter(Boolean),
+        [event.date,displayTime(event.time)].filter(Boolean).join(' · '),event.venue,card.message].filter(Boolean),
     };
   }
   function cardPreview(event, card, guest) {
@@ -388,7 +399,7 @@
         await save({card:{host,template,language,color,font,message,photo}});
       },'Save card')),
       el('details',{class:'panel'},el('summary',{},'Event details'),
-        form(eventInputs(event,Boolean(plan.orderId)),values=>save({event:values}))),
+        form(eventInputs(event,Boolean(plan.orderId)),values=>save({event:eventData(values)}))),
       panel(section('Personalized invitations'),info('Each guest gets a unique RSVP link. Only the guest name and card details are visible through it.'),
         plan.guests.length?toolbar(
           button('Generate all links',()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))),

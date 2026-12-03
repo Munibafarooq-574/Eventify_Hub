@@ -18,7 +18,7 @@ type User = { id: string; role: string };
 type Guest = { id: string; name: string; phone: string; email: string; group: Group; status: Status; notes: string; invite?: string };
 type Expense = { id: string; category: Category; vendor: string; estimate: number; actual: number; paid: number; due: string; remind: boolean; remindedFor?: string };
 type Task = { id: string; title: string; date: string; done: boolean };
-type Event = { name: string; date: string; time: string; venue: string; currency: 'PKR' | 'USD' };
+type Event = { name: string; date: string; time: string; venue: string; totalGuests?: number; currency: 'PKR' | 'USD' };
 type Card = { host: string; template: Template; language: 'en' | 'ur'; color: string; font: 'serif' | 'sans-serif'; photo: string; message: string };
 type Planner = {
   _id: Types.ObjectId; owner: string; revision: number; orderId?: string;
@@ -54,6 +54,25 @@ const dateOnly = (v: unknown) => {
   }
   return value;
 };
+function eventTime(value: unknown) {
+  const time = text(value, 30);
+  if (!time) return '';
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(time);
+  if (!match) throw new BadRequestException('Enter a valid event time, such as 2:00 PM');
+  const hours = Number(match[1]), minutes = Number(match[2]), period = match[3]?.toUpperCase();
+  if (minutes > 59 || (period ? hours < 1 || hours > 12 : hours > 23)) {
+    throw new BadRequestException('Enter a valid event time, such as 2:00 PM');
+  }
+  const hour = period ? hours % 12 + (period === 'PM' ? 12 : 0) : hours;
+  return String(hour).padStart(2, '0') + ':' + match[2];
+}
+function totalGuests(value: unknown) {
+  if (value == null || value === '') return undefined;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new BadRequestException('Total guests must be a non-negative whole number');
+  }
+  return value;
+}
 const choice = <T extends string>(v: unknown, choices: readonly T[]): T => {
   if (!choices.includes(v as T)) throw new BadRequestException('Invalid selection');
   return v as T;
@@ -96,7 +115,7 @@ export class PlannerService {
       if (!Types.ObjectId.isValid(orderId)) throw new BadRequestException('Invalid event ID');
       const order = await this.orders.findOne({ _id: orderId, organizerId: owner }).lean();
       if (!order) throw new NotFoundException('Event not found');
-      event = { name: order.eventName, date: order.eventDate.toISOString().slice(0, 10), time: order.eventTime, venue: order.eventAddress, currency: order.currency || 'PKR' };
+      event = { name: order.eventName, date: order.eventDate.toISOString().slice(0, 10), time: order.eventTime, venue: order.eventAddress, totalGuests: order.guests, currency: order.currency || 'PKR' };
     } else {
       event = this.event(input);
     }
@@ -115,7 +134,13 @@ export class PlannerService {
   }
 
   private event(input: Row): Event {
-    return { name: required(input.name, 120, 'Event name'), date: dateOnly(input.date), time: text(input.time, 30), venue: text(input.venue, 200), currency: choice(input.currency, ['PKR', 'USD'] as const) };
+    const guestTotal = totalGuests(input.totalGuests);
+    return {
+      name: required(input.name, 120, 'Event name'), date: dateOnly(input.date),
+      time: eventTime(input.time), venue: text(input.venue, 200),
+      currency: choice(input.currency, ['PKR', 'USD'] as const),
+      ...(guestTotal !== undefined && { totalGuests: guestTotal }),
+    };
   }
 
   private guests(value: unknown, previous: Guest[]) {
@@ -132,7 +157,11 @@ export class PlannerService {
     const input = record(body), planner = await this.get(user, plannerId);
     const updates: Partial<Planner> = {};
     if ('event' in input) {
-      updates.event = this.event(record(input.event));
+      const event = record(input.event);
+      updates.event = this.event(event);
+      if (!('totalGuests' in event) && planner.event.totalGuests !== undefined) {
+        updates.event.totalGuests = planner.event.totalGuests;
+      }
       if (planner.orderId) updates.event.currency = planner.event.currency;
     }
     if ('guests' in input) updates.guests = this.guests(input.guests, planner.guests);
@@ -221,7 +250,8 @@ export class PlannerService {
     } else planner = await this.planners.findOne(filter).lean();
     const guest = planner?.guests.find(row => row.invite === key);
     if (!guest || !planner) throw new NotFoundException('Invitation not found');
-    return { event: planner.event, card: planner.card, guest: guest.name, status: guest.status };
+    const { name, date, time, venue, currency } = planner.event;
+    return { event: { name, date, time, venue, currency }, card: planner.card, guest: guest.name, status: guest.status };
   }
 
   @Cron('*/15 * * * *')

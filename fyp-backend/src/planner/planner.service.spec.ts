@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { PlannerService } from './planner.service';
 jest.mock('@nestjs/schedule', () => ({ Cron: () => () => undefined }));
@@ -9,11 +9,12 @@ const viewer = 'v'.repeat(32), editor = 'e'.repeat(32), invite = 'i'.repeat(32);
 const guest = { id: 'guest-1234', name: 'Sara', email: 'sara@example.com', phone: '03001234567', group: 'Family', status: 'Pending', notes: 'Private note', invite };
 const plan = {
   _id: plannerId, owner: owner.id, revision: 3, share: { viewer, editor }, guests: [guest], expenses: [],
-  event: { name: 'Birthday', date: '2027-02-20', currency: 'PKR' }, card: { template: 'Birthday' },
+  event: { name: 'Birthday', date: '2027-02-20', time: '', venue: '', currency: 'PKR' }, card: { template: 'Birthday' },
 };
 
 function fixture(result: unknown = plan) {
   const model = {
+    create: jest.fn(async data => ({ toObject: () => data })),
     findOne: jest.fn(() => ({ lean: async () => result })),
     findOneAndUpdate: jest.fn(() => ({ lean: async () => result })),
   };
@@ -56,5 +57,65 @@ describe('Event Planner permissions and RSVP', () => {
       { 'guests.invite': invite }, { $set: { 'guests.$.status': 'Confirmed' }, $inc: { revision: 1 } }, { new: true },
     );
     expect(result).toEqual({ guest: 'Sara', event: plan.event, card: plan.card, status: 'Confirmed' });
+  });
+});
+
+describe('Planner event details', () => {
+  const event = { ...plan.event, time: '2:30 PM', totalGuests: 45 };
+
+  it.each([['2:30 PM', '14:30'], ['12:00 am', '00:00'], ['12:00 PM', '12:00'], ['14:30', '14:30']])(
+    'stores %s as %s and saves the planned guest total',
+    async (time, expected) => {
+      const { model, service } = fixture();
+      await service.create(owner, { ...event, time });
+      expect(model.create).toHaveBeenCalledWith(expect.objectContaining({
+        event: { ...event, time: expected },
+      }));
+    },
+  );
+
+  it.each([-1, 2.5, '45'])('rejects invalid guest total %s', async totalGuests => {
+    const { service } = fixture();
+    await expect(service.create(owner, { ...event, totalGuests })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it.each(['25:00', '13:00 PM', '2:99 PM'])('rejects invalid time %s', async time => {
+    const { service } = fixture();
+    await expect(service.create(owner, { ...event, time })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('keeps the total when an older client omits it from an update', async () => {
+    const { model, service } = fixture({ ...plan, event: { ...plan.event, totalGuests: 45 } });
+    await service.save(owner, plannerId.toString(), { revision: 3, event: { ...plan.event, time: '2:30 PM' } });
+    expect(model.findOneAndUpdate.mock.calls[0]).toEqual([
+      { _id: plannerId, owner: owner.id, revision: 3 },
+      { $set: { event: { ...event, time: '14:30' } }, $inc: { revision: 1 } },
+      { new: true },
+    ]);
+  });
+
+  it('prefills the guest total when creating a plan from a booking', async () => {
+    const orderId = new Types.ObjectId();
+    const { model } = fixture();
+    const orders = {
+      findOne: jest.fn(() => ({ lean: async () => ({
+        eventName: 'Reception', eventDate: new Date('2027-02-20'), eventTime: '14:30',
+        eventAddress: 'Venue', currency: 'PKR', guests: 80,
+      }) })),
+    };
+    const service = new PlannerService(model as never, orders as never, {} as never);
+    await service.create(owner, { orderId: String(orderId) });
+    expect(orders.findOne).toHaveBeenCalledWith({ _id: String(orderId), organizerId: owner.id });
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+      { owner: owner.id, orderId: String(orderId) },
+      { $setOnInsert: expect.objectContaining({ event: expect.objectContaining({ totalGuests: 80 }) }) },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  });
+
+  it('keeps the planned total private on an invitation link', async () => {
+    const { service } = fixture({ ...plan, event });
+    const result = await service.rsvp(invite);
+    expect(result.event).not.toHaveProperty('totalGuests');
   });
 });
