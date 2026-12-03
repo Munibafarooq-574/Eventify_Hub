@@ -7,3 +7,40 @@ label{display:grid;gap:4px;font-size:.88rem;font-weight:650}input,select,textare
 .invite-card{border-radius:16px;text-align:center;padding:26px 16px;border:2px solid var(--card);background:#fff9ef;overflow-wrap:anywhere}.invite-card img{max-width:100%;max-height:195px;border-radius:10px;margin-bottom:10px}.invite-card h2{margin:8px auto;font-size:1.55rem;color:var(--card)}.invite-card p{margin:5px 0}.card-details{white-space:pre-line}.list-row{padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px}.list-row label{display:flex;align-items:center}.list-row input{width:auto}.list-row button{flex:none}
 @media(max-width:480px){.guest-table{min-width:620px}.expense-table{min-width:590px}}
 @media print{body{background:#fff}.no-print,button,input,select,textarea,#status{display:none!important}main{padding:0}.table-scroll{overflow:visible}table{min-width:0!important}.panel{border:0}}
+
+/* Client Planner mirrors the mobile prototype. The app owns the bottom dock. */
+:root{background:#fdf5f9;color:#30162b;--border:#ebdce7;--muted:#705868}
+main{max-width:460px;padding:24px 18px 30px}
+h1{font-size:29px;letter-spacing:-1px}
+header{gap:11px}
+header img{width:42px;height:42px;border-radius:13px}
+.event-picker,.section-heading,.tile-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.event-picker{margin-bottom:16px;padding:12px 14px;border-radius:16px;background:#efdfeb}
+.event-picker label{flex:1;min-width:0;font-size:.75rem;color:var(--muted)}
+.event-picker select{background:transparent;border:0;padding:4px 0;color:#30162b;font-weight:750}
+.event-picker small{flex:none;text-align:right}
+.tile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.tile{display:grid;align-content:start;gap:7px;min-height:115px;padding:13px;text-align:left;border-radius:17px;color:#30162b}
+.tile strong{font-size:15px}.tile small{font-size:13px;font-weight:400}
+.tile-top{color:#780c60}
+.glyph{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#f2e0ed;color:#780c60}
+.glyph svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tile:nth-child(2) .glyph,.tile:nth-child(5) .glyph{background:#f9eac7;color:#734f10}
+.tile:nth-child(3) .glyph{background:#e4eee2;color:#305d42}
+.panel{border-radius:17px}
+.toolbar .back,button{font-size:13px}
+button:not(.primary):not(.tile):not(.text-button){background:#f2e3ef;color:#702254}
+.section-heading h2{margin:0}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stat{text-align:center;padding:9px 4px;background:#f1e3ee;overflow-wrap:anywhere}
+.stat small{font-size:11px}.stat strong{font-size:16px}
+.guest-table{table-layout:fixed;min-width:0;font-size:12px}
+.guest-table th{white-space:normal;background:white}.guest-table small,.list-row small{display:block}
+.guest-table .text-button{border:0;background:none;min-height:auto;padding:0;text-align:left;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:4px 6px;border-radius:20px;background:#f5e7ca;color:#624617;font-size:11px}
+.badge.confirmed{background:#e4eee2;color:#30583c}.badge.declined{background:#f5e0e4;color:#82334a}
+.list-row label.done span{text-decoration:line-through;color:var(--muted)}
+summary{cursor:pointer;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.chips button{min-height:35px;padding:6px 10px}
+.chips button[aria-pressed=true]{background:#780c60;color:#fff;border-color:#780c60}

@@ -9,8 +9,26 @@
   const params = new URLSearchParams(location.hash.slice(1));
   const shareId = params.get('list'), inviteKey = params.get('invite'), linkKey = params.get('key');
   const shared = Boolean(shareId && linkKey);
-  let token = '', plan = null, tab = 'Guests', busy = false, guestEdit = null, expenseEdit = null;
+  let token = '', plan = null, tab = 'Home', busy = false, guestEdit = null, expenseEdit = null;
   let guestQuery = '', guestGroup = '', guestStatus = '', initialised = false;
+
+  let eventOptions = [], creating = false, taskEdit = null, selectedGuest = '', taskFilter = 'All';
+  const tiles = [
+    ['Guests','Guest List','Guests & RSVPs','M4 20v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3m1-8a4 4 0 0 1 4 4m-7-9a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'],
+    ['Invitations','Invitation Cards','Design your invite','M3 5h18v14H3Zm0 1 9 7 9-7'],
+    ['Vendors','Vendors','Browse by service','M3 10h18l-2-5H5Zm2 0v10h14V10m-9 10v-6h4v6'],
+    ['Budget','Budget','Spending & payments','M3 5h18v14H3Zm18 5h-6v4h6m-4-2h.01'],
+    ['Checklist','Checklist','Tasks & due dates','M6 4h12v17H6Zm3 0V2h6v2m-6 8 2 2 4-4'],
+  ];
+  function tileIcon(path) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const shape = document.createElementNS(svg.namespaceURI,'path');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    shape.setAttribute('d',path);
+    svg.append(shape);
+    return el('span',{class:'glyph'},svg);
+  }
 
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
@@ -83,32 +101,50 @@
   }
   async function load(id) {
     plan = await (shared ? request('/shared/' + shareId,'GET',undefined,linkKey) : request('/owned/' + id));
-    guestEdit = null; expenseEdit = null;
+    guestEdit = null; expenseEdit = null; taskEdit = null;
     render();
   }
   async function save(update, message = 'Saved.') {
     const payload = { revision:plan.revision, ...update };
     const outcome = shared ? await request('/shared/' + shareId,'PATCH',payload,linkKey) : await request('/owned/' + plan._id,'PATCH',payload);
-    plan = outcome; guestEdit = null; expenseEdit = null;
+    plan = outcome;
+    const option = eventOptions.find(item=>item.id===plan._id);
+    if(option) option.name=plan.event.name;
+    guestEdit = null; expenseEdit = null; taskEdit = null;
     render(); notice(message);
   }
   async function list() {
     const { plans, orders } = await request('');
-    title.textContent = 'Event Planner';
-    const owned = new Set(plans.map(item => item.orderId));
-    const open = item => button(item.event.name,() => action(() => load(item._id)));
-    const orderButtons = orders.filter(item => !owned.has(item._id)).map(order => button(order.eventName,() => action(async () => {
-      const created = await request('', 'POST', { orderId:order._id });
-      tab = 'Guests'; await load(created._id);
-    })));
-    content.replaceChildren(...[
-      panel(section('Your event plans'), plans.length ? toolbar(plans.map(open)) : info('Create a plan or start from an event you booked.')),
-      orderButtons.length ? panel(section('Start from a booking'),toolbar(orderButtons)) : null,
-      panel(section('Create an event plan'),form(eventInputs({ currency:'PKR' }),async values => {
-        const created = await request('', 'POST', values);
-        tab = 'Guests'; await load(created._id);
-      },'Create plan')),
-    ].filter(Boolean));
+    const booked = new Set(plans.map(item=>item.orderId));
+    eventOptions = [
+      ...plans.map(item=>({ id:item._id, name:item.event.name })),
+      ...orders.filter(item=>!booked.has(item._id)).map(item=>({ id:item._id, name:item.eventName, booking:true })),
+    ];
+    if (!plan && plans.length) await load(plans[0]._id);
+    else render();
+  }
+  async function chooseEvent(key) {
+    const option = eventOptions.find(item=>item.id===key);
+    if (!option) return;
+    guestQuery = ''; guestGroup = ''; guestStatus = ''; selectedGuest = ''; taskFilter = 'All';
+    if (!option.booking) return load(option.id);
+    const created = await request('','POST',{orderId:option.id});
+    await load(created._id);
+    await list();
+  }
+  function eventPicker() {
+    return el('div',{class:'event-picker'},
+      select('activeEvent','Current event', [['','Select an event'],...eventOptions.map(item=>[item.id,item.name])],
+        plan?._id || '',event=>{ const key=event.target.value; event.target.value=plan?._id||''; void action(()=>chooseEvent(key)); }),
+      plan?.event.date ? el('small',{},plan.event.date) : null);
+  }
+  function createPanel() {
+    return panel(section('Create an event plan'),form(eventInputs({currency:'PKR'}),async values=>{
+      const created=await request('','POST',values);
+      creating=false;
+      await load(created._id);
+      await list();
+    },'Create plan'),button('Cancel',()=>{creating=false;render();}));
   }
   function eventInputs(event, locked = false) {
     return [
@@ -125,14 +161,31 @@
       content.replaceChildren(panel(section('Guest List'), info(plan.role === 'editor' ? 'Editor access' : 'View-only access'), guestView(plan.role === 'editor')));
       return;
     }
-    title.textContent = plan.event.name;
-    const tabs = ['Guests','Budget','Invitations','Checklist'];
+    if (tab === 'Home') {
+      title.textContent = 'Planner';
+      content.replaceChildren(eventPicker(),
+        el('div',{class:'tile-grid'},tiles.map(([key,label,subtitle,path])=>button(
+          [el('span',{class:'tile-top'},tileIcon(path),el('span',{'aria-hidden':'true'},'↗')),
+            el('strong',{},label),el('small',{},subtitle)],
+          ()=>{
+            notice('');tab=key;render();window.scrollTo(0,0);
+            if(key==='Guests' && plan) void action(()=>load(plan._id));
+          },{class:'tile'}))),
+        creating ? createPanel() : toolbar(button('New event plan',()=>{creating=true;render();})));
+      return;
+    }
+    title.textContent = tiles.find(([key])=>key===tab)[1];
+    const views = {Guests:()=>guestView(true), Budget:budgetView, Invitations:inviteView, Checklist:checklistView, Vendors:vendorView};
     content.replaceChildren(
-      toolbar(button('All events',() => action(list)),button('Reload',() => action(() => load(plan._id)))),
-      el('nav',{ class:'tabs',role:'tablist','aria-label':'Planner' },tabs.map(item=>button(item,() => { tab=item;render(); },{ role:'tab','aria-selected':item === tab ? 'true':'false' }))),
-      el('section',{ role:'tabpanel','aria-label':tab },
-        tab === 'Guests' ? guestView(true) : tab === 'Budget' ? budgetView() : tab === 'Invitations' ? inviteView() : checklistView()),
+      toolbar(button('← Planner',()=>{tab='Home';creating=false;notice('');render();window.scrollTo(0,0);},{class:'back'})),
+      eventPicker(),
+      tab==='Vendors' || plan ? views[tab]() : panel(info('Select an event to get started.'),
+        creating ? createPanel() : button('New event plan',()=>{creating=true;render();})),
     );
+  }
+  function vendorView() {
+    return panel(section('Find vendors'),info('Browse caterers, decorators, photographers and other event vendors.'),
+      button('Browse vendors',()=>send({type:'vendors'}),{class:'primary'}));
   }
   function stats(values) {
     return el('div',{ class:'stats' },values.map(([label,value])=>el('div',{ class:'stat' },el('strong',{},String(value)),el('small',{},label))));
@@ -145,13 +198,24 @@
       const find = guestQuery.toLocaleLowerCase().trim();
       const entries = plan.guests.filter(g => (!guestGroup || g.group === guestGroup) && (!guestStatus || g.status === guestStatus) &&
         (!find || [g.name,g.phone,g.email].some(value => value.toLocaleLowerCase().includes(find))));
-      results.replaceChildren(...(entries.length ? [table([...columns,...(writable ? ['Actions'] : [])], rows(entries).map((row,i)=>writable ? [...row,
-        toolbar(button('Edit',()=>{guestEdit=entries[i];render();}),button('Delete',()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>save({guests:plan.guests.filter(g=>g.id!==entries[i].id)}));},{ class:'danger' }))] : row),'guest-table')] : [info('No guests match the current filters.')]));
+      results.replaceChildren(entries.length ? table(['Guest','Contact','RSVP'],entries.map(g=>[
+        el('div',{},writable ? button(g.name,()=>{guestEdit=g;render();},{class:'text-button'}) : el('strong',{},g.name),
+          el('small',{},g.group)),
+        el('div',{},g.phone || g.email || '—',!writable && g.phone && g.email ? el('small',{},g.email) : null,
+          !writable && g.notes ? el('small',{},g.notes) : null),
+        el('span',{class:'badge '+g.status.toLowerCase()},g.status),
+      ]),'guest-table') : info('No guests match the current filters.'));
+
     };
-    const controls = el('div',{class:'grid'},
-      input('search','Search guests',{ type:'search',value:guestQuery,oninput:event=>{guestQuery=event.target.value;filter();} }),
-      select('filterGroup','Group / Side',[['','All groups'],...groups],guestGroup,event=>{guestGroup=event.target.value;filter();}),
-      select('filterStatus','RSVP',[['','All statuses'],...rsvps],guestStatus,event=>{guestStatus=event.target.value;filter();}));
+    const controls = el('div',{},
+      input('search','Search guests',{type:'search',value:guestQuery,placeholder:'Name, phone or email',oninput:event=>{guestQuery=event.target.value;filter();}}),
+      el('div',{class:'chips',role:'group','aria-label':'Filter by RSVP'},['',...rsvps].map(state=>
+        button(state||'All',event=>{
+          guestStatus=state;
+          event.currentTarget.parentElement.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===event.currentTarget)));
+          filter();
+        },{'aria-pressed':String(state===guestStatus)}))),
+      select('filterGroup','Group / Side',[['','All groups'],...groups],guestGroup,event=>{guestGroup=event.target.value;filter();}));
     const exportButtons=toolbar(
       button('Export Excel',()=>action(()=>download(plannerWorkbook.excel([columns,...rows(plan.guests)]),'guest-list.xlsx'))),
       button('Export PDF',()=>action(()=>pdf('Guest List', table(columns,rows(plan.guests)).outerHTML))),
@@ -165,7 +229,9 @@
       select('status','RSVP status',rsvps,editor.status || 'Pending'),
       input('notes','Notes (optional)',{type:'textarea',value:editor.notes,maxlength:500}),
     ],values=>save({guests:editor.id ? plan.guests.map(g=>g.id===editor.id ? {id:g.id,...values}:g) : [...plan.guests,{id:id(),...values}]})),
-      button('Cancel',()=>{guestEdit=null;render();})) : null;
+      toolbar(button('Cancel',()=>{guestEdit=null;render();}),editor.id ? button('Remove',()=>{
+        if(confirm('Remove this guest and revoke their invitation?')) void action(()=>save({guests:plan.guests.filter(g=>g.id!==editor.id)}));
+      },{class:'danger'}) : null)) : null;
     const importer = el('label',{},'Import Excel (.xlsx) or CSV',el('input',{type:'file',accept:'.xlsx,.csv,.tsv',onchange:event=>{
       const file=event.target.files[0]; if(!file)return;
       void action(async()=>{
@@ -189,9 +255,10 @@
     }}));
     filter();
     return el('div',{},
-      stats([['Invited',plan.guests.length],...rsvps.map(state=>[state,plan.guests.filter(g=>g.status===state).length])]),
-      panel(controls,writable ? toolbar(button('Add guest',()=>{guestEdit={};render();},{class:'primary'}),importer):null,results,exportButtons),
-      editForm,
+      stats([['Invited',plan.guests.length],...['Confirmed','Pending'].map(state=>[state,plan.guests.filter(g=>g.status===state).length])]),
+      el('div',{class:'section-heading'},section('Guests'),writable ? button('+ Add guest',()=>{guestEdit={};render();},{class:'primary'}):null),
+      editForm, controls, panel(results), toolbar(writable ? importer : null, exportButtons,
+        !shared ? button('Refresh RSVPs',()=>action(()=>load(plan._id))) : null),
       !shared ? shareView() : null,
     );
   }
@@ -230,11 +297,14 @@
       })),form([select('category','Category',categories,categories[0]),amount('limit','Limit (0 removes it)')],values=>
         save({limits:{...plan.limits,[values.category]:Number(values.limit)}}),'Save category limit')),
       panel(section('Vendor payments'),toolbar(button('Add expense',()=>{expenseEdit={};render();},{class:'primary'})),
-        expenses.length?table(['Category','Vendor','Estimated','Actual','Paid','Remaining','Due date','Actions'],expenses.map(row=>[
-          row.category,row.vendor,format(row.estimate),format(row.actual),format(row.paid),format(row.actual-row.paid),
-          row.due+(row.remind&&row.due?' · reminder on':''),
-          toolbar(button('Edit',()=>{expenseEdit=row;render();}),button('Delete',()=>{if(confirm('Remove this expense?'))void action(()=>save({expenses:expenses.filter(item=>item.id!==row.id)}));},{class:'danger'}))
-        ]),'expense-table'):info('Add an expense to track advances, balances and due dates.')),
+        expenses.length?expenses.map(row=>panel(
+          el('div',{class:'section-heading'},section(row.category),button('Edit',()=>{expenseEdit=row;render();})),
+          info([row.vendor,row.due ? 'Due '+row.due : '',row.remind && row.due ? 'Reminder on' : ''].filter(Boolean).join(' · ')),
+          el('div',{class:'list-row'},el('small',{},'Estimated '+format(row.estimate)),el('small',{},'Actual '+format(row.actual))),
+          el('div',{class:'list-row'},el('small',{},'Paid '+format(row.paid)),el('small',{},'Remaining '+format(row.actual-row.paid))),
+          row.actual>row.estimate ? el('p',{class:'warning'},format(row.actual-row.estimate)+' above estimate') : null,
+        )):info('Add an expense to track advances, balances and due dates.')),
+
       editor?panel(section(editor.id?'Edit expense':'Add expense'),form([
         select('category','Category',categories,editor.category || categories[0]),
         input('vendor','Vendor',{value:editor.vendor,maxlength:120}),
@@ -244,7 +314,9 @@
       ],values=>{
         const entry={...values,id:editor.id||id(),estimate:Number(values.estimate),actual:Number(values.actual),paid:Number(values.paid),remind:values.remind==='on'};
         return save({expenses:editor.id?expenses.map(row=>row.id===editor.id?entry:row):[...expenses,entry]});
-      }),button('Cancel',()=>{expenseEdit=null;render();})):null,
+      }),toolbar(button('Cancel',()=>{expenseEdit=null;render();}),editor.id ? button('Remove',()=>{
+        if(confirm('Remove this expense?')) void action(()=>save({expenses:expenses.filter(item=>item.id!==editor.id)}));
+      },{class:'danger'}) : null)):null,
     );
   }
   const urdu = {
@@ -284,6 +356,7 @@
   function inviteView() {
     const card=plan.card, event=plan.event;
     const invites=plan.guests.filter(g=>g.invite);
+    const guest=plan.guests.find(g=>g.id===selectedGuest);
     const formFields=[
       input('host','Host name',{value:card.host,maxlength:100}),
       select('template','Template',templates,card.template,e=>{
@@ -297,17 +370,25 @@
       input('removePhoto','Remove current photo',{type:'checkbox'}),
     ];
     return el('div',{},
-      panel(section('Event details'),form(eventInputs(event,Boolean(plan.orderId)),values=>save({event:values}))),
+      panel(section('Card preview'),cardPreview(event,card,guest?.name),
+        select('previewGuest','Personalize for a guest',[['','General invitation'],...plan.guests.map(item=>[item.id,item.name])],
+          guest?.id || '',e=>{selectedGuest=e.target.value;render();}),
+        toolbar(guest ? button('Get guest RSVP link',()=>action(async()=>{
+          const item=guest.invite?guest:(await generateInvites([guest.id])).guests.find(g=>g.id===guest.id);
+          await shareLink(event.name,invitationUrl(item));
+        }),{class:'primary'}):null,
+          button('Download image',()=>action(async()=>download(await cardImage(event,card,guest?.name),'invitation.png'))),
+          button('Download PDF',()=>action(()=>pdf('Invitation',cardPreview(event,card,guest?.name).outerHTML))),
+          button('Share on WhatsApp',()=>action(async()=>download(await cardImage(event,card,guest?.name),'invitation.png',true))))),
+
       panel(section('Invitation design'),form(formFields,async(values,formNode)=>{
         const file=formNode.elements.photo.files[0];
         const photo=file?await readPhoto(file):values.removePhoto?'':card.photo;
         const {host,template,language,color,font,message}=values;
         await save({card:{host,template,language,color,font,message,photo}});
       },'Save card')),
-      panel(section('Card preview'),cardPreview(event,card),
-        toolbar(button('Download image',()=>action(async()=>download(await cardImage(event,card),'invitation.png'))),
-          button('Download PDF',()=>action(()=>pdf('Invitation',cardPreview(event,card).outerHTML))),
-          button('Share on WhatsApp',()=>action(async()=>download(await cardImage(event,card),'invitation.png',true))))),
+      el('details',{class:'panel'},el('summary',{},'Event details'),
+        form(eventInputs(event,Boolean(plan.orderId)),values=>save({event:values}))),
       panel(section('Personalized invitations'),info('Each guest gets a unique RSVP link. Only the guest name and card details are visible through it.'),
         plan.guests.length?toolbar(
           button('Generate all links',()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))),
@@ -336,17 +417,26 @@
   }
   function checklistView() {
     const ordered=[...plan.tasks].sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+    const done=ordered.filter(task=>task.done).length;
+    const visible=ordered.filter(task=>taskFilter==='All'||task.done===(taskFilter==='Done'));
+    const editor=taskEdit;
     return el('div',{},
-      panel(section('Event checklist'),form([
-        input('title','Task',{maxlength:120,required:true}),input('date','Due date',{type:'date'}),
-      ],values=>save({tasks:[...plan.tasks,{...values,id:id(),done:false}]}),'Add task'),
-        ordered.length?ordered.map(task=>el('div',{class:'list-row'},
-          el('label',{},el('input',{type:'checkbox',checked:task.done,onchange:e=>void action(()=>save({tasks:plan.tasks.map(item=>item.id===task.id?{...item,done:e.target.checked}:item)}))}),
-            el('span',{},task.title,task.date?el('small',{},' · '+task.date):null)),
-          button('Remove',()=>action(()=>save({tasks:plan.tasks.filter(item=>item.id!==task.id)})),{class:'danger'}))):info('Add a task to start your timeline.'),
-      ),
-      panel(section('Vendor directory'),info('Explore caterers, decorators, photographers and other event vendors.'),
-        button('Browse vendors',()=>send({type:'vendors'}),{class:'primary'})),
+      el('div',{class:'section-heading'},section(done+' of '+ordered.length+' completed'),
+        button('+ Add task',()=>{taskEdit={};render();},{class:'primary'})),
+      el('progress',{value:done,max:ordered.length||1,'aria-label':'Checklist progress'}),
+      editor ? panel(section(editor.id?'Edit task':'Add task'),form([
+        input('title','Task',{maxlength:120,required:true,value:editor.title}),
+        input('date','Due date',{type:'date',value:editor.date}),
+      ],values=>save({tasks:editor.id?plan.tasks.map(item=>item.id===editor.id?{...item,...values}:item):
+        [...plan.tasks,{...values,id:id(),done:false}]})),
+        toolbar(button('Cancel',()=>{taskEdit=null;render();}),editor.id ? button('Remove',()=>action(()=>
+          save({tasks:plan.tasks.filter(item=>item.id!==editor.id)})),{class:'danger'}):null)) : null,
+      el('div',{class:'chips',role:'group','aria-label':'Filter tasks'},['All','To do','Done'].map(value=>
+        button(value,()=>{taskFilter=value;render();},{'aria-pressed':String(value===taskFilter)}))),
+      panel(visible.length?visible.map(task=>el('div',{class:'list-row'},
+        el('label',{class:task.done?'done':undefined},el('input',{type:'checkbox',checked:task.done,onchange:e=>void action(()=>save({tasks:plan.tasks.map(item=>item.id===task.id?{...item,done:e.target.checked}:item)}))}),
+          el('span',{},task.title,el('small',{},task.date||'No due date'))),
+        button('Edit',()=>{taskEdit=task;render();}))):info(ordered.length?'No tasks in this view.':'Add a task to start your timeline.')),
     );
   }
 
