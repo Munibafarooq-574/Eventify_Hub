@@ -5,7 +5,7 @@ import { WebView } from 'react-native-webview';
 import { restoreStartupSession } from '@/store';
 import { weventSplashDocument } from './weventSplashDocument';
 
-const routes = { onboarding: '/sandwich1', login: '/login', organizer: '/dashboard', vendor: '/vendordashboard' } as const;
+const routes = { onboarding: '/sandwich1', login: '/sandwich1', organizer: '/dashboard', vendor: '/vendordashboard' } as const;
 const splashSource = { html: weventSplashDocument };
 
 export default function SplashScreen() {
@@ -94,7 +94,6 @@ export default function SplashScreen() {
                     }}
                     onError={() => {
                         setArtworkFailed(true);
-                        setAnimationFinished(true);
                     }}
                 />
             )}

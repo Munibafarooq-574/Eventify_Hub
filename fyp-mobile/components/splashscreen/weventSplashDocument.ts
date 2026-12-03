@@ -71,12 +71,11 @@ p { margin: 10px 0 0; color: #ffdc72; font-size: clamp(.95rem, 4vw, 1.12rem) }
 <script>
 window.addEventListener('load', () => {
   document.querySelector('main').classList.add('play');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.setTimeout(() => {
     const message = 'wevent-splash-finished';
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(message);
     else if (window.parent !== window) window.parent.postMessage(message, '*');
-  }, reducedMotion ? 0 : 2650);
+  }, 2650);
 });
 </script>
 </html>`;
