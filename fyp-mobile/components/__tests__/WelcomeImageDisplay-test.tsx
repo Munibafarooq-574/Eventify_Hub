@@ -32,10 +32,10 @@ describe("WelcomeImageDisplay Component", () => {
   });
 
 it("renders a default image when no URI is provided", async () => {
-  const { getByLabelText } = await render(<WelcomeImageDisplay imageUri="" />);
+  const { getByLabelText } = await render(<WelcomeImageDisplay />);
 
   const image = getByLabelText("Company Logo");
-  expect(image.props.source.uri).toBe(""); // Adjust if using a fallback image
+  expect(image.props.source).toEqual(require("@/assets/images/GetStarted.png"));
 });
 
 it("has the correct resizeMode property", async () => {
