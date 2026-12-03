@@ -11,7 +11,7 @@ import {
   StatusBar,
   Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import getAllCategories from '@/services/getAllCategories';
 import { ICategory } from '../dashboard/CategoryGrid';
@@ -28,6 +28,7 @@ const VendorCategoriesIndex = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const { plannerEvent } = useLocalSearchParams<{ plannerEvent?: string }>();
 
   useEffect(() => {
     getCategories();
@@ -56,8 +57,10 @@ const VendorCategoriesIndex = () => {
   }, [categories, searchQuery]);
 
   const handlePress = async (item: ICategory) => {
-    await saveSecureData('categoryId', item._id);
-    await saveSecureData('categoryName', item.name);
+    if (!plannerEvent) {
+      await saveSecureData('categoryId', item._id);
+      await saveSecureData('categoryName', item.name);
+    }
     router.push({
           pathname: "/categoryvendorlisting",
           params: {
@@ -131,7 +134,7 @@ const VendorCategoriesIndex = () => {
         <View style={styles.headerIconCircle}>
           <Ionicons name="grid-outline" size={28} color="#fff" />
         </View>
-        <Text style={styles.headerTitle}>Vendor Categories</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{plannerEvent ? 'Vendors · ' + plannerEvent : 'Vendor Categories'}</Text>
         <Text style={styles.headerSubtitle}>
           Explore services and find the perfect vendors for your event
         </Text>

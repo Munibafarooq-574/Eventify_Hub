@@ -1,3 +1,4 @@
+import { normalizeMarketplacePhone } from '../common/utils/marketplace-phone';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Cron } from '@nestjs/schedule';
@@ -170,7 +171,13 @@ export class PlannerService {
     const byId = new Map(previous.map(guest => [guest.id, guest]));
     return collection(value, 1000, row => {
       const key = id(row.id);
-      return { id: key, name: required(row.name, 100, 'Guest name'), phone: text(row.phone, 40), email: text(row.email, 160),
+      const oldGuest = byId.get(key);
+      const rawPhone = text(row.phone, 40);
+      const phone = normalizeMarketplacePhone(rawPhone, 'PK') ?? normalizeMarketplacePhone(rawPhone, 'US');
+      if (!phone && (!oldGuest || rawPhone !== oldGuest.phone)) {
+        throw new BadRequestException('Each guest needs a valid Pakistan mobile or USA phone number');
+      }
+      return { id: key, name: required(row.name, 100, 'Guest name'), phone: phone ?? rawPhone, email: text(row.email, 160),
         group: choice(row.group, groups), status: choice(row.status, statuses), notes: text(row.notes, 500),
         ...(byId.get(key)?.invite && { invite: byId.get(key)!.invite }) };
     });

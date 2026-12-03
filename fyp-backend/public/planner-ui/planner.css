@@ -53,3 +53,16 @@ button.time-trigger:not(.primary){display:flex;align-items:center;justify-conten
 dialog{width:min(92vw,360px);padding:16px;border:1px solid var(--border);border-radius:16px;color:inherit}
 dialog::backdrop{background:#34112a77}
 .clock-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#status:not(:empty){position:sticky;top:0;z-index:1;border-radius:10px;padding:9px 11px;background:#f2e3ef;color:#702254}
+#status.status-error{background:#fae4e9;color:#8b2341}
+.share-card{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px}
+.share-card .muted{font-size:13px;margin-top:4px}
+.share-card .toolbar,.guest-actions .toolbar{margin:8px 0 0}
+.guest-actions{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-top:8px}
+.guest-actions .toolbar{display:contents}
+button.back{min-width:42px;font-size:20px;padding:3px 10px}
+#planner-print{display:none}
+@media print{
+  body:has(#planner-print) main{display:none}
+  #planner-print{display:block;padding:12px;color:#30162b}
+}

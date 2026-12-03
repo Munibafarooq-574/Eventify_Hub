@@ -5,6 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
+import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import BottomNavigationFinal from '@/components/dashboard/BottomNavigationFinal';
 import { API_BASE_URL } from '@/services/apiConfig';
@@ -20,6 +21,8 @@ type PlannerMessage = {
     data?: string;
     html?: string;
     text?: string;
+    role?: string;
+    eventName?: string;
 };
 
 export default function PlannerScreen() {
@@ -51,7 +54,8 @@ export default function PlannerScreen() {
                 }
                 return;
             case 'vendors':
-                router.push('/vendorcategories');
+                router.push({ pathname: '/vendorcategories', params: typeof message.eventName === 'string'
+                    ? { plannerEvent: message.eventName.slice(0, 120) } : {} });
                 return;
             case 'whatsapp':
                 if (typeof message.text === 'string' && message.text.length < 3000) {
@@ -63,10 +67,26 @@ export default function PlannerScreen() {
                     await Share.share({ message: message.text });
                 }
                 return;
+            case 'copy-link':
+                if (Platform.OS !== 'web' && (message.role === 'viewer' || message.role === 'editor') &&
+                    typeof message.text === 'string' && message.text.startsWith(plannerUrl + '#list=') &&
+                    message.text.length < 3000) {
+                    const copied = await Clipboard.setStringAsync(message.text).catch(() => false);
+                    nativeFrame.current?.injectJavaScript(
+                        'window.plannerCopyResult?.(' + JSON.stringify(message.role) + ',' + JSON.stringify(copied) + '); true;',
+                    );
+                }
+                return;
             case 'pdf':
                 if (Platform.OS !== 'web' && typeof message.html === 'string' && message.html.length < 2_000_000) {
                     const { uri } = await Print.printToFileAsync({ html: message.html });
-                    try { await Sharing.shareAsync(uri, { mimeType: 'application/pdf' }); }
+                    try {
+                        if (await Sharing.isAvailableAsync()) {
+                            await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+                        } else {
+                            await Print.printAsync({ uri });
+                        }
+                    }
                     finally { await FileSystem.deleteAsync(uri, { idempotent: true }); }
                 }
                 return;
@@ -116,7 +136,7 @@ export default function PlannerScreen() {
                             }}>{failed ? 'Try again' : 'Sign in'}</Text>
                         </View>
                     ) : Platform.OS === 'web' ? createElement('iframe', {
-                        ref: webFrame, title: 'Event Planner', src: plannerUrl,
+                        ref: webFrame, title: 'Event Planner', src: plannerUrl, allow: 'clipboard-write',
                         style: { flex: 1, width: '100%', border: 0 },
                     }) : (
                         <WebView<object>

@@ -134,3 +134,48 @@ describe('Planner event details', () => {
     expect(result.event).not.toHaveProperty('totalGuests');
   });
 });
+
+describe('Planner guest contacts', () => {
+  const updatedGuests = (phone: string) => [{ ...guest, id: 'guest-5678', phone }];
+
+  it.each([
+    ['+92 300 555 1234', '03005551234'],
+    ['0300 555 1234', '03005551234'],
+    ['+1 (202) 555-0123', '+12025550123'],
+    ['2025550123', '+12025550123'],
+  ])('normalizes %s using signup rules', async (input, expected) => {
+    const { model, service } = fixture();
+    await service.save(owner, plannerId.toString(), { revision: 3, guests: updatedGuests(input) });
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: plannerId, owner: owner.id }),
+      { $set: { guests: [expect.objectContaining({ phone: expected })] }, $inc: { revision: 1 } },
+      { new: true },
+    );
+  });
+
+  it.each(['', '+44 7700 900123', '0300', '1235550123'])('rejects invalid new phone %s for owners and editors', async phone => {
+    const { model, service } = fixture();
+    const body = { revision: 3, guests: updatedGuests(phone) };
+    await expect(service.save(owner, plannerId.toString(), body)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.shared(plannerId.toString(), editor, body)).rejects.toBeInstanceOf(BadRequestException);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('allows adding a valid contact alongside a previously saved guest without a phone', async () => {
+    const old = { ...guest, phone: '' };
+    const { service } = fixture({ ...plan, guests: [old] });
+    await expect(service.save(owner, plannerId.toString(), {
+      revision: 3, guests: [old, ...updatedGuests('03005551234')],
+    })).resolves.toBeDefined();
+  });
+
+  it('turns off only the chosen link on the selected event', async () => {
+    const { model, service } = fixture();
+    await service.share(owner, plannerId.toString(), { revision: 3, role: 'editor', revoke: true });
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: plannerId, owner: owner.id, revision: 3 },
+      { $set: { share: { viewer } }, $inc: { revision: 1 } },
+      { new: true },
+    );
+  });
+});
