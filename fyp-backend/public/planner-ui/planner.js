@@ -66,21 +66,63 @@
     }));
     return el('label', {}, label, field);
   }
-  function normalizedGuestPhone(value) {
-    const compact = String(value || '').replace(/[\s().-]/g,'');
-    if (/^(?:0|\+?92)3\d{9}$/.test(compact)) return '0'+compact.slice(-10);
-    if (/^(?:\+?1)?[2-9]\d{2}[2-9]\d{6}$/.test(compact)) return '+1'+compact.slice(-10);
+  function normalizedGuestPhone(value, country = '') {
+    const raw=String(value || '');
+    const compact=raw.replace(/[\s().-]/g,'');
+    if ((!country||country==='PK') && /^(?:0|\+?92)3\d{9}$/.test(compact)) return '0'+compact.slice(-10);
+    const us=raw.normalize('NFKC').replace(/[\s\p{Cf}\p{Dash_Punctuation}().]/gu,'');
+    if ((!country||country==='US') && /^(?:\+?1)?[2-9]\d{2}[2-9]\d{6}$/.test(us)) return '+1'+us.slice(-10);
     return '';
   }
   function contactField(value, legacy = false) {
-    return input('phone','Contact number',{type:'tel',value,maxlength:40,required:!legacy,
-      placeholder:'03XX XXXXXXX or +1 XXX XXX XXXX',
-      oninput:event=>event.target.setCustomValidity(''),
-      onblur:event=>{
-        const field=event.target;
-        field.setCustomValidity(normalizedGuestPhone(field.value) || (legacy && field.value.trim() === value) ? '' :
-          'Enter a valid Pakistan mobile or USA phone number.');
-      }});
+    const canonical=normalizedGuestPhone(value);
+    let country=canonical.startsWith('+1')?'US':canonical?'PK':'';
+    const field=el('input',{name:'phone',type:'tel',maxlength:24,value:country==='US'?canonical.slice(2):value||'',required:!legacy});
+    const selected=el('input',{type:'hidden',name:'phoneCountry',value:country});
+    const prefix=el('span',{class:'guest-phone-prefix','aria-hidden':'true'},'+1');
+    const hint=info('');
+    hint.id='guest-phone-hint';
+    field.setAttribute('aria-describedby',hint.id);
+    const choices=el('div',{class:'guest-country-options',role:'group','aria-label':'Country'},
+      ['PK','US'].map(code=>button(code==='PK'?'Pakistan':'United States',()=>{
+        if(country===code)return;
+        country=code;selected.value=code;field.value='';field.setCustomValidity('');update();field.focus();
+      },{'data-country':code,'aria-pressed':String(country===code)})));
+    function update() {
+      choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.country===country)));
+      field.disabled=!country&&!legacy;
+      field.placeholder=country==='US'?'(415) 555-0123':'03XXXXXXXXX';
+      prefix.hidden=country!=='US';
+      hint.textContent=country==='US'?'Enter your 10-digit US phone number, including area code.':country==='PK'?'Pakistan country code +92':'Select your country first.';
+      if (legacy&&!country) hint.textContent='Existing contact is invalid or missing. Select a country to correct it.';
+    }
+    function validate() {
+      const unchanged=legacy&&!country&&field.value.trim()===String(value||'');
+      const valid=unchanged||(country&&normalizedGuestPhone(field.value,country));
+      field.setCustomValidity(valid?'':country==='US'?'Enter a valid 10-digit US phone number, including area code.':country==='PK'?'Enter a Pakistani mobile number starting with 03 or +92 3.':'Select your country first.');
+    }
+    field.addEventListener('input',()=>{
+      if(country==='US') {
+        const compact=field.value.normalize('NFKC').replace(/[\s\p{Cf}\p{Dash_Punctuation}().]/gu,'');
+        field.value=/^\+?1\d{10}$/.test(compact)?compact.slice(-10):compact;
+      }
+      validate();
+    });
+    field.addEventListener('blur',validate);
+    update();
+    return el('div',{class:'guest-contact-field'},el('strong',{},'Country'),choices,selected,
+      el('label',{},'Contact number',el('span',{class:'guest-phone-input'},prefix,field)),hint);
+  }
+  function guestDialNumber(value) {
+    const phone=normalizedGuestPhone(value);
+    return phone.startsWith('+1')?phone:phone?'+92'+phone.slice(1):'';
+  }
+  function guestCallControl(guest) {
+    const phone=guestDialNumber(guest.phone);
+    if(!phone)return null;
+    return el('a',{class:'guest-call',href:'tel:'+phone,'aria-label':'Call '+guest.name,title:'Call '+guest.name,
+      onclick:event=>{if(bridge()){event.preventDefault();send({type:'call-guest',phone});}}},
+      tileIcon('M22 16.9v3a2 2 0 0 1-2.2 2A18 18 0 0 1 3.1 5.2 2 2 0 0 1 5.1 3h3a2 2 0 0 1 2 1.7l.6 3a2 2 0 0 1-.6 2.1L8.8 11a15 15 0 0 0 4.2 4.2l1.2-1.3a2 2 0 0 1 2.1-.6l3 .6a2 2 0 0 1 2.7 3Z'));
   }
   const data = form => Object.fromEntries(new FormData(form));
   const amount = (name,label,value = 0) => input(name,label,{ type:'number', min:0, max:1e9, step:'.01', value, required:true });
@@ -359,11 +401,15 @@
     return [...names.values()];
   }
   function guestRow(values, previous = {}) {
-    const name=String(values.name||'').trim(), phone=String(values.phone||'').trim();
+    const name=String(values.name||'').trim(), rawPhone=String(values.phone||'').trim();
+    const country=values.phoneCountry;
+    const legacy=previous.id&&!normalizedGuestPhone(previous.phone)&&rawPhone===previous.phone;
+    if (country!==undefined&&!['PK','US'].includes(country)&&!legacy) throw new Error('Select the guest phone country first.');
+    const phone=normalizedGuestPhone(rawPhone,country)||rawPhone;
     const group=String(values.group||'').trim();
     const attendees=Number(values.attendees ?? 1), checkedIn=Number(values.checkedIn ?? 0);
     if (!name || name.length>100) throw new Error('Enter a guest name of 1–100 characters.');
-    if (!normalizedGuestPhone(phone) && (!previous.id || phone !== previous.phone))
+    if ((!normalizedGuestPhone(rawPhone,country) || (country!==undefined&&!country)) && !legacy)
       throw new Error('Enter a valid Pakistan mobile or USA phone number for '+name+'.');
     if (!group || group.length>60) throw new Error('Enter a group name of 1–60 characters.');
     if (!Number.isSafeInteger(attendees) || attendees<1 || attendees>1000)
@@ -418,7 +464,7 @@
     const owner=!shared;
     const canSelect=owner&&writable;
     for(const key of guestSelected) if(!plan.guests.some(g=>g.id===key))guestSelected.delete(key);
-    const results=el('div',{class:'guest-cards'});
+    const results=el('div',{class:'guest-table-results'});
     const selection=el('div',{class:'guest-selection'});
     function updateSelection() {
       if(!canSelect || !guestSelecting){selection.replaceChildren();return;}
@@ -438,16 +484,20 @@
       const entries=plan.guests.filter(g=>(!guestGroup || g.group===guestGroup)&&(!guestStatus||g.status===guestStatus)&&
         (!find || [g.name,g.phone,g.group].some(value=>String(value||'').toLocaleLowerCase().includes(find)) ||
           (/^[+\d\s().-]+$/.test(find)&&digits&&normalizedGuestPhone(g.phone).includes(digits))));
-      results.replaceChildren(...(entries.length ? entries.map(g=>{
-        const initials=g.name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
-        const avatar=el('span',{class:'guest-avatar','aria-hidden':'true'},initials);
-        const heading=el('div',{class:'guest-card-text'},
-          writable?button(g.name,()=>openGuestEditor(g),{class:'text-button guest-name','aria-label':'Edit '+g.name}):el('strong',{},g.name),
-          el('small',{},g.group+(g.phone?' · '+g.phone:'')),
-          el('small',{},guestCount(g)+(guestCount(g)===1?' attendee':' attendees')+' · '+guestCheckedIn(g)+' checked in'),
-          g.notes?el('p',{class:'guest-note'},g.notes):null);
-        const actions=el('div',{class:'guest-card-actions'},el('span',{class:'badge '+g.status.toLowerCase()},g.status),
-          writable?el('details',{class:'guest-row-menu'},el('summary',{'aria-label':'Actions for '+g.name},'⋯'),
+      const selecting=canSelect&&guestSelecting;
+      const table=el('table',{class:'guest-list-table','aria-label':'Guest List'},
+        el('thead',{},el('tr',{},selecting?el('th',{scope:'col',class:'guest-select-column','aria-label':'Select'}):null,
+          el('th',{scope:'col',class:'guest-name-column'},'Guest'),
+          el('th',{scope:'col',class:'guest-count-column'},'Guests'),
+          el('th',{scope:'col',class:'guest-rsvp-column'},'RSVP'),
+          el('th',{scope:'col',class:'guest-actions-column'},'Actions'))),
+        el('tbody',{},entries.map(g=>{
+          const heading=el('td',{class:'guest-table-name'},
+            writable?button(g.name,()=>openGuestEditor(g),{class:'text-button guest-name','aria-label':'Edit '+g.name}):el('strong',{},g.name),
+            el('small',{},g.group),g.phone?el('small',{class:'guest-table-phone'},g.phone):null,
+            g.notes?el('p',{class:'guest-note'},g.notes):null);
+          const actions=el('td',{class:'guest-table-actions'},guestCallControl(g),
+            writable?el('details',{class:'guest-row-menu'},el('summary',{'aria-label':'Actions for '+g.name},'⋯'),
             el('div',{class:'guest-menu-items'},
               button('Edit guest',()=>openGuestEditor(g)),
               button(guestCheckedIn(g)===guestCount(g)?'Undo check-in':'Check in all',()=>action(()=>saveGuests(
@@ -457,12 +507,13 @@
                 await shareLink(plan.event.name+' · '+g.name,invitationUrl(updated),true);
               })):null,
               button('Remove guest',()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));},{class:'danger'}))):null);
-        return el('article',{class:'guest-card'},
-          canSelect&&guestSelecting?el('input',{type:'checkbox',checked:guestSelected.has(g.id),'aria-label':'Select '+g.name,
-            onchange:event=>{event.target.checked?guestSelected.add(g.id):guestSelected.delete(g.id);updateSelection();}}):null,
-          avatar,heading,actions);
-      }):[el('div',{class:'guest-empty'},section(plan.guests.length?'No matching guests':'Your guest list is empty'),
-        info(plan.guests.length?'Try a different search or filter.':writable?'Add your first guest to start planning.':'No guests have been added yet.'))]));
+          return el('tr',{class:'guest-table-row'},selecting?el('td',{},el('input',{type:'checkbox',checked:guestSelected.has(g.id),'aria-label':'Select '+g.name,
+            onchange:event=>{event.target.checked?guestSelected.add(g.id):guestSelected.delete(g.id);updateSelection();}})):null,
+            heading,el('td',{class:'guest-table-count'},el('strong',{},String(guestCount(g))),el('small',{},guestCheckedIn(g)+' checked in')),
+            el('td',{},el('span',{class:'badge '+g.status.toLowerCase()},g.status)),actions);
+        })));
+      results.replaceChildren(entries.length?table:el('div',{class:'guest-empty'},section(plan.guests.length?'No matching guests':'Your guest list is empty'),
+        info(plan.guests.length?'Try a different search or filter.':writable?'Add your first guest to start planning.':'No guests have been added yet.')));
       if(canSelect&&guestSelecting&&entries.length)results.prepend(button('Select visible guests',()=>{
         entries.forEach(g=>guestSelected.add(g.id));filter();
       },{class:'guest-select-visible'}));

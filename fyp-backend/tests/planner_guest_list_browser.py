@@ -86,12 +86,13 @@ def main():
             def ready():
                 expect(page.locator("#content")).not_to_have_attribute("inert","")
             def guest_count(n):
-                expect(page.locator(".guest-card")).to_have_count(n)
+                expect(page.locator(".guest-table-row")).to_have_count(n)
                 ready()
-            def add(name,phone,group=None,attendees=None):
+            def add(name,phone,group=None,attendees=None,country="PK"):
                 page.get_by_role("button",name="+ Add guest",exact=True).click()
                 editor=page.locator(".guest-editor")
                 editor.locator("[name=name]").fill(name)
+                editor.get_by_role("button",name="Pakistan" if country=="PK" else "United States",exact=True).click()
                 editor.locator("[name=phone]").fill(phone)
                 if group:
                     editor.locator("[name=group]").select_option("")
@@ -113,6 +114,48 @@ def main():
             guest_count(3)
             expect(page.locator(".guest-metric strong")).to_have_text(["6","0","6","0"])
             assert plans["a"]["guests"][-1]["group"]=="Neighbours"
+            # Semantic table and per-guest international dialer links.
+            expect(page.get_by_role("table",name="Guest List")).to_be_visible()
+            expect(page.get_by_role("columnheader")).to_have_text(["Guest","Guests","RSVP","Actions"])
+            call=page.get_by_role("link",name="Call Ayesha Khan")
+            expect(call).to_have_attribute("href","tel:+923001234567")
+            page.evaluate("window.callMessages=[];window.ReactNativeWebView={postMessage:m=>window.callMessages.push(JSON.parse(m))}")
+            call.click()
+            assert page.evaluate("window.callMessages")==[{"type":"call-guest","phone":"+923001234567"}]
+            page.evaluate("delete window.ReactNativeWebView")
+            count=len(requests)
+            page.get_by_role("button",name="+ Add guest",exact=True).click()
+            editor=page.locator(".guest-editor")
+            expect(editor.locator("[name=phone]")).to_be_disabled()
+            editor.locator("[name=name]").fill("Invalid country")
+            editor.get_by_role("button",name="Save guest").click()
+            expect(page.locator("#status")).to_contain_text("Select the guest phone country")
+            assert len(requests)==count
+            editor.get_by_role("button",name="Pakistan",exact=True).click()
+            editor.locator("[name=phone]").fill("4155550123")
+            editor.get_by_role("button",name="Save guest").click()
+            assert not editor.locator("[name=phone]").evaluate("(field)=>field.validity.valid")
+            assert len(requests)==count
+            editor.get_by_role("button",name="United States",exact=True).click()
+            expect(editor.locator("[name=phone]")).to_have_value("")
+            editor.locator("[name=phone]").fill("03001234567")
+            editor.get_by_role("button",name="Save guest").click()
+            assert not editor.locator("[name=phone]").evaluate("(field)=>field.validity.valid")
+            assert len(requests)==count
+            editor.locator("[name=name]").fill("US guest")
+            editor.locator("[name=phone]").fill("+1 (415) 555-0123")
+            editor.get_by_role("button",name="Save guest").click()
+            guest_count(4)
+            assert plans["a"]["guests"][-1]["phone"]=="+14155550123"
+            expect(page.get_by_role("link",name="Call US guest")).to_have_attribute("href","tel:+14155550123")
+            page.get_by_role("button",name="Edit US guest").click()
+            expect(page.locator(".guest-editor [data-country=US]")).to_have_attribute("aria-pressed","true")
+            expect(page.locator(".guest-editor [name=phone]")).to_have_value("4155550123")
+            page.locator(".guest-editor").get_by_role("button",name="Cancel").click()
+            page.locator(".guest-table-row").filter(has_text="US guest").locator("summary").click()
+            page.once("dialog",lambda dialog:dialog.accept())
+            page.get_by_role("button",name="Remove guest").click()
+            guest_count(3)
             # Duplicate across number spellings rejected without fetching/saving.
             count=len(requests)
             add("Duplicate","+92 300 9998888")
@@ -127,12 +170,12 @@ def main():
             editor.locator("[name=status]").select_option("Confirmed")
             editor.locator("[name=checkedIn]").fill("2")
             editor.get_by_role("button",name="Save guest").click()
-            expect(page.locator(".guest-card")).to_contain_text("2 checked in")
+            expect(page.locator(".guest-table-row")).to_contain_text("2 checked in")
             expect(page.locator(".guest-metric strong")).to_have_text(["6","3","3","0"])
             ready()
-            page.locator(".guest-card summary").click()
+            page.locator(".guest-table-row summary").click()
             page.get_by_role("button",name="Check in all").click()
-            expect(page.locator(".guest-card")).to_contain_text("3 checked in")
+            expect(page.locator(".guest-table-row")).to_contain_text("3 checked in")
             page.locator("[name=search]").fill("")
             page.locator("[name=filterGroup]").select_option("Neighbours")
             guest_count(1)
@@ -212,15 +255,15 @@ def main():
             page.get_by_role("button",name="Edit Ayesha Khan").click()
             page.locator("[name=notes]").fill("Edited by guest-list editor")
             page.get_by_role("button",name="Save guest").click()
-            expect(page.locator(".guest-card").filter(has_text="Ayesha Khan")).to_contain_text("Edited by guest-list editor")
+            expect(page.locator(".guest-table-row").filter(has_text="Ayesha Khan")).to_contain_text("Edited by guest-list editor")
             ready()
-            page.locator(".guest-card").filter(has_text="Ayesha Khan").locator("summary").click()
+            page.locator(".guest-table-row").filter(has_text="Ayesha Khan").locator("summary").click()
             page.once("dialog",lambda dialog:dialog.accept())
             page.get_by_role("button",name="Remove guest").click()
             guest_count(5)
             assert len(plans["a"]["guests"])==5 and len(plans["b"]["guests"])==6
             assert not errors,errors
-            print("PASS: guest cards, legacy defaults, email removal, custom group, duplicate rejection, RSVP/check-in, bulk paste, CSV/XLSX round-trip, PDF markup, personalized sharing, share/revoke, event isolation, responsive widths, viewer/editor, guest removal")
+            print("PASS: guest table, PK/US validation, native call bridge, legacy defaults, email removal, custom group, duplicate rejection, RSVP/check-in, bulk paste, CSV/XLSX round-trip, PDF markup, personalized sharing, share/revoke, event isolation, responsive widths, viewer/editor, guest removal")
             browser.close()
     finally:
         server.shutdown()

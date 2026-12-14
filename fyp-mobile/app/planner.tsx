@@ -10,6 +10,7 @@ import * as Sharing from 'expo-sharing';
 import BottomNavigationFinal from '@/components/dashboard/BottomNavigationFinal';
 import { API_BASE_URL } from '@/services/apiConfig';
 import { getSecureData } from '@/store';
+import { openPlannerGuestDialer } from '@/utils/plannerGuestCall';
 
 const plannerUrl = API_BASE_URL + '/public/planner-ui/index.html';
 const plannerOrigin = new URL(plannerUrl).origin;
@@ -23,6 +24,7 @@ type PlannerMessage = {
     text?: string;
     role?: string;
     eventName?: string;
+    phone?: unknown;
 };
 
 export default function PlannerScreen() {
@@ -56,6 +58,12 @@ export default function PlannerScreen() {
             case 'vendors':
                 router.push({ pathname: '/vendorcategories', params: typeof message.eventName === 'string'
                     ? { plannerEvent: message.eventName.slice(0, 120) } : {} });
+                return;
+            case 'call-guest':
+                if (token && Platform.OS !== 'web') {
+                    try { await openPlannerGuestDialer(message.phone, url => Linking.openURL(url)); }
+                    catch { Alert.alert('Call guest', 'Could not open the phone dialer on this device.'); }
+                }
                 return;
             case 'whatsapp':
                 if (typeof message.text === 'string' && message.text.length < 3000) {
