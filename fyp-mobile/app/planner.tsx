@@ -11,6 +11,7 @@ import BottomNavigationFinal from '@/components/dashboard/BottomNavigationFinal'
 import { API_BASE_URL } from '@/services/apiConfig';
 import { getSecureData } from '@/store';
 import { openPlannerGuestDialer } from '@/utils/plannerGuestCall';
+import { isPlannerGuestShareLink } from '@/utils/plannerShareLink';
 
 const plannerUrl = API_BASE_URL + '/public/planner-ui/index.html';
 const plannerOrigin = new URL(plannerUrl).origin;
@@ -76,9 +77,7 @@ export default function PlannerScreen() {
                 }
                 return;
             case 'copy-link':
-                if (Platform.OS !== 'web' && (message.role === 'viewer' || message.role === 'editor') &&
-                    typeof message.text === 'string' && message.text.startsWith(plannerUrl + '#list=') &&
-                    message.text.length < 3000) {
+                if (Platform.OS !== 'web' && isPlannerGuestShareLink(message.text, plannerOrigin, message.role)) {
                     const copied = await Clipboard.setStringAsync(message.text).catch(() => false);
                     nativeFrame.current?.injectJavaScript(
                         'window.plannerCopyResult?.(' + JSON.stringify(message.role) + ',' + JSON.stringify(copied) + '); true;',

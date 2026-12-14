@@ -274,13 +274,15 @@ def main():
                     assert page.evaluate("Math.abs(window.visualViewport.scale-1)<0.01"),width
                 if width==390 and os.environ.get("PLANNER_GUEST_SCREENSHOT"):
                     page.screenshot(path=os.environ["PLANNER_GUEST_SCREENSHOT"],full_page=True)
-            # Public view-only/editor access. Direct reload to rerun hash parsing.
-            page.goto(url+"#list=shared&key=viewer-token");page.reload()
+            # Public view-only/editor access. Fragment changes reload automatically.
+            page.goto(url+"#list=shared&key=viewer-token")
+            expect(page.locator("#content")).to_contain_text("View-only access")
             guest_count(6)
             expect(page.get_by_role("button",name="+ Add guest")).to_have_count(0)
             expect(page.get_by_role("button",name="Share list")).to_have_count(0)
             expect(page.locator(".guest-row-menu")).to_have_count(0)
-            page.goto(url+"#list=shared&key=editor-token");page.reload()
+            page.goto(url+"#list=shared&key=editor-token")
+            expect(page.locator("#content")).to_contain_text("Editor access")
             guest_count(6)
             expect(page.get_by_role("button",name="+ Add guest")).to_be_visible()
             expect(page.get_by_role("button",name="Share list")).to_have_count(0)

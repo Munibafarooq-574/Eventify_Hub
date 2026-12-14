@@ -6,8 +6,14 @@
   const accents = ['#780c60', '#a15a19', '#7d2543', '#55447a', '#a52e5d', '#536647', '#22405e'];
   const title = document.querySelector('#title'), status = document.querySelector('#status'), content = document.querySelector('#content');
   const bridge = () => window.ReactNativeWebView;
-  const params = new URLSearchParams(location.hash.slice(1));
-  const shareId = params.get('list'), inviteKey = params.get('invite'), linkKey = params.get('key');
+  const fragment = location.hash.slice(1);
+  const shortKind = /^\/p\/([vei])$/.exec(location.pathname)?.[1];
+  const params = new URLSearchParams(fragment);
+  const shortList = shortKind==='v'||shortKind==='e' ? /^([a-f0-9]{24})\.([A-Za-z0-9_-]{32})$/i.exec(fragment) : null;
+  const shortInvite = shortKind==='i' && /^[A-Za-z0-9_-]{32}$/.test(fragment) ? fragment : null;
+  const shareId = shortKind ? shortList?.[1] : params.get('list');
+  const linkKey = shortKind ? shortList?.[2] : params.get('key');
+  const inviteKey = shortKind ? shortInvite : params.get('invite');
   const shared = Boolean(shareId && linkKey);
   let token = '', plan = null, tab = 'Home', busy = false, guestEdit = null, expenseEdit = null;
   let guestQuery = '', guestGroup = '', guestStatus = '', initialised = false;
@@ -49,9 +55,15 @@
   const info = text => el('p', { class:'muted' }, text);
   const id = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2,'0')).join('');
   const format = amount => new Intl.NumberFormat('en', { style:'currency', currency:plan.event.currency }).format(amount);
-  const url = args => location.origin + location.pathname + '#' + new URLSearchParams(args);
-  const link = role => url({ list:plan._id, key:plan.share[role] });
-  const invitationUrl = guest => url({ invite:guest.invite });
+  // Access keys stay in fragments, never in HTTP requests to the preview page.
+  // The path selects metadata only; the API still decides actual viewer/editor permissions.
+  const url = args => location.origin + '/public/planner-ui/index.html#' + new URLSearchParams(args);
+  const validKey = key => typeof key==='string' && /^[A-Za-z0-9_-]{32}$/.test(key);
+  const link = role => /^[a-f0-9]{24}$/i.test(plan._id) && validKey(plan.share[role])
+    ? location.origin+'/p/'+(role==='viewer'?'v':'e')+'#'+plan._id+'.'+plan.share[role]
+    : url({ list:plan._id, key:plan.share[role] });
+  const invitationUrl = guest => validKey(guest.invite)
+    ? location.origin+'/p/i#'+guest.invite : url({ invite:guest.invite });
 
   function input(name,label,opts = {}) {
     const attrs = { name, ...opts };
@@ -933,7 +945,7 @@
     }
   }
   window.startWenciaPlanner = value => {
-    if(shared||inviteKey||typeof value!=='string')return;
+    if(shortKind||shared||inviteKey||typeof value!=='string')return;
     token=value;
     if(initialised)return;
     initialised=true;
@@ -945,8 +957,15 @@
   document.addEventListener('message',event=>{
     try { window.startWenciaPlanner(JSON.parse(event.data).wenciaPlannerSession); } catch { /* Ignore other bridge messages. */ }
   });
+  // Opening another capability on the same preview path must never reuse
+  // the previously loaded guest list or role from the old fragment.
+  window.addEventListener('hashchange',()=>{
+    const next=new URLSearchParams(location.hash.slice(1));
+    if(shortKind||shared||inviteKey||next.has('list')||next.has('invite'))location.reload();
+  });
   if(inviteKey)void action(publicInvite);
   else if(shared)void action(()=>load(shareId));
+  else if(shortKind)content.replaceChildren(panel(info('This sharing link is incomplete. Ask the sender for the full link.')));
   else {
     content.replaceChildren(info('Open Planner in the WEncia app to manage your events.'));
     if(bridge())send({type:'ready'});

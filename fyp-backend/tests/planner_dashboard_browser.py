@@ -169,7 +169,6 @@ def main():
             assert len([r for r in requests if r==("POST","")])==2
             # Public shared page must not show the owner's dashboard or private metrics.
             page.goto(url+"#list=shared-test&key=viewer-test")
-            page.reload()
             expect(page.locator("#title")).to_have_text("Shared guest list")
             expect(page.locator(".planner-home")).to_have_count(0)
             assert not errors, errors

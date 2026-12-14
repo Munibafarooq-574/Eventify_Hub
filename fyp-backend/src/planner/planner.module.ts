@@ -6,6 +6,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { Order, OrderSchema } from '../schemas/order.schema';
 import { PlannerController } from './planner.controller';
 import { PlannerService } from './planner.service';
+import { PlannerPreviewController } from './planner-preview.controller';
 
 const plannerSchema = new Schema({
   owner: { type: String, required: true, index: true },
@@ -29,7 +30,7 @@ plannerSchema.index({ 'expenses.due': 1 });
     { name: 'EventPlanner', schema: plannerSchema },
     { name: Order.name, schema: OrderSchema },
   ])],
-  controllers: [PlannerController],
+  controllers: [PlannerController, PlannerPreviewController],
   providers: [PlannerService],
 })
 export class PlannerModule {}
