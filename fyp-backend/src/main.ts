@@ -1,5 +1,3 @@
-import { json } from 'express';
-
 //file: fyp-backend/src/main.ts
 import * as dns from 'dns';
 
@@ -16,6 +14,7 @@ import {
 } from '@nestjs/common';
 
 import { AppModule } from './app.module';
+import { configureRequestBodyParsing, requestBodyApplicationOptions } from './common/request-body-parsing';
 
 import { join } from 'path';
 
@@ -50,7 +49,7 @@ class AllExceptionsFilter implements ExceptionFilter {
 
 async function bootstrap() {
   const app =
-    await NestFactory.create<NestExpressApplication>(AppModule);
+    await NestFactory.create<NestExpressApplication>(AppModule, requestBodyApplicationOptions);
 
   // Serve uploaded media from /public/*
   app.useStaticAssets(join(__dirname, '..', 'public'), {
@@ -67,7 +66,7 @@ async function bootstrap() {
   app.useGlobalFilters(new AllExceptionsFilter());
 
   app.enableCors();
-  app.use('/event-planner', json({ limit: '4mb' }));
+  configureRequestBodyParsing(app);
 
   const port = process.env.PORT || 3000;
 
