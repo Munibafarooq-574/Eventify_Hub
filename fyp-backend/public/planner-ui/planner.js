@@ -378,7 +378,10 @@
     const views = {Guests:()=>guestView(true), Budget:budgetView, Invitations:inviteView, Checklist:checklistView, Vendors:vendorView, Details:()=>panel(section('Event details'),eventDetailsForm())};
     content.replaceChildren(
       toolbar(button('←',()=>{tab='Home';creating=false;notice('');render();window.scrollTo(0,0);},{class:'back','aria-label':'Back to Planner'})),
-      eventPicker(),
+      tab==='Guests'&&plan ? el('section',{class:'guest-current-event','aria-label':'Current event details'},
+        el('small',{},'Current event'),el('strong',{},plan.event.name),
+        el('span',{},[dashboardDate(plan.event.date),displayTime(plan.event.time)].filter(Boolean).join(' · ')||'Date and time not set'),
+        plan.event.venue?el('span',{},plan.event.venue):null) : eventPicker(),
       plan ? views[tab]() : panel(info('Select an event to get started.'),
         creating ? createPanel() : button('New event plan',()=>{creating=true;render();})),
     );
@@ -465,6 +468,16 @@
     const canSelect=owner&&writable;
     for(const key of guestSelected) if(!plan.guests.some(g=>g.id===key))guestSelected.delete(key);
     const results=el('div',{class:'guest-table-results'});
+    // Row menus must remain above the horizontal scroll viewport, not be clipped by it.
+    function positionRowMenu(details) {
+      const popup=details.querySelector('.guest-menu-items');
+      const trigger=details.querySelector('summary').getBoundingClientRect();
+      const width=Math.min(220,window.innerWidth-24);
+      const height=popup.offsetHeight;
+      const left=Math.max(12,Math.min(trigger.right-width,window.innerWidth-width-12));
+      const top=Math.max(12,Math.min(trigger.bottom+6,window.innerHeight-height-12));
+      Object.assign(popup.style,{left:left+'px',top:top+'px',width:width+'px'});
+    }
     const selection=el('div',{class:'guest-selection'});
     function updateSelection() {
       if(!canSelect || !guestSelecting){selection.replaceChildren();return;}
@@ -487,16 +500,17 @@
       const selecting=canSelect&&guestSelecting;
       const table=el('table',{class:'guest-list-table','aria-label':'Guest List'},
         el('thead',{},el('tr',{},selecting?el('th',{scope:'col',class:'guest-select-column','aria-label':'Select'}):null,
-          el('th',{scope:'col',class:'guest-name-column'},'Guest'),
-          el('th',{scope:'col',class:'guest-count-column'},'Guests'),
+          el('th',{scope:'col',class:'guest-name-column'},'Name'),
+          el('th',{scope:'col',class:'guest-phone-column'},'Phone number'),
+          el('th',{scope:'col',class:'guest-group-column'},'Group'),
+          el('th',{scope:'col',class:'guest-count-column'},'Attendees'),
           el('th',{scope:'col',class:'guest-rsvp-column'},'RSVP'),
+          el('th',{scope:'col',class:'guest-notes-column'},'Notes'),
           el('th',{scope:'col',class:'guest-actions-column'},'Actions'))),
         el('tbody',{},entries.map(g=>{
           const heading=el('td',{class:'guest-table-name'},
-            writable?button(g.name,()=>openGuestEditor(g),{class:'text-button guest-name','aria-label':'Edit '+g.name}):el('strong',{},g.name),
-            el('small',{},g.group),g.phone?el('small',{class:'guest-table-phone'},g.phone):null,
-            g.notes?el('p',{class:'guest-note'},g.notes):null);
-          const actions=el('td',{class:'guest-table-actions'},guestCallControl(g),
+            writable?button(g.name,()=>openGuestEditor(g),{class:'text-button guest-name','aria-label':'Edit '+g.name}):el('strong',{},g.name));
+          const actions=el('td',{class:'guest-table-actions'},el('div',{class:'guest-action-buttons'},guestCallControl(g),
             writable?el('details',{class:'guest-row-menu'},el('summary',{'aria-label':'Actions for '+g.name},'⋯'),
             el('div',{class:'guest-menu-items'},
               button('Edit guest',()=>openGuestEditor(g)),
@@ -506,14 +520,24 @@
                 const updated=g.invite?g:(await generateInvites([g.id])).guests.find(item=>item.id===g.id);
                 await shareLink(plan.event.name+' · '+g.name,invitationUrl(updated),true);
               })):null,
-              button('Remove guest',()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));},{class:'danger'}))):null);
+              button('Remove guest',()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));},{class:'danger'}))):null));
+          const rowMenu=actions.querySelector('.guest-row-menu');
+          rowMenu?.addEventListener('toggle',()=>{
+            if(!rowMenu.open)return;
+            results.querySelectorAll('.guest-row-menu[open]').forEach(item=>{if(item!==rowMenu)item.open=false;});
+            positionRowMenu(rowMenu);
+          });
           return el('tr',{class:'guest-table-row'},selecting?el('td',{},el('input',{type:'checkbox',checked:guestSelected.has(g.id),'aria-label':'Select '+g.name,
             onchange:event=>{event.target.checked?guestSelected.add(g.id):guestSelected.delete(g.id);updateSelection();}})):null,
-            heading,el('td',{class:'guest-table-count'},el('strong',{},String(guestCount(g))),el('small',{},guestCheckedIn(g)+' checked in')),
-            el('td',{},el('span',{class:'badge '+g.status.toLowerCase()},g.status)),actions);
+            heading,el('td',{class:'guest-table-phone'},g.phone||'—'),el('td',{},g.group||'—'),
+            el('td',{class:'guest-table-count'},el('strong',{},String(guestCount(g))),el('small',{},guestCheckedIn(g)+' checked in')),
+            el('td',{},el('span',{class:'badge '+g.status.toLowerCase()},g.status)),
+            el('td',{class:'guest-note'},g.notes?.trim()?g.notes:'—'),actions);
         })));
-      results.replaceChildren(entries.length?table:el('div',{class:'guest-empty'},section(plan.guests.length?'No matching guests':'Your guest list is empty'),
-        info(plan.guests.length?'Try a different search or filter.':writable?'Add your first guest to start planning.':'No guests have been added yet.')));
+      const scroll=el('div',{class:'guest-table-scroll',tabindex:0,role:'region','aria-label':'Scrollable guest table',
+        onscroll:()=>results.querySelectorAll('.guest-row-menu[open]').forEach(item=>positionRowMenu(item))},table);
+      results.replaceChildren(...(entries.length?[el('p',{class:'guest-scroll-hint'},'Scroll horizontally to see all columns →'),scroll]:[el('div',{class:'guest-empty'},section(plan.guests.length?'No matching guests':'Your guest list is empty'),
+        info(plan.guests.length?'Try a different search or filter.':writable?'Add your first guest to start planning.':'No guests have been added yet.'))]));
       if(canSelect&&guestSelecting&&entries.length)results.prepend(button('Select visible guests',()=>{
         entries.forEach(g=>guestSelected.add(g.id));filter();
       },{class:'guest-select-visible'}));
@@ -575,13 +599,13 @@
         button('Refresh RSVPs',()=>action(async()=>{await load(plan._id);notice('RSVPs refreshed.');}))));
     menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
     const sum=guests=>guests.reduce((n,g)=>n+guestCount(g),0);
-    const metric=(label,list,style)=>el('div',{class:'guest-metric '+style},el('strong',{},String(sum(list))),el('small',{},label));
+    const metric=(label,list,style)=>el('div',{class:'guest-metric '+style},el('strong',{},String(list.length)),el('small',{},label));
     filter();
     return el('div',{class:'guest-list-page'},
       el('div',{class:'guest-summary'},el('div',{class:'guest-metrics'},
         metric('Invited',plan.guests,'invited'),...['Confirmed','Pending','Declined'].map(state=>
           metric(state,plan.guests.filter(g=>g.status===state),state.toLowerCase()))),
-        el('div',{class:'guest-summary-foot'},el('span',{},plan.guests.length+' guest entries · includes companions'),
+        el('div',{class:'guest-summary-foot'},el('span',{},'Total attendees: '+sum(plan.guests)),
           el('strong',{},plan.guests.reduce((n,g)=>n+guestCheckedIn(g),0)+' checked in'))),
       el('div',{class:'guest-heading'},section('Guests'),el('div',{class:'guest-heading-actions'},
         owner?button('Share list',()=>{guestShareOpen=!guestShareOpen;render();

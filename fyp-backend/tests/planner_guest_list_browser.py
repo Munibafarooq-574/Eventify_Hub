@@ -24,7 +24,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None,args=["--no-sandbox"])
-            context=browser.new_context(viewport={"width":390,"height":844},accept_downloads=True)
+            context=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,accept_downloads=True)
             # Capture external sharing and print locally; never send a real message.
             context.add_init_script("""window.open=(url)=>{window.capturedShare=url;};
               window.print=()=>{window.capturedPrint=document.querySelector('#planner-print')?.textContent;};""")
@@ -108,15 +108,33 @@ def main():
             ready()
             page.locator(".tile").filter(has_text="Guest List").click()
             guest_count(2)
-            expect(page.locator(".guest-metric strong")).to_have_text(["3","0","3","0"])
+            expect(page.locator(".guest-metric strong")).to_have_text(["2","0","2","0"])
             expect(page.locator(".guest-list-page")).not_to_contain_text("legacy@example.invalid")
+            expect(page.locator(".guest-current-event")).to_contain_text("Wedding")
+            expect(page.locator(".guest-current-event")).not_to_contain_text("Total guests")
+            expect(page.locator("select[name=activeEvent]")).to_have_count(0)
+            expect(page.locator(".guest-summary-foot")).to_contain_text("Total attendees: 3")
+            assert page.locator("[name=search]").evaluate("(f)=>parseFloat(getComputedStyle(f).fontSize)")>=16
+            assert page.locator("[name=filterGroup]").evaluate("(f)=>parseFloat(getComputedStyle(f).fontSize)")>=16
+
             add("Ali Hassan","03009998888","Neighbours",3)
             guest_count(3)
-            expect(page.locator(".guest-metric strong")).to_have_text(["6","0","6","0"])
+            expect(page.locator(".guest-metric strong")).to_have_text(["3","0","3","0"])
             assert plans["a"]["guests"][-1]["group"]=="Neighbours"
+            expect(page.locator(".guest-summary-foot")).to_contain_text("Total attendees: 6")
+            row=page.locator(".guest-table-row").filter(has_text="Ayesha Khan")
+            expect(row.locator(".guest-table-phone")).to_have_text("03001234567")
+            expect(row.locator(".guest-note")).to_have_text("—")
+            scroll=page.locator(".guest-table-scroll")
+            assert scroll.evaluate("(e)=>e.scrollWidth>e.clientWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            scroll.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
+            assert scroll.evaluate("(e)=>e.scrollLeft>0")
+            assert row.locator(".guest-call").evaluate("(a)=>Math.abs(a.getBoundingClientRect().top-a.parentElement.querySelector('summary').getBoundingClientRect().top)<2")
+
             # Semantic table and per-guest international dialer links.
             expect(page.get_by_role("table",name="Guest List")).to_be_visible()
-            expect(page.get_by_role("columnheader")).to_have_text(["Guest","Guests","RSVP","Actions"])
+            expect(page.get_by_role("columnheader")).to_have_text(["Name","Phone number","Group","Attendees","RSVP","Notes","Actions"])
             call=page.get_by_role("link",name="Call Ayesha Khan")
             expect(call).to_have_attribute("href","tel:+923001234567")
             page.evaluate("window.callMessages=[];window.ReactNativeWebView={postMessage:m=>window.callMessages.push(JSON.parse(m))}")
@@ -127,6 +145,8 @@ def main():
             page.get_by_role("button",name="+ Add guest",exact=True).click()
             editor=page.locator(".guest-editor")
             expect(editor.locator("[name=phone]")).to_be_disabled()
+            assert editor.locator("input:not([type=hidden]),select,textarea").evaluate_all("(fields)=>fields.every(f=>parseFloat(getComputedStyle(f).fontSize)>=16)")
+
             editor.locator("[name=name]").fill("Invalid country")
             editor.get_by_role("button",name="Save guest").click()
             expect(page.locator("#status")).to_contain_text("Select the guest phone country")
@@ -171,7 +191,7 @@ def main():
             editor.locator("[name=checkedIn]").fill("2")
             editor.get_by_role("button",name="Save guest").click()
             expect(page.locator(".guest-table-row")).to_contain_text("2 checked in")
-            expect(page.locator(".guest-metric strong")).to_have_text(["6","3","3","0"])
+            expect(page.locator(".guest-metric strong")).to_have_text(["3","1","2","0"])
             ready()
             page.locator(".guest-table-row summary").click()
             page.get_by_role("button",name="Check in all").click()
@@ -230,16 +250,28 @@ def main():
             expect(page.locator("#share-viewer")).to_contain_text("Off")
             ready()
             # Changing events clears the selected guest IDs and list data.
+            page.get_by_role("button",name="Back to Planner").click()
             page.locator("select[name=activeEvent]").select_option("b")
+            expect(page.locator(".dashboard-hero h2")).to_have_text("Birthday")
+            ready()
+            page.locator(".tile").filter(has_text="Guest List").click()
             guest_count(0)
+            expect(page.locator(".guest-current-event")).to_contain_text("Birthday")
+            expect(page.locator(".guest-metric strong")).to_have_text(["0","0","0","0"])
+            expect(page.locator(".guest-summary-foot")).to_contain_text("Total attendees: 0")
             expect(page.locator(".guest-selection")).to_be_empty()
             more()
             page.locator(".guest-import input").set_input_files({"name":"guest-list.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","buffer":data})
             guest_count(6)
             assert len(plans["a"]["guests"])==6 and len(plans["b"]["guests"])==6
+            expect(page.locator(".guest-metric strong")).to_have_text(["6","2","4","0"])
+            expect(page.locator(".guest-summary-foot")).to_contain_text("Total attendees: 11")
             for width in [320,390,768,1280]:
                 page.set_viewport_size({"width":width,"height":844})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),width
+                if width<=390:
+                    assert page.locator(".guest-table-scroll").evaluate("(e)=>e.scrollWidth>e.clientWidth"),width
+                    assert page.evaluate("Math.abs(window.visualViewport.scale-1)<0.01"),width
                 if width==390 and os.environ.get("PLANNER_GUEST_SCREENSHOT"):
                     page.screenshot(path=os.environ["PLANNER_GUEST_SCREENSHOT"],full_page=True)
             # Public view-only/editor access. Direct reload to rerun hash parsing.
@@ -255,7 +287,7 @@ def main():
             page.get_by_role("button",name="Edit Ayesha Khan").click()
             page.locator("[name=notes]").fill("Edited by guest-list editor")
             page.get_by_role("button",name="Save guest").click()
-            expect(page.locator(".guest-table-row").filter(has_text="Ayesha Khan")).to_contain_text("Edited by guest-list editor")
+            expect(page.locator(".guest-table-row").filter(has_text="Ayesha Khan").locator(".guest-note")).to_have_text("Edited by guest-list editor")
             ready()
             page.locator(".guest-table-row").filter(has_text="Ayesha Khan").locator("summary").click()
             page.once("dialog",lambda dialog:dialog.accept())
@@ -263,7 +295,7 @@ def main():
             guest_count(5)
             assert len(plans["a"]["guests"])==5 and len(plans["b"]["guests"])==6
             assert not errors,errors
-            print("PASS: guest table, PK/US validation, native call bridge, legacy defaults, email removal, custom group, duplicate rejection, RSVP/check-in, bulk paste, CSV/XLSX round-trip, PDF markup, personalized sharing, share/revoke, event isolation, responsive widths, viewer/editor, guest removal")
+            print("PASS: horizontal table, separate phone/notes, entry stats, current event, focus font size, PK/US validation, native call bridge, legacy defaults, email removal, custom group, duplicate rejection, RSVP/check-in, bulk paste, CSV/XLSX round-trip, PDF markup, personalized sharing, share/revoke, event isolation, responsive widths, viewer/editor, guest removal")
             browser.close()
     finally:
         server.shutdown()
