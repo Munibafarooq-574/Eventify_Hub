@@ -16,9 +16,10 @@
   const tiles = [
     ['Guests','Guest List','Guests & RSVPs','M4 20v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3m1-8a4 4 0 0 1 4 4m-7-9a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'],
     ['Invitations','Invitation Cards','Design your invite','M3 5h18v14H3Zm0 1 9 7 9-7'],
-    ['Vendors','Vendors','Browse by service','M3 10h18l-2-5H5Zm2 0v10h14V10m-9 10v-6h4v6'],
     ['Budget','Budget','Spending & payments','M3 5h18v14H3Zm18 5h-6v4h6m-4-2h.01'],
-    ['Checklist','Checklist','Tasks & due dates','M6 4h12v17H6Zm3 0V2h6v2m-6 8 2 2 4-4'],
+    ['Checklist','Checklist','Stay organized','M6 4h12v17H6Zm3 0V2h6v2m-6 8 2 2 4-4'],
+    ['Vendors','Vendors','Browse services','M3 10h18l-2-5H5Zm2 0v10h14V10m-9 10v-6h4v6'],
+    ['Details','Event Details','Date, time & venue','M3 6h18v15H3Zm4-4v8m10-8v8M3 12h18'],
   ];
   function tileIcon(path) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -174,10 +175,21 @@
     if (!response.ok) throw new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.');
     return result;
   }
-  async function load(id) {
-    plan = await (shared ? request('/shared/' + shareId,'GET',undefined,linkKey) : request('/owned/' + id));
+  function showPlan(next) {
+    plan = next;
     guestEdit = null; expenseEdit = null; taskEdit = null;
     render();
+  }
+  async function load(id) {
+    showPlan(await (shared ? request('/shared/' + shareId,'GET',undefined,linkKey) : request('/owned/' + id)));
+  }
+  function showCreatedPlan(created, bookingId) {
+    // POST returns the saved planner. Reuse it instead of starting another load
+    // that might fail after the event was already created.
+    eventOptions = [{id:created._id,name:created.event.name},...eventOptions.filter(item=>
+      item.id!==created._id && (!bookingId || item.id!==bookingId))];
+    creating = false;
+    showPlan(created);
   }
   async function save(update, message = 'Saved.') {
     const payload = { revision:plan.revision, ...update };
@@ -202,24 +214,25 @@
     const option = eventOptions.find(item=>item.id===key);
     if (!option) return;
     guestQuery = ''; guestGroup = ''; guestStatus = ''; selectedGuest = ''; taskFilter = 'All'; sharePanelRole = '';
-    if (!option.booking) return load(option.id);
+    if (!option.booking) {
+      const next = await request('/owned/' + option.id);
+      creating = false;
+      return showPlan(next);
+    }
     const created = await request('','POST',{orderId:option.id});
-    await load(created._id);
-    await list();
+    showCreatedPlan(created,option.id);
   }
-  function eventPicker() {
+  function eventPicker(home = false) {
     return el('div',{class:'event-picker'},
       select('activeEvent','Current event', [['','Select an event'],...eventOptions.map(item=>[item.id,item.name])],
         plan?._id || '',event=>{ const key=event.target.value; event.target.value=plan?._id||''; void action(()=>chooseEvent(key)); }),
-      plan ? el('small',{},[plan.event.date,displayTime(plan.event.time)].filter(Boolean).join(' · '),
+      plan && !home ? el('small',{},[plan.event.date,displayTime(plan.event.time)].filter(Boolean).join(' · '),
         plan.event.totalGuests != null ? el('span',{class:'event-total'},'Total guests: '+plan.event.totalGuests) : null) : null);
   }
   function createPanel() {
     return panel(section('Create an event plan'),form(eventInputs({currency:'PKR'},false,true),async values=>{
       const created=await request('','POST',eventData(values));
-      creating=false;
-      await load(created._id);
-      await list();
+      showCreatedPlan(created);
     },'Create plan',button('Cancel',()=>{creating=false;render();})));
   }
   function eventInputs(event, locked = false, create = false) {
@@ -232,6 +245,75 @@
       locked ? input('currency','Currency',{ value:event.currency,readonly:true }) : select('currency','Currency',['PKR','USD'],event.currency),
     ];
   }
+  // Calendar-day arithmetic avoids daylight-saving and midnight rounding errors.
+  function calendarDay(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
+    const date = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10) === value
+      ? date.valueOf() / 86400000 : null;
+  }
+  function dashboardDate(value) {
+    return calendarDay(value) === null ? '' : new Intl.DateTimeFormat('en-GB',{
+      day:'numeric',month:'short',year:'numeric',timeZone:'UTC',
+    }).format(new Date(value+'T00:00:00Z'));
+  }
+  function openTab(key) {
+    notice(''); tab=key; creating=false; render(); window.scrollTo(0,0);
+    if(key==='Guests' && plan) void action(()=>load(plan._id));
+  }
+  function eventDetailsForm() {
+    return form(eventInputs(plan.event,Boolean(plan.orderId)),values=>save({event:eventData(values)}));
+  }
+  function dashboard() {
+    const newPlanButton = () => button('+ New event',()=>{creating=true;render();
+      content.querySelector('.create-event-panel')?.scrollIntoView({block:'nearest'});
+    },{class:'new-event-button','aria-expanded':String(creating)});
+    const creation = creating ? el('div',{class:'create-event-panel'},createPanel()) : null;
+    const switcher = el('div',{class:'dashboard-switcher'},eventPicker(true),newPlanButton());
+    if (!plan) return el('div',{class:'planner-home'},switcher,creation,
+      el('section',{class:'dashboard-empty'},tileIcon(tiles[5][3]),
+        section(eventOptions.length ? 'Choose an event' : 'Plan your next event'),
+        info(eventOptions.length ? 'Select a booked event to start planning.' : 'Create an event to organize guests, invitations, budget and tasks.')));
+    const event = plan.event;
+    const eventDay = calendarDay(event.date), currentDay = calendarDay(today());
+    const days = eventDay === null ? null : eventDay-currentDay;
+    const tasks = plan.tasks;
+    const completed = tasks.filter(task=>task.done).length;
+    const progress = tasks.length ? Math.round(completed/tasks.length*100) : null;
+    const guestCount = event.totalGuests ?? plan.guests.length;
+    const pending = tasks.filter(task=>!task.done);
+    const upcoming = [...pending].sort((a,b)=>
+      (calendarDay(a.date) === null ? Infinity : calendarDay(a.date)) -
+      (calendarDay(b.date) === null ? Infinity : calendarDay(b.date))).slice(0,3);
+    const metric = (value,label) => el('div',{class:'dashboard-metric'},el('strong',{},String(value)),el('span',{},label));
+    const hero = el('section',{class:'dashboard-hero','aria-label':'Selected event overview'},
+      el('p',{class:'dashboard-eyebrow'},days===null?'Your event':days<0?'Past event':days===0?'Today’s event':'Upcoming event'),
+      el('h2',{},event.name),
+      el('p',{class:'dashboard-event-meta'},[dashboardDate(event.date),displayTime(event.time),event.venue].filter(Boolean).join(' · ') || 'Event details not set'),
+      el('div',{class:'dashboard-metrics'},
+        metric(days===null?'—':days<0?'Past':days,days===0?'Today':days===null?'Date not set':days<0?'Event date':'Days left'),
+        metric(guestCount,event.totalGuests==null?'Guests listed':'Planned guests'),
+        metric(progress===null?'—':progress+'%','Tasks done')),
+      el('div',{class:'dashboard-progress-label'},el('span',{},'Checklist progress'),el('span',{},completed+' of '+tasks.length+' tasks')),
+      el('progress',{value:completed,max:tasks.length||1,'aria-label':'Checklist progress'}));
+    const shortcuts = el('nav',{class:'tile-grid','aria-label':'Event planning tools'},tiles.map(([key,label,subtitle,path])=>
+      button([tileIcon(path),el('strong',{},label),el('small',{},subtitle)],()=>openTab(key),{class:'tile'})));
+    const upcomingPanel = el('section',{class:'dashboard-upcoming'},
+      el('div',{class:'section-heading'},section('Upcoming tasks'),el('span',{class:'dashboard-pending'},pending.length+' pending')),
+      upcoming.length ? el('ul',{class:'dashboard-task-list'},upcoming.map(task=>{
+        const day=calendarDay(task.date);
+        const overdue=day!==null && day<currentDay;
+        return el('li',{},el('span',{class:'dashboard-task-dot','aria-hidden':'true'}),
+          el('span',{class:'dashboard-task-title'},task.title),
+          el('span',{class:overdue?'dashboard-task-date overdue':'dashboard-task-date'},
+            overdue?'Overdue · '+dashboardDate(task.date):dashboardDate(task.date)||'No due date'));
+      })) : info(tasks.length?'All tasks are complete.':'Add tasks to start planning.'),
+      button(tasks.length?'View checklist':'Add a task',()=>{
+        openTab('Checklist');
+        if (!tasks.length) { taskEdit={}; render(); }
+      },{class:'dashboard-checklist-link'}));
+    return el('div',{class:'planner-home'},switcher,creation,hero,shortcuts,upcomingPanel);
+  }
   function render() {
     if (shared) {
       title.textContent = plan.name;
@@ -239,20 +321,12 @@
       return;
     }
     if (tab === 'Home') {
-      title.textContent = 'Planner';
-      content.replaceChildren(eventPicker(),
-        el('div',{class:'tile-grid'},tiles.map(([key,label,subtitle,path])=>button(
-          [tileIcon(path),
-            el('strong',{},label),el('small',{},subtitle)],
-          ()=>{
-            notice('');tab=key;render();window.scrollTo(0,0);
-            if(key==='Guests' && plan) void action(()=>load(plan._id));
-          },{class:'tile'}))),
-        creating ? createPanel() : toolbar(button('New event plan',()=>{creating=true;render();})));
+      title.textContent = 'My Planner';
+      content.replaceChildren(dashboard());
       return;
     }
     title.textContent = tiles.find(([key])=>key===tab)[1];
-    const views = {Guests:()=>guestView(true), Budget:budgetView, Invitations:inviteView, Checklist:checklistView, Vendors:vendorView};
+    const views = {Guests:()=>guestView(true), Budget:budgetView, Invitations:inviteView, Checklist:checklistView, Vendors:vendorView, Details:()=>panel(section('Event details'),eventDetailsForm())};
     content.replaceChildren(
       toolbar(button('←',()=>{tab='Home';creating=false;notice('');render();window.scrollTo(0,0);},{class:'back','aria-label':'Back to Planner'})),
       eventPicker(),
@@ -510,7 +584,7 @@
         await save({card:{host,template,language,color,font,message,photo}});
       },'Save card')),
       el('details',{class:'panel'},el('summary',{},'Event details'),
-        form(eventInputs(event,Boolean(plan.orderId)),values=>save({event:eventData(values)}))),
+        eventDetailsForm()),
       panel(section('Personalized invitations'),info('Each guest gets a unique RSVP link. Only the guest name and card details are visible through it.'),
         plan.guests.length?toolbar(
           button('Generate all links',()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))),
@@ -660,12 +734,21 @@
         'Your RSVP: '+current.status));
   }
 
+  async function startDashboard() {
+    content.replaceChildren(panel(info('Loading your events…')));
+    try { await list(); }
+    catch(error) {
+      content.replaceChildren(panel(info('Could not load your events. Please try again.'),
+        button('Try again',()=>action(startDashboard),{class:'primary'})));
+      throw error;
+    }
+  }
   window.startWenciaPlanner = value => {
     if(shared||inviteKey||typeof value!=='string')return;
     token=value;
     if(initialised)return;
     initialised=true;
-    void action(list);
+    void action(startDashboard);
   };
   window.addEventListener('message',event=>{
     if(event.source===window.parent&&event.data?.wenciaPlannerSession) window.startWenciaPlanner(event.data.wenciaPlannerSession);
