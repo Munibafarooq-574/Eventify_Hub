@@ -11,6 +11,8 @@
   const shared = Boolean(shareId && linkKey);
   let token = '', plan = null, tab = 'Home', busy = false, guestEdit = null, expenseEdit = null;
   let guestQuery = '', guestGroup = '', guestStatus = '', initialised = false;
+  let guestSelecting = false, guestShareOpen = false;
+  const guestSelected = new Set();
 
   let sharePanelRole = '', eventOptions = [], creating = false, taskEdit = null, selectedGuest = '', taskFilter = 'All';
   const tiles = [
@@ -64,17 +66,19 @@
     }));
     return el('label', {}, label, field);
   }
-  function validGuestPhone(value) {
-    const compact = value.replace(/[\s().-]/g,'');
-    return /^(?:0|\+?92)3\d{9}$/.test(compact) || /^(?:\+?1)?[2-9]\d{2}[2-9]\d{6}$/.test(compact);
+  function normalizedGuestPhone(value) {
+    const compact = String(value || '').replace(/[\s().-]/g,'');
+    if (/^(?:0|\+?92)3\d{9}$/.test(compact)) return '0'+compact.slice(-10);
+    if (/^(?:\+?1)?[2-9]\d{2}[2-9]\d{6}$/.test(compact)) return '+1'+compact.slice(-10);
+    return '';
   }
-  function contactField(value) {
-    return input('phone','Contact number',{type:'tel',value,maxlength:40,required:true,
+  function contactField(value, legacy = false) {
+    return input('phone','Contact number',{type:'tel',value,maxlength:40,required:!legacy,
       placeholder:'03XX XXXXXXX or +1 XXX XXX XXXX',
       oninput:event=>event.target.setCustomValidity(''),
       onblur:event=>{
         const field=event.target;
-        field.setCustomValidity(!field.value || validGuestPhone(field.value) ? '' :
+        field.setCustomValidity(normalizedGuestPhone(field.value) || (legacy && field.value.trim() === value) ? '' :
           'Enter a valid Pakistan mobile or USA phone number.');
       }});
   }
@@ -176,6 +180,9 @@
     return result;
   }
   function showPlan(next) {
+    if (plan?._id !== next?._id) {
+      guestSelected.clear(); guestSelecting=false; guestShareOpen=false;
+    }
     plan = next;
     guestEdit = null; expenseEdit = null; taskEdit = null;
     render();
@@ -344,86 +351,193 @@
   function stats(values) {
     return el('div',{ class:'stats' },values.map(([label,value])=>el('div',{ class:'stat' },el('strong',{},String(value)),el('small',{},label))));
   }
+  const guestCount = guest => guest.attendees ?? 1;
+  const guestCheckedIn = guest => guest.checkedIn ?? 0;
+  function guestGroups() {
+    const names = new Map(groups.map(group=>[group.toLowerCase(),group]));
+    for (const guest of plan.guests) if (!names.has(guest.group.toLowerCase())) names.set(guest.group.toLowerCase(),guest.group);
+    return [...names.values()];
+  }
+  function guestRow(values, previous = {}) {
+    const name=String(values.name||'').trim(), phone=String(values.phone||'').trim();
+    const group=String(values.group||'').trim();
+    const attendees=Number(values.attendees ?? 1), checkedIn=Number(values.checkedIn ?? 0);
+    if (!name || name.length>100) throw new Error('Enter a guest name of 1–100 characters.');
+    if (!normalizedGuestPhone(phone) && (!previous.id || phone !== previous.phone))
+      throw new Error('Enter a valid Pakistan mobile or USA phone number for '+name+'.');
+    if (!group || group.length>60) throw new Error('Enter a group name of 1–60 characters.');
+    if (!Number.isSafeInteger(attendees) || attendees<1 || attendees>1000)
+      throw new Error('Attendees for '+name+' must be a whole number from 1 to 1,000.');
+    if (!Number.isSafeInteger(checkedIn) || checkedIn<0 || checkedIn>attendees)
+      throw new Error('Checked-in count for '+name+' must be between zero and the attendee count.');
+    return {id:previous.id || id(),name,phone,group,status:values.status || 'Pending',attendees,checkedIn,notes:String(values.notes||'').trim()};
+  }
+  function validateGuestContacts(entries) {
+    if(entries.length>1000)throw new Error('A list supports up to 1,000 guest entries.');
+    const previous=new Map(plan.guests.map(guest=>[guest.id,normalizedGuestPhone(guest.phone)])), contacts=new Map();
+    for (const guest of entries) {
+      const phone=normalizedGuestPhone(guest.phone);
+      if (!phone) continue;
+      const matches=contacts.get(phone)||[];
+      matches.push(guest);contacts.set(phone,matches);
+    }
+    for (const [phone,matches] of contacts) if(matches.length>1 && matches.some(guest=>previous.get(guest.id)!==phone))
+      throw new Error('Duplicate contact number: '+phone+'. Use one guest entry with the total attendees.');
+    return entries;
+  }
+  async function saveGuests(entries, message) {
+    // Send only the Guest List fields. Existing invite tokens remain server-owned.
+    await save({guests:validateGuestContacts(entries).map(g=>({id:g.id,name:g.name,phone:g.phone,
+      group:g.group,status:g.status,notes:g.notes||'',attendees:guestCount(g),checkedIn:guestCheckedIn(g)}))},message);
+  }
+  function openGuestEditor(value) {
+    guestEdit=value; render();
+    content.querySelector('.guest-editor')?.scrollIntoView({block:'nearest'});
+  }
+  function guestImportRows(rows) {
+    const [head,...imported]=rows;
+    if(!head)throw new Error('The spreadsheet is empty.');
+    const names=head.map(value=>String(value || '').toLowerCase().trim());
+    const nameIndex=names.indexOf('name');
+    if(nameIndex<0)throw new Error('The first row must include a Name column.');
+    const get=(row,aliases)=>String(row[names.findIndex(column=>aliases.includes(column))]??'').trim();
+    const entries=imported.filter(row=>row.some(cell=>String(cell??'').trim())).map(row=>{
+      const group=get(row,['group','side','group / side','group/side']);
+      const state=get(row,['rsvp','status','rsvp status']);
+      return guestRow({name:get(row,['name']),phone:get(row,['contact','phone','contact number']),
+        group:group||'Other',status:rsvps.find(item=>item.toLowerCase()===state.toLowerCase())||'Pending',
+        attendees:get(row,['attendees','number of attendees'])||1,checkedIn:get(row,['checked in','checked-in'])||0,
+        notes:get(row,['notes'])});
+    });
+    if(!entries.length)throw new Error('No guest names were found.');
+    return entries;
+  }
   function guestView(writable) {
-    const columns = ['Name','Contact number','Email','Group / Side','RSVP','Notes'];
-    const rows = guests => guests.map(g=>[g.name,g.phone,g.email,g.group,g.status,g.notes]);
-    const results = el('div');
-    const filter = () => {
-      const find = guestQuery.toLocaleLowerCase().trim();
-      const entries = plan.guests.filter(g => (!guestGroup || g.group === guestGroup) && (!guestStatus || g.status === guestStatus) &&
-        (!find || [g.name,g.phone,g.email].some(value => value.toLocaleLowerCase().includes(find))));
-      results.replaceChildren(entries.length ? table(['Guest','Contact','RSVP'],entries.map(g=>[
-        el('div',{},writable ? button(g.name,()=>{guestEdit=g;render();},{class:'text-button'}) : el('strong',{},g.name),
-          el('small',{},g.group)),
-        el('div',{},g.phone || g.email || '—',!writable && g.phone && g.email ? el('small',{},g.email) : null,
-          !writable && g.notes ? el('small',{},g.notes) : null),
-        el('span',{class:'badge '+g.status.toLowerCase()},g.status),
-      ]),'guest-table') : info('No guests match the current filters.'));
-
-    };
-    const controls = el('div',{},
-      input('search','Search guests',{type:'search',value:guestQuery,placeholder:'Name, phone or email',oninput:event=>{guestQuery=event.target.value;filter();}}),
-      el('div',{class:'chips',role:'group','aria-label':'Filter by RSVP'},['',...rsvps].map(state=>
+    const columns=['Name','Contact number','Group / Side','Attendees','RSVP','Checked in','Notes'];
+    const rows=guests=>guests.map(g=>[g.name,g.phone,g.group,guestCount(g),g.status,guestCheckedIn(g),g.notes]);
+    const owner=!shared;
+    const canSelect=owner&&writable;
+    for(const key of guestSelected) if(!plan.guests.some(g=>g.id===key))guestSelected.delete(key);
+    const results=el('div',{class:'guest-cards'});
+    const selection=el('div',{class:'guest-selection'});
+    function updateSelection() {
+      if(!canSelect || !guestSelecting){selection.replaceChildren();return;}
+      const selected=plan.guests.filter(g=>guestSelected.has(g.id));
+      const ready=selected.length && selected.every(g=>g.invite);
+      selection.replaceChildren(el('div',{class:'guest-selection-heading'},el('strong',{},selected.length+' selected'),
+        button('Clear',()=>{guestSelected.clear();filter();})),
+        button(ready?'Refresh invitation links':'Prepare invitations',()=>action(()=>generateInvites(selected.map(g=>g.id))),
+          {class:'primary',disabled:!selected.length}),
+        ready?el('div',{class:'guest-invite-links'},info('Send each personalized RSVP link separately.'),
+          selected.map(g=>el('div',{class:'guest-invite-row'},el('span',{},g.name),
+            button('WhatsApp',()=>action(()=>shareLink(plan.event.name+' · '+g.name,invitationUrl(g),true)),
+              {'aria-label':'Share invitation for '+g.name+' on WhatsApp'})))):null);
+    }
+    function filter() {
+      const find=guestQuery.toLocaleLowerCase().trim(), digits=find.replace(/[^0-9]/g,'');
+      const entries=plan.guests.filter(g=>(!guestGroup || g.group===guestGroup)&&(!guestStatus||g.status===guestStatus)&&
+        (!find || [g.name,g.phone,g.group].some(value=>String(value||'').toLocaleLowerCase().includes(find)) ||
+          (/^[+\d\s().-]+$/.test(find)&&digits&&normalizedGuestPhone(g.phone).includes(digits))));
+      results.replaceChildren(...(entries.length ? entries.map(g=>{
+        const initials=g.name.trim().split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toUpperCase();
+        const avatar=el('span',{class:'guest-avatar','aria-hidden':'true'},initials);
+        const heading=el('div',{class:'guest-card-text'},
+          writable?button(g.name,()=>openGuestEditor(g),{class:'text-button guest-name','aria-label':'Edit '+g.name}):el('strong',{},g.name),
+          el('small',{},g.group+(g.phone?' · '+g.phone:'')),
+          el('small',{},guestCount(g)+(guestCount(g)===1?' attendee':' attendees')+' · '+guestCheckedIn(g)+' checked in'),
+          g.notes?el('p',{class:'guest-note'},g.notes):null);
+        const actions=el('div',{class:'guest-card-actions'},el('span',{class:'badge '+g.status.toLowerCase()},g.status),
+          writable?el('details',{class:'guest-row-menu'},el('summary',{'aria-label':'Actions for '+g.name},'⋯'),
+            el('div',{class:'guest-menu-items'},
+              button('Edit guest',()=>openGuestEditor(g)),
+              button(guestCheckedIn(g)===guestCount(g)?'Undo check-in':'Check in all',()=>action(()=>saveGuests(
+                plan.guests.map(item=>item.id===g.id?{...item,checkedIn:guestCheckedIn(g)===guestCount(g)?0:guestCount(g)}:item)))),
+              owner?button('WhatsApp invitation',()=>action(async()=>{
+                const updated=g.invite?g:(await generateInvites([g.id])).guests.find(item=>item.id===g.id);
+                await shareLink(plan.event.name+' · '+g.name,invitationUrl(updated),true);
+              })):null,
+              button('Remove guest',()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));},{class:'danger'}))):null);
+        return el('article',{class:'guest-card'},
+          canSelect&&guestSelecting?el('input',{type:'checkbox',checked:guestSelected.has(g.id),'aria-label':'Select '+g.name,
+            onchange:event=>{event.target.checked?guestSelected.add(g.id):guestSelected.delete(g.id);updateSelection();}}):null,
+          avatar,heading,actions);
+      }):[el('div',{class:'guest-empty'},section(plan.guests.length?'No matching guests':'Your guest list is empty'),
+        info(plan.guests.length?'Try a different search or filter.':writable?'Add your first guest to start planning.':'No guests have been added yet.'))]));
+      if(canSelect&&guestSelecting&&entries.length)results.prepend(button('Select visible guests',()=>{
+        entries.forEach(g=>guestSelected.add(g.id));filter();
+      },{class:'guest-select-visible'}));
+      updateSelection();
+    }
+    const controls=el('div',{class:'guest-filters'},
+      input('search','Search guests',{type:'search',value:guestQuery,placeholder:'Name, phone or group',oninput:event=>{guestQuery=event.target.value;filter();}}),
+      el('div',{class:'chips guest-status-filters',role:'group','aria-label':'Filter by RSVP'},['','Confirmed','Pending','Declined'].map(state=>
         button(state||'All',event=>{
-          guestStatus=state;
-          event.currentTarget.parentElement.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===event.currentTarget)));
-          filter();
+          guestStatus=state;event.currentTarget.parentElement.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===event.currentTarget)));filter();
         },{'aria-pressed':String(state===guestStatus)}))),
-      select('filterGroup','Group / Side',[['','All groups'],...groups],guestGroup,event=>{guestGroup=event.target.value;filter();}));
-    const exportButtons=toolbar(
-      button('Export Excel',()=>action(()=>download(plannerWorkbook.excel([columns,...rows(plan.guests)]),'guest-list.xlsx'))),
-      button('Export PDF',()=>action(()=>pdf('Guest List', el('h1',{},(shared?plan.name:plan.event.name)+' · Guest List').outerHTML+table(columns,rows(plan.guests)).outerHTML))),
-    );
-    const editor = guestEdit;
-    const editForm = editor ? panel(section(editor.id ? 'Edit guest':'Add guest'),form([
-      input('name','Name',{value:editor.name,maxlength:100,required:true}),
-      contactField(editor.phone),
-      input('email','Email (optional)',{type:'email',value:editor.email,maxlength:160}),
-      select('group','Group / Side',groups,editor.group || 'Family'),
-      select('status','RSVP status',rsvps,editor.status || 'Pending'),
-      input('notes','Notes (optional)',{type:'textarea',value:editor.notes,maxlength:500}),
-    ],(values,node)=>{
-      if (!validGuestPhone(values.phone)) {
-        node.elements.phone.setCustomValidity('Enter a valid Pakistan mobile or USA phone number.');
-        node.elements.phone.reportValidity();
-        return;
-      }
-      return save({guests:editor.id ? plan.guests.map(g=>g.id===editor.id ? {id:g.id,...values}:g)
-        : [...plan.guests,{id:id(),...values}]});
-    },'Save',button('Cancel',()=>{guestEdit=null;render();})),editor.id ? toolbar(button('Remove',()=>{
-      if(confirm('Remove this guest and revoke their invitation?')) void action(()=>save({guests:plan.guests.filter(g=>g.id!==editor.id)}));
-    },{class:'danger'})) : null) : null;
-    const importer = el('label',{},'Import Excel (.xlsx) or CSV',el('input',{type:'file',accept:'.xlsx,.csv,.tsv',onchange:event=>{
-      const file=event.target.files[0]; if(!file)return;
-      void action(async()=>{
-        const [head,...imported]=await plannerWorkbook.importFile(file);
-        if(!head)throw new Error('The spreadsheet is empty.');
-        const names=head.map(value=>String(value || '').toLowerCase().trim());
-        const nameIndex=names.indexOf('name');
-        if(nameIndex<0)throw new Error('The first row must include a Name column.');
-        const get=(row,aliases)=>String(row[names.findIndex(column=>aliases.includes(column))]??'').trim();
-        const entries=imported.filter(row=>String(row[nameIndex]??'').trim()).map(row=>{
-          const group=get(row,['group','side','group / side','group/side']);
-          const state=get(row,['rsvp','status','rsvp status']);
-          return {id:id(),name:String(row[nameIndex]).trim(),phone:get(row,['contact','phone','contact number']),email:get(row,['email']),
-            group:groups.find(item=>item.toLowerCase()===group.toLowerCase())||'Other',
-            status:rsvps.find(item=>item.toLowerCase()===state.toLowerCase())||'Pending',notes:get(row,['notes'])};
-        });
-        if(!entries.length)throw new Error('No guest names were found.');
-        const invalid = entries.find(guest=>!validGuestPhone(guest.phone));
-        if(invalid)throw new Error('Enter a valid Pakistan mobile or USA phone number for '+invalid.name+' before importing.');
-        if(plan.guests.length+entries.length>1000)throw new Error('A list supports up to 1,000 guests.');
-        await save({guests:[...plan.guests,...entries]}, entries.length+' guests imported.');
+      select('filterGroup','Group / Side',[['','All groups'],...guestGroups()],guestGroup,event=>{guestGroup=event.target.value;filter();}));
+    const editor=guestEdit;
+    let editForm=null;
+    if(editor?.bulk) {
+      editForm=el('section',{class:'panel guest-editor'},section('Add multiple guests'),
+        info('Paste one guest per line: Name, Phone, Group, Attendees. Group and attendees are optional.'),
+        form([input('guestLines','Guest entries',{type:'textarea',required:true,rows:5,placeholder:'Ayesha Khan, 03001234567, Family, 2'})],async values=>{
+          const file=new File(['Name,Contact number,Group,Attendees\n'+values.guestLines],'guests.csv',{type:'text/csv'});
+          const entries=guestImportRows(await plannerWorkbook.importFile(file));
+          await saveGuests([...plan.guests,...entries],entries.length+' guests added.');
+        },'Add guests',button('Cancel',()=>openGuestEditor(null))));
+    } else if(editor) {
+      const customGroup=input('newGroup','New group name',{maxlength:60,placeholder:'e.g. Neighbours'});
+      customGroup.hidden=true;customGroup.querySelector('input').disabled=true;
+      const groupField=select('group','Group / Side',[...guestGroups().map(g=>[g,g]),['','+ Create custom group']],editor.group||'Family',event=>{
+        const custom=event.target.value==='';
+        customGroup.hidden=!custom;customGroup.querySelector('input').disabled=!custom;
+        customGroup.querySelector('input').required=custom;
+        if(custom)customGroup.querySelector('input').focus();
+      });
+      const legacy=Boolean(editor.id&&!normalizedGuestPhone(editor.phone));
+      const editFields=[input('name','Full name',{value:editor.name,maxlength:100,required:true}),contactField(editor.phone,legacy),
+        groupField,customGroup,input('attendees','Attendees (including guest)',{type:'number',min:1,max:1000,step:1,value:guestCount(editor),required:true}),
+        select('status','RSVP status',rsvps,editor.status||'Pending'),
+        ...(editor.id?[input('checkedIn','Number checked in',{type:'number',min:0,max:1000,step:1,value:guestCheckedIn(editor),required:true})]:[]),
+        input('notes','Notes (optional)',{type:'textarea',value:editor.notes,maxlength:500,rows:2})];
+      editForm=el('section',{class:'panel guest-editor'},section(editor.id?'Edit guest':'Add guest'),
+        form(editFields,values=>{
+          const entry=guestRow({...values,group:values.group||values.newGroup},editor);
+          return saveGuests(editor.id?plan.guests.map(g=>g.id===editor.id?entry:g):[...plan.guests,entry]);
+        },'Save guest',button('Cancel',()=>openGuestEditor(null))));
+    }
+    const importer=el('label',{class:'guest-import'},'Import Excel or CSV',el('input',{type:'file',accept:'.xlsx,.csv,.tsv',onchange:event=>{
+      const file=event.target.files[0];if(!file)return;
+      void action(async()=>{const entries=guestImportRows(await plannerWorkbook.importFile(file));
+        await saveGuests([...plan.guests,...entries],entries.length+' guests imported.');
       });
     }}));
+    const menu=el('details',{class:'guest-more'},el('summary',{'aria-label':'More guest actions'},'⋯'),
+      el('div',{class:'guest-menu-items'},
+        writable?button('Add multiple guests',()=>openGuestEditor({bulk:true})):null,
+        canSelect?button(guestSelecting?'Done selecting':'Select guests',()=>{
+          guestSelecting=!guestSelecting;if(!guestSelecting)guestSelected.clear();render();
+        }):null,
+        writable?importer:null,
+        button('Export Excel',()=>action(()=>download(plannerWorkbook.excel([columns,...rows(plan.guests)]),'guest-list.xlsx'))),
+        button('Export PDF',()=>action(()=>pdf('Guest List',el('h1',{},(shared?plan.name:plan.event.name)+' · Guest List').outerHTML+table(columns,rows(plan.guests)).outerHTML))),
+        button('Refresh RSVPs',()=>action(async()=>{await load(plan._id);notice('RSVPs refreshed.');}))));
+    menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
+    const sum=guests=>guests.reduce((n,g)=>n+guestCount(g),0);
+    const metric=(label,list,style)=>el('div',{class:'guest-metric '+style},el('strong',{},String(sum(list))),el('small',{},label));
     filter();
-    return el('div',{},
-      stats([['Invited',plan.guests.length],...['Confirmed','Pending'].map(state=>[state,plan.guests.filter(g=>g.status===state).length])]),
-      el('div',{class:'section-heading'},section('Guests'),writable ? button('+ Add guest',()=>{guestEdit={};render();},{class:'primary'}):null),
-      editForm, controls, panel(results), panel(writable ? importer : null,el('div',{class:'guest-actions'},exportButtons,
-        button('Refresh RSVPs',()=>action(async()=>{await load(plan._id);notice('RSVPs refreshed.');})))),
-      !shared ? shareView() : null,
-    );
+    return el('div',{class:'guest-list-page'},
+      el('div',{class:'guest-summary'},el('div',{class:'guest-metrics'},
+        metric('Invited',plan.guests,'invited'),...['Confirmed','Pending','Declined'].map(state=>
+          metric(state,plan.guests.filter(g=>g.status===state),state.toLowerCase()))),
+        el('div',{class:'guest-summary-foot'},el('span',{},plan.guests.length+' guest entries · includes companions'),
+          el('strong',{},plan.guests.reduce((n,g)=>n+guestCheckedIn(g),0)+' checked in'))),
+      el('div',{class:'guest-heading'},section('Guests'),el('div',{class:'guest-heading-actions'},
+        owner?button('Share list',()=>{guestShareOpen=!guestShareOpen;render();
+          if(guestShareOpen)content.querySelector('.guest-shared-controls')?.scrollIntoView({block:'nearest'});},{'aria-expanded':String(guestShareOpen)}):null,
+        writable?button('+ Add guest',()=>openGuestEditor({}),{class:'primary'}):null,menu)),
+      editForm,controls,selection,results,
+      owner&&guestShareOpen?el('div',{class:'guest-shared-controls'},shareView()):null);
   }
   function shareView() {
     return panel(section('Share Guest List'),info('Share this event’s list only with people you trust.'),

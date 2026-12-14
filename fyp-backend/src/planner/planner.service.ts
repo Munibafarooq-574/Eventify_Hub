@@ -13,10 +13,22 @@ export const statuses = ['Pending', 'Confirmed', 'Declined'] as const;
 export const templates = ['Shaadi', 'Mehndi', 'Barat', 'Walima', 'Birthday', 'Engagement', 'Corporate'] as const;
 type Status = typeof statuses[number];
 type Category = typeof categories[number];
-type Group = typeof groups[number];
 type Template = typeof templates[number];
 type User = { id: string; role: string };
-type Guest = { id: string; name: string; phone: string; email: string; group: Group; status: Status; notes: string; invite?: string };
+type Guest = { id: string; name: string; phone: string; group: string; status: Status; notes: string;
+  attendees?: number; checkedIn?: number; invite?: string; email?: string /* legacy stored value only */ };
+const MAX_GUEST_PARTY = 1000;
+const normalizedGuestPhone = (phone: string) =>
+  normalizeMarketplacePhone(phone, 'PK') ?? normalizeMarketplacePhone(phone, 'US');
+function guestForResponse(guest: Guest) {
+  const attendees = Number.isSafeInteger(guest.attendees) && guest.attendees! >= 1 && guest.attendees! <= MAX_GUEST_PARTY ? guest.attendees! : 1;
+  const checkedIn = Number.isSafeInteger(guest.checkedIn) && guest.checkedIn! >= 0 && guest.checkedIn! <= attendees ? guest.checkedIn! : 0;
+  const { email: _legacyEmail, ...rest } = guest;
+  return { ...rest, attendees, checkedIn };
+}
+function plannerForResponse(planner: Planner): Planner {
+  return { ...planner, guests: (planner.guests ?? []).map(guestForResponse) };
+}
 type Expense = { id: string; category: Category; vendor: string; estimate: number; actual: number; paid: number; due: string; remind: boolean; remindedFor?: string };
 type Task = { id: string; title: string; date: string; done: boolean };
 type Event = { name: string; date: string; time: string; venue: string; totalGuests?: number; currency: 'PKR' | 'USD' };
@@ -145,16 +157,17 @@ export class PlannerService {
     }
     const data = { owner, event, card: { host: '', template: 'Birthday', language: 'en', color: '#780c60', font: 'serif', photo: '', message: '' } };
     if (orderId) {
-      return this.planners.findOneAndUpdate({ owner, orderId }, { $setOnInsert: { ...data, orderId } }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean();
+      const planner = await this.planners.findOneAndUpdate({ owner, orderId }, { $setOnInsert: { ...data, orderId } }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean();
+      return planner && plannerForResponse(planner);
     }
-    return (await this.planners.create(data)).toObject();
+    return plannerForResponse((await this.planners.create(data)).toObject());
   }
 
   async get(user: User, plannerId: string) {
     const owner = this.owner(user);
     const planner = Types.ObjectId.isValid(plannerId) && await this.planners.findOne({ _id: plannerId, owner }).lean();
     if (!planner) throw new NotFoundException('Planner not found');
-    return planner;
+    return plannerForResponse(planner);
   }
 
   private event(input: Row): Event {
@@ -168,19 +181,51 @@ export class PlannerService {
   }
 
   private guests(value: unknown, previous: Guest[]) {
-    const byId = new Map(previous.map(guest => [guest.id, guest]));
-    return collection(value, 1000, row => {
+    const byId = new Map(previous.map(guest => [guest.id, guestForResponse(guest)]));
+    const groupNames = new Map<string, string>(groups.map(group => [group.toLowerCase(), group]));
+    for (const guest of previous) {
+      if (!groupNames.has(guest.group.toLowerCase())) groupNames.set(guest.group.toLowerCase(), guest.group);
+    }
+    const next = collection(value, 1000, row => {
       const key = id(row.id);
       const oldGuest = byId.get(key);
       const rawPhone = text(row.phone, 40);
-      const phone = normalizeMarketplacePhone(rawPhone, 'PK') ?? normalizeMarketplacePhone(rawPhone, 'US');
+      const phone = normalizedGuestPhone(rawPhone);
       if (!phone && (!oldGuest || rawPhone !== oldGuest.phone)) {
         throw new BadRequestException('Each guest needs a valid Pakistan mobile or USA phone number');
       }
-      return { id: key, name: required(row.name, 100, 'Guest name'), phone: phone ?? rawPhone, email: text(row.email, 160),
-        group: choice(row.group, groups), status: choice(row.status, statuses), notes: text(row.notes, 500),
-        ...(byId.get(key)?.invite && { invite: byId.get(key)!.invite }) };
+      const group = typeof row.group === 'string' ? row.group.trim() : '';
+      if (!group || group.length > 60) throw new BadRequestException('Guest group must be 1–60 characters');
+      const groupKey = group.toLowerCase();
+      if (!groupNames.has(groupKey)) groupNames.set(groupKey, group);
+      const attendees = 'attendees' in row ? row.attendees : oldGuest?.attendees ?? 1;
+      const checkedIn = 'checkedIn' in row ? row.checkedIn : oldGuest?.checkedIn ?? 0;
+      if (typeof attendees !== 'number' || !Number.isSafeInteger(attendees) || attendees < 1 || attendees > MAX_GUEST_PARTY) {
+        throw new BadRequestException('Attendee count must be a whole number from 1 to 1,000');
+      }
+      if (typeof checkedIn !== 'number' || !Number.isSafeInteger(checkedIn) || checkedIn < 0 || checkedIn > attendees) {
+        throw new BadRequestException('Checked-in count must be between zero and the attendee count');
+      }
+      return { id: key, name: required(row.name, 100, 'Guest name'), phone: phone ?? rawPhone,
+        group: groupNames.get(groupKey)!, status: choice(row.status, statuses), notes: text(row.notes, 500),
+        attendees, checkedIn, ...(oldGuest?.invite && { invite: oldGuest.invite }) };
     });
+    const seen = new Map<string, Guest[]>();
+    for (const guest of next) {
+      const phone = normalizedGuestPhone(guest.phone);
+      if (!phone) continue;
+      const matches = seen.get(phone) ?? [];
+      matches.push(guest);
+      seen.set(phone, matches);
+    }
+    for (const [phone, matches] of seen) {
+      // Existing duplicate contacts may be corrected gradually; never introduce
+      // a new duplicate, including a different spelling of the same number.
+      if (matches.length > 1 && matches.some(guest => normalizedGuestPhone(byId.get(guest.id)?.phone ?? '') !== phone)) {
+        throw new BadRequestException('Duplicate contact number: ' + phone);
+      }
+    }
+    return next;
   }
 
   async save(user: User, plannerId: string, body: unknown) {
@@ -234,7 +279,7 @@ export class PlannerService {
       { $set: updates, $inc: { revision: 1 } }, { new: true },
     ).lean();
     if (!result) throw new ConflictException('The planner changed. Reload before saving.');
-    return result;
+    return plannerForResponse(result);
   }
 
   async share(user: User, plannerId: string, body: unknown) {
@@ -266,7 +311,7 @@ export class PlannerService {
       const input = record(body);
       planner = await this.update(planner, input.revision, { guests: this.guests(input.guests, planner.guests) }, { 'share.editor': key });
     }
-    return { role, revision: planner.revision, name: planner.event.name, guests: planner.guests.map(({ invite, ...guest }) => guest) };
+    return { role, revision: planner.revision, name: planner.event.name, guests: planner.guests.map(guestForResponse).map(({ invite, ...guest }) => guest) };
   }
 
   async rsvp(key: string, body?: unknown) {

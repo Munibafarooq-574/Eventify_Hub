@@ -45,7 +45,7 @@ describe('Event Planner permissions and RSVP', () => {
     await service.shared(plannerId.toString(), editor, { revision: 3, budget: 500, guests: [{ ...guest, name: 'Sara Khan', invite: 'spoof' }] });
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: plannerId, owner: owner.id, revision: 3, 'share.editor': editor },
-      { $set: { guests: [{ ...guest, name: 'Sara Khan' }] }, $inc: { revision: 1 } },
+      { $set: { guests: [{ id: guest.id, name: 'Sara Khan', phone: guest.phone, group: guest.group, status: guest.status, notes: guest.notes, invite, attendees: 1, checkedIn: 0 }] }, $inc: { revision: 1 } },
       { new: true },
     );
   });
@@ -177,5 +177,84 @@ describe('Planner guest contacts', () => {
       { $set: { share: { viewer } }, $inc: { revision: 1 } },
       { new: true },
     );
+  });
+});
+
+
+describe('Phase 2 Guest List', () => {
+  const revised = { ...guest, attendees: 3, checkedIn: 2, group: 'Neighbours' };
+
+  it('returns legacy entries without email and defaults counts without a database write', async () => {
+    const { model, service } = fixture();
+    const owned = await service.get(owner, plannerId.toString());
+    expect(owned.guests[0]).toMatchObject({ attendees: 1, checkedIn: 0, invite });
+    expect(owned.guests[0]).not.toHaveProperty('email');
+    for (const key of [viewer, editor]) {
+      const shared = await service.shared(plannerId.toString(), key);
+      expect(shared.guests[0]).toMatchObject({ attendees: 1, checkedIn: 0 });
+      expect(shared.guests[0]).not.toHaveProperty('email');
+      expect(shared.guests[0]).not.toHaveProperty('invite');
+    }
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('saves custom groups, attendee counts, attendance and ignores submitted email and spoofed invitation', async () => {
+    const { model, service } = fixture();
+    await service.save(owner, plannerId.toString(), { revision: 3, guests: [
+      { ...revised, invite: 'spoof', email: 'ignored@example.invalid' },
+      { ...guest, id: 'guest-5678', phone: '+1 202 555 0123', group: ' neighbours ', attendees: 1 },
+    ] });
+    const rows = (model.findOneAndUpdate.mock.calls as unknown as any[][])[0][1].$set.guests;
+    expect(rows[0]).toEqual({ id: guest.id, name: guest.name, phone: guest.phone, group: 'Neighbours',
+      status: guest.status, notes: guest.notes, attendees: 3, checkedIn: 2, invite });
+    expect(rows[1]).toMatchObject({ group: 'Neighbours', phone: '+12025550123', attendees: 1, checkedIn: 0 });
+    expect(rows[1]).not.toHaveProperty('email');
+    expect(rows[1]).not.toHaveProperty('invite');
+  });
+
+  it.each([{attendees:0},{attendees:2.5},{attendees:'3'},{attendees:1001},
+    {checkedIn:-1},{checkedIn:4},{checkedIn:'2'},{checkedIn:1.5},{group:''},{group:'x'.repeat(61)}])(
+    'rejects invalid owner and editor input (%j)', async patch => {
+      const { model, service } = fixture();
+      const body = { revision: 3, guests: [{ ...revised, ...patch }] };
+      await expect(service.save(owner, plannerId.toString(), body)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.shared(plannerId.toString(), editor, body)).rejects.toBeInstanceOf(BadRequestException);
+      expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+  it('rejects duplicate normalized contacts across formats for owner and editor', async () => {
+    const { model, service } = fixture();
+    const body = { revision: 3, guests: [guest, { ...guest, id: 'guest-5678', phone: '+92 300 1234567' }] };
+    await expect(service.save(owner, plannerId.toString(), body)).rejects.toThrow('Duplicate contact number');
+    await expect(service.shared(plannerId.toString(), editor, body)).rejects.toThrow('Duplicate contact number');
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('allows unchanged legacy duplicate contacts, but no additional duplicate', async () => {
+    const duplicate = { ...guest, id: 'guest-5678', phone: '+92 300 1234567' };
+    const { service } = fixture({ ...plan, guests: [guest, duplicate] });
+    await expect(service.save(owner, plannerId.toString(), { revision: 3, guests: [guest, duplicate] })).resolves.toBeDefined();
+    await expect(service.save(owner, plannerId.toString(), { revision: 3, guests: [
+      guest, duplicate, { ...guest, id: 'guest-9012' },
+    ] })).rejects.toThrow('Duplicate contact number');
+  });
+
+  it('preserves attendance and attendee counts when older clients omit the new fields', async () => {
+    const { model, service } = fixture({ ...plan, guests: [revised] });
+    await service.shared(plannerId.toString(), editor, { revision: 3, guests: [{ ...guest, name: 'Updated' }] });
+    expect((model.findOneAndUpdate.mock.calls as unknown as any[][])[0][1].$set.guests[0]).toMatchObject({
+      name: 'Updated', attendees: 3, checkedIn: 2, invite,
+    });
+  });
+
+  it('reuses existing guest invitations without rotating the links or exposing email', async () => {
+    const second = { ...guest, id: 'guest-5678', phone: '03005551234', invite: undefined };
+    const { model, service } = fixture({ ...plan, guests: [revised, second] });
+    await service.invite(owner, plannerId.toString(), { revision: 3, guestIds: [guest.id, second.id] });
+    const rows = (model.findOneAndUpdate.mock.calls as unknown as any[][])[0][1].$set.guests;
+    expect(rows[0]).toMatchObject({ invite, attendees: 3, checkedIn: 2 });
+    expect(rows[1].invite).toMatch(/^[\w-]{32}$/);
+    expect(rows[0]).not.toHaveProperty('email');
+    expect(rows[1]).not.toHaveProperty('email');
   });
 });
