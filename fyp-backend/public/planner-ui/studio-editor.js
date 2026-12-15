@@ -75,6 +75,91 @@
         n('div',{class:'studio-tile-actions'},btn('Edit',()=>open(d)),btn('Duplicate',()=>duplicate(d)),
           saved.published?.id!==d.id?btn('Delete',()=>api.run(async()=>{if(confirm('Delete this draft?')){const fresh=current();await api.save({...fresh,designs:fresh.designs.filter(item=>item.id!==d.id)});}}),{class:'danger'}):null));
     }
+    // Throw Deck interaction adapted from the supplied MIT component by @dorianbaffier.
+    // Keep the invitation renderers and editor intact; only the gallery presentation changes.
+    function templateDeck(){
+      const templates=R.templates.filter(t=>s.category==='All'||s.category===t.category);
+      const count=templates.length;
+      if(!count)return n('p',{class:'studio-empty'},'No templates in this category.');
+      const deck=n('section',{class:'studio-deck','aria-label':'Template deck. Swipe or use the arrow keys to browse.'});
+      const stage=n('div',{class:'studio-deck-stage'});
+      const counter=n('span',{class:'studio-deck-counter','aria-live':'polite','aria-atomic':'true'});
+      const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let index=Math.max(0,templates.findIndex(t=>t.id===s.deckTemplate)),drag=null,busy=false;
+      const mod=i=>(i+count)%count;
+      const pose=(depth,extra=0)=>'translate3d(0,'+(depth*9-extra)+'px,0) rotate('+([0,-2,1.5,-1][depth]||0)+'deg) scale('+(1-depth*.035)+')';
+      const cards=templates.map(t=>{
+        const d=R.makeDesign(t.id),sample={name:t.sample,date:'2027-02-14',time:'18:00',venue:'Grand Garden, Islamabad'};
+        const card=btn(n('span',{class:'studio-card-content'},thumb(d,sample),n('span',{class:'studio-tile-info'},n('strong',{},t.name),n('small',{},t.style))),e=>{
+          if(!busy&&cards[index]===card&&(e.detail===0||!card._suppressClick))open(d);
+        },{class:'studio-template studio-deck-card','aria-label':'Use '+t.name});
+        card.addEventListener('pointerdown',e=>{
+          if(busy||cards[index]!==card||!e.isPrimary||e.button!==0)return;
+          card._suppressClick=false;
+          drag={id:e.pointerId,card,x:e.clientX,y:e.clientY,start:performance.now(),dx:0,dy:0,moved:false};
+          card.setPointerCapture(e.pointerId);
+        });
+        card.addEventListener('pointermove',e=>{
+          if(drag?.id!==e.pointerId||drag.card!==card)return;
+          drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;
+          if(Math.hypot(drag.dx,drag.dy)>5)drag.moved=true;
+          if(!drag.moved)return;
+          card._suppressClick=true;card.dataset.state='drag';
+          const w=card.offsetWidth||1;
+          card.style.transform='translate3d('+drag.dx+'px,'+drag.dy*.35+'px,0) rotate('+clamp(drag.dx/w*18,-18,18)+'deg)';
+          const rise=Math.min(1,Math.abs(drag.dx)/(w*.35))*6;
+          for(let depth=1;depth<Math.min(count,4);depth++)cards[mod(index+depth)].style.transform=pose(depth,rise);
+        });
+        const finish=(e,cancel=false)=>{
+          if(drag?.id!==e.pointerId||drag.card!==card)return;
+          const {dx,dy,start,moved}=drag;drag=null;
+          if(card.hasPointerCapture(e.pointerId))card.releasePointerCapture(e.pointerId);
+          if(moved)card._suppressClick=true;
+          const w=card.offsetWidth||1,velocity=Math.abs(dx)/Math.max(1,performance.now()-start);
+          if(count>1&&!cancel&&Math.abs(dx)>Math.abs(dy)*.7&&(Math.abs(dx)>w*.35||(Math.abs(dx)>18&&velocity>.5))){
+            cycle(dx<0?1:-1,dx,dy*.35,false);
+          }else{layout();}
+        };
+        card.addEventListener('pointerup',finish);
+        card.addEventListener('pointercancel',e=>finish(e,true));
+        card.addEventListener('lostpointercapture',e=>finish(e,true));
+        return card;
+      });
+      function layout(){
+        cards.forEach((card,i)=>{
+          const depth=mod(i-index),top=depth===0;
+          card.hidden=depth>3;card.inert=!top;card.tabIndex=top?0:-1;
+          card.setAttribute('aria-hidden',String(!top));
+          card.dataset.state='rest';card.style.zIndex=String(4-depth);card.style.transform=pose(Math.min(depth,3));
+        });
+        s.deckTemplate=templates[index].id;
+        counter.textContent=String(index+1).padStart(2,'0')+' / '+String(count).padStart(2,'0');
+        counter.setAttribute('aria-label',templates[index].name+', '+(index+1)+' of '+count);
+      }
+      async function cycle(step,dx=0,dy=0,focus=false){
+        if(busy||count<2)return;
+        busy=true;
+        const departing=cards[index],next=mod(index+step),w=departing.offsetWidth||220;
+        const preserveFocus=focus||document.activeElement===departing;
+        if(!reduced()&&typeof departing.animate==='function'){
+          departing.dataset.state='fly';
+          const direction=step>0?-1:1;
+          try{await departing.animate([{transform:'translate3d('+dx+'px,'+dy+'px,0) rotate('+clamp(dx/w*18,-18,18)+'deg)'},{transform:'translate3d('+direction*w*1.25+'px,-30px,0) rotate('+direction*18+'deg)',opacity:0}],{duration:200,easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'}).finished;}catch{}
+          // Remove the animation fill before placing the thrown card behind the stack.
+          departing.getAnimations().forEach(a=>a.cancel());
+        }
+        if(!deck.isConnected){busy=false;return;}
+        index=next;layout();busy=false;
+        if(preserveFocus)cards[index].focus({preventScroll:true});
+      }
+      const prev=btn('‹',()=>cycle(-1),{'aria-label':'Previous card',class:'studio-deck-arrow',disabled:count<2});
+      const next=btn('›',()=>cycle(1),{'aria-label':'Next card',class:'studio-deck-arrow',disabled:count<2});
+      deck.addEventListener('keydown',e=>{
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();cycle(e.key==='ArrowRight'?1:-1,0,0,true);}
+      });
+      stage.append(...cards);deck.append(stage,n('div',{class:'studio-deck-nav'},prev,counter,next));layout();
+      return deck;
+    }
     function gallery(){
       const saved=current(),categories=['All','Wedding','Celebrations','Milestones'];
       const active=s.view||'templates';
@@ -92,11 +177,8 @@
       else body=n('div',{class:'studio-view'},actions,
         selected?n('div',{class:'studio-recent'},btn(thumb(selected),()=>open(selected),{class:'studio-preview-button','aria-label':'Edit '+selected.name}),n('div',{},n('strong',{},selected.name),n('small',{},saved.published?.id===selected.id?'Published':'Saved draft')),btn('My designs',()=>{s.view='saved';draw();})):null,
         n('div',{class:'studio-section-title'},n('h3',{},'Explore templates'),n('small',{},'12 editable designs')),
-        n('div',{class:'studio-filters',role:'group','aria-label':'Template category'},categories.map(c=>btn(c,()=>{s.category=c;draw();},{'aria-pressed':String(s.category===c)}))),
-        n('div',{class:'studio-gallery'},R.templates.filter(t=>s.category==='All'||s.category===t.category).map(t=>{
-          const d=R.makeDesign(t.id),sample={name:t.sample,date:'2027-02-14',time:'18:00',venue:'Grand Garden, Islamabad'};
-          return btn(n('span',{class:'studio-card-content'},thumb(d,sample),n('span',{class:'studio-tile-info'},n('strong',{},t.name),n('small',{},t.style))),()=>open(d),{class:'studio-template','aria-label':'Use '+t.name});
-        })));
+        n('div',{class:'studio-filters',role:'group','aria-label':'Template category'},categories.map(c=>btn(c,()=>{s.category=c;s.deckTemplate=null;draw();},{'aria-pressed':String(s.category===c)}))),
+        templateDeck());
       replace(root,n('div',{class:'studio-heading'},n('h2',{},'Invitation Studio')),tabs,body);
     }
     async function persist(publish){
