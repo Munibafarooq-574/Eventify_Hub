@@ -103,18 +103,19 @@ def main():
             expect(page.locator(".dashboard-task-title")).to_have_text(["Pay deposit","Send invitations","Choose flowers"])
             expect(page.locator(".overdue")).to_contain_text("Overdue")
             expect(page.locator(".tile")).to_have_count(6)
-            # Verify all six navigation targets and the existing back controls.
+            # Verify all six navigation targets use internal back without visible arrows.
             for name in ["Guest List","Invitation Cards","Budget","Checklist","Vendors","Event Details"]:
                 page.get_by_role("button",name=name,exact=False).filter(has=page.locator(".glyph")).click()
                 expect(page.locator("#title")).to_have_text(name)
                 ready()
-                page.get_by_role("button",name="Back to Planner").click()
+                expect(page.get_by_role("button",name="Back to Planner")).to_have_count(0)
+                assert page.evaluate("window.plannerBack()")
                 expect(page.locator("#title")).to_have_text("My Planner")
             page.get_by_role("button",name="View checklist").click()
             page.locator(".list-row").filter(has_text="Send invitations").get_by_role("checkbox").check()
             expect(page.locator("#status")).to_contain_text("Saved")
             ready()
-            page.get_by_role("button",name="Back to Planner").click()
+            assert page.evaluate("window.plannerBack()")
             expect(page.locator(".dashboard-metric strong")).to_have_text(["11","150","50%"])
             assert len([r for r in requests if r==("PATCH","/owned/a")])==1
             # Failed switching must keep the original event, then retry can switch.

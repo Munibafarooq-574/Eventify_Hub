@@ -57,6 +57,7 @@
       }).catch(error=>{if(version===frame)api.run(()=>{throw error;});});
     }
     function goGallery(){if(s.dirty&&!confirm('Leave this unsaved design?'))return;s.mode='gallery';s.dirty=false;draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
+    root.plannerBack=()=>{if(s.mode==='editor'){const focused=document.activeElement;if(root.contains(focused)&&focused instanceof HTMLElement)focused.blur();goGallery();return true;}if(s.view!=='templates'){s.view='templates';draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));return true;}return false;};
     function thumb(design,previewEvent=event){const c=n('canvas',{class:'studio-thumb','aria-hidden':'true'});R.render(c,design,previewEvent,'','',{scale:.5}).catch(()=>{c.classList.add('studio-thumb-error');});return c;}
     function duplicate(d){const copy=R.clone(d);copy.id=R.id();copy.name=d.name.slice(0,65)+' copy';copy.layers.forEach(l=>l.id=R.id());open(copy);}
     async function editExisting(){
@@ -90,10 +91,13 @@
       const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let index=Math.max(0,templates.findIndex(t=>t.id===s.deckTemplate)),drag=null,busy=false,queued=null,dragFrame=0;
       const mod=i=>(i+count)%count;
-      const pose=(depth,extra=0)=>'translate3d(0,'+(depth*9-extra)+'px,0) rotate('+([0,-2,1.5,-1][depth]||0)+'deg) scale('+(1-depth*.035)+')';
+      const pose=(depth,extra=0)=>'translate3d(0,'+(depth*12-extra)+'px,0) rotate('+([0,-4,3,-2][depth]||0)+'deg) scale('+(1-depth*.048)+')';
+      const previews=[];
       const cards=templates.map(t=>{
         const d=R.makeDesign(t.id),sample={name:t.sample,date:'2027-02-14',time:'18:00',venue:'Grand Garden, Islamabad'};
-        const card=btn(n('span',{class:'studio-card-content'},thumb(d,sample),n('span',{class:'studio-tile-info'},n('strong',{},t.name),n('small',{},t.style))),e=>{
+        const previewCanvas=n('canvas',{class:'studio-thumb','aria-hidden':'true'});
+        previews.push(()=>R.render(previewCanvas,d,sample,'','',{scale:.5}).catch(()=>previewCanvas.classList.add('studio-thumb-error')));
+        const card=btn(n('span',{class:'studio-card-content'},previewCanvas,n('span',{class:'studio-tile-info'},n('strong',{},t.name),n('small',{},t.style))),e=>{
           if(!busy&&cards[index]===card&&(e.detail===0||!card._suppressClick))open(d);
         },{class:'studio-template studio-deck-card','aria-label':'Use '+t.name});
         card.addEventListener('pointerdown',e=>{
@@ -112,8 +116,8 @@
           if(!dragFrame)dragFrame=requestAnimationFrame(()=>{
             dragFrame=0;if(!drag||!card.isConnected)return;
             const {dx,dy,width:w}=drag;
-            card.style.transform='translate3d('+dx+'px,'+dy*.35+'px,0) rotate('+clamp(dx/w*18,-18,18)+'deg)';
-            const rise=Math.min(1,Math.abs(dx)/(w*.35))*6;
+            card.style.transform='translate3d('+dx+'px,'+(dy*.45-Math.min(15,Math.abs(dx)/w*20))+'px,0) rotate('+clamp(dx/w*28,-27,27)+'deg)';
+            const rise=Math.min(1,Math.abs(dx)/(w*.35))*10;
             for(let depth=1;depth<Math.min(count,4);depth++)cards[mod(index+depth)].style.transform=pose(depth,rise);
           });
         });
@@ -124,7 +128,7 @@
           if(moved)card._suppressClick=true;
           const velocity=Math.abs(dx)/Math.max(1,performance.now()-start);
           if(count>1&&!cancel&&Math.abs(dx)>Math.abs(dy)*.7&&(Math.abs(dx)>w*.35||(Math.abs(dx)>18&&velocity>.5))){
-            cycle(dx<0?1:-1,dx,dy*.35,false);
+            cycle(dx<0?1:-1,dx,dy*.45-Math.min(15,Math.abs(dx)/w*20),false);
           }else{layout();}
         };
         card.addEventListener('pointerup',finish);
@@ -132,7 +136,12 @@
         card.addEventListener('lostpointercapture',e=>finish(e,true));
         return card;
       });
+      const rendered=new Set();
+      function ensurePreview(i){if(!rendered.has(i)){rendered.add(i);void previews[i]();}}
       function layout(flying=null){
+        // Render only visible and adjacent cards, rather than all 24 canvases at once.
+        for(let depth=0;depth<Math.min(count,5);depth++)ensurePreview(mod(index+depth));
+        ensurePreview(mod(index-1));
         cards.forEach((card,i)=>{
           const depth=mod(i-index),top=depth===0;
           card.hidden=depth>3&&card!==flying;card.inert=!top;card.tabIndex=top?0:-1;
@@ -157,7 +166,7 @@
         // Advance the underlying cards immediately, while the outgoing card is still flying.
         // This removes the previous 200ms pause before the next card started moving.
         const incoming=cards[next],direction=step>0?-1:1;
-        const from='translate3d('+dx+'px,'+dy+'px,0) rotate('+clamp(dx/w*18,-18,18)+'deg)';
+        const from='translate3d('+dx+'px,'+dy+'px,0) rotate('+clamp(dx/w*28,-27,27)+'deg)';
         departing.dataset.state='fly';departing.style.zIndex='5';
         departing.style.transform=from;
         if(incoming.hidden){
@@ -166,7 +175,7 @@
         }
         index=next;layout(departing);
         if(preserveFocus)incoming.focus({preventScroll:true});
-        const flight=departing.animate([{transform:from,opacity:1},{transform:'translate3d('+direction*w*1.25+'px,-26px,0) rotate('+direction*18+'deg)',opacity:0}],{duration:240,easing:'cubic-bezier(.18,.75,.28,1)',fill:'forwards'});
+        const flight=departing.animate([{transform:from,opacity:1},{transform:'translate3d('+direction*w*1.45+'px,-64px,0) rotate('+direction*32+'deg) scale(.90)',opacity:0}],{duration:320,easing:'cubic-bezier(.2,.72,.25,1)',fill:'forwards'});
         try{await flight.finished;}catch{}
         if(!deck.isConnected){flight.cancel();busy=false;return;}
         // Put the invisible outgoing card directly into its new resting slot before clearing the animation.
@@ -200,7 +209,7 @@
       else if(active==='saved')body=n('div',{class:'studio-view'},n('h3',{},'My designs'),saved.designs.length?n('div',{class:'studio-gallery studio-saved-grid'},saved.designs.map(d=>savedTile(d,saved))):n('div',{class:'studio-empty'},n('p',{},'No saved designs yet.'),btn('Explore templates',()=>{s.view='templates';draw();},{class:'primary'}),btn('Edit existing invitation',()=>api.run(editExisting))),actions);
       else body=n('div',{class:'studio-view'},actions,
         selected?n('div',{class:'studio-recent'},btn(thumb(selected),()=>open(selected),{class:'studio-preview-button','aria-label':'Edit '+selected.name}),n('div',{},n('strong',{},selected.name),n('small',{},saved.published?.id===selected.id?'Published':'Saved draft')),btn('My designs',()=>{s.view='saved';draw();})):null,
-        n('div',{class:'studio-section-title'},n('h3',{},'Explore templates'),n('small',{},'12 editable designs')),
+        n('div',{class:'studio-section-title'},n('h3',{},'Explore templates'),n('small',{},R.templates.length+' editable designs')),
         n('div',{class:'studio-filters',role:'group','aria-label':'Template category'},categories.map(c=>btn(c,()=>{s.category=c;s.deckTemplate=null;draw();},{'aria-pressed':String(s.category===c)}))),
         templateDeck());
       replace(root,n('div',{class:'studio-heading'},n('h2',{},'Invitation Studio')),tabs,body);

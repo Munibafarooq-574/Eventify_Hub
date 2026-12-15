@@ -250,7 +250,10 @@ def main():
             expect(page.locator("#share-viewer")).to_contain_text("Off")
             ready()
             # Changing events clears the selected guest IDs and list data.
-            page.get_by_role("button",name="Back to Planner").click()
+            for _ in range(4):
+                if page.locator("#title").inner_text()=="My Planner":break
+                assert page.evaluate("window.plannerBack()")
+            expect(page.locator("#title")).to_have_text("My Planner")
             page.locator("select[name=activeEvent]").select_option("b")
             expect(page.locator(".dashboard-hero h2")).to_have_text("Birthday")
             ready()

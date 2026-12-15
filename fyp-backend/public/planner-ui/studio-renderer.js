@@ -15,6 +15,18 @@
     ['graduation','Graduation','Milestones','#f3eee1','#c2a15d','#203c57','graduation','Class of 2026','Academic editorial'],
     ['corporate','Corporate Event','Milestones','#f3f6f6','#468c91','#122f3c','corporate','Design Summit','Modern geometry'],
     ['celebration','Other Celebrations','Celebrations','#fdf4df','#d6944d','#79452c','celebration','Let’s celebrate!','Festive confetti'],
+    ['royal-emerald','Royal Emerald','Wedding','#102f2a','#d9ba78','#f5e4bb','royal-emerald','Zoya & Hamza','Gilded emerald arch'],
+    ['minimal-ivory','Minimal Ivory','Wedding','#fbf8f1','#b5a38b','#453a32','minimal-ivory','Maryam & Ali','Quiet editorial'],
+    ['floral-luxury','Floral Luxury','Wedding','#fcf1ed','#c68a8e','#653e49','floral-luxury','Hina & Omar','Watercolor garden'],
+    ['marigold-mehndi','Marigold Mehndi','Wedding','#fff5d7','#b65a25','#544021','marigold-mehndi','Sana’s Mehndi','Traditional festivities'],
+    ['pearl-nikah','Pearl Nikah','Wedding','#f8f7f2','#b8aa8c','#59584a','pearl-nikah','Fatima & Hassan','Pearl and olive'],
+    ['art-deco','Art Deco Wedding','Wedding','#25213a','#dbb66d','#f7e7c8','art-deco','Areeba & Bilal','Art deco elegance'],
+    ['velvet-anniversary','Velvet Anniversary','Celebrations','#542638','#d1a287','#f7e3d8','velvet-anniversary','A lifetime of love','Velvet romance'],
+    ['garden-birthday','Garden Birthday','Celebrations','#f5f7eb','#8ba46c','#42593e','garden-birthday','Hania turns 8!','Garden party'],
+    ['starlight-baby','Starlight Baby Shower','Celebrations','#eff3fc','#9facd8','#464b76','starlight-baby','Welcome baby','Moon and stars'],
+    ['graduation-gala','Graduation Gala','Milestones','#172a45','#d6b978','#fff1cf','graduation-gala','Class of 2027','Academic prestige'],
+    ['corporate-elite','Corporate Elite','Milestones','#181d24','#bb995d','#f3e6d1','corporate-elite','Leadership Forum','Black and brass'],
+    ['evening-soiree','Evening Soirée','Celebrations','#f7eee4','#ad785a','#55413a','evening-soiree','An evening together','Warm artful elegance'],
   ].map(([id,name,category,color,color2,ink,art,sample,style])=>({id,name,category,color,color2,ink,pattern:'art-'+art,sample,style}));
   const backgrounds = [
     ['Ivory','#fff9ee','#e5d2ad','solid','none'],['Rose','#fff0f3','#f0c4d2','gradient','none'],
@@ -71,6 +83,18 @@
         graduation:[.28,.35,.54,.61,.67,.73,'serif',78],
         corporate:[.25,.33,.53,.60,.66,.72,'sans',76],
         celebration:[.24,.32,.51,.59,.65,.71,'sans',75],
+        'royal-emerald':[.26,.34,.53,.60,.66,.73,'calligraphy',82],
+        'minimal-ivory':[.23,.31,.53,.61,.67,.73,'serif',80],
+        'floral-luxury':[.27,.34,.54,.61,.67,.73,'calligraphy',80],
+        'marigold-mehndi':[.25,.33,.53,.60,.66,.73,'serif',76],
+        'pearl-nikah':[.24,.32,.51,.59,.65,.71,'calligraphy',82],
+        'art-deco':[.26,.34,.54,.61,.67,.73,'serif',76],
+        'velvet-anniversary':[.24,.32,.52,.60,.66,.73,'calligraphy',76],
+        'garden-birthday':[.26,.34,.54,.61,.67,.73,'sans',73],
+        'starlight-baby':[.26,.34,.54,.61,.67,.73,'serif',76],
+        'graduation-gala':[.25,.33,.53,.60,.66,.73,'serif',79],
+        'corporate-elite':[.24,.32,.53,.60,.66,.73,'sans',77],
+        'evening-soiree':[.25,.33,.53,.60,.66,.73,'serif',76],
       };
       const [heading,name,date,time,venue,guest,font,size]=layouts[key]||layouts['royal-wedding'];
       const nameLayer=textLayer('event','',.14,name,.72,.18,size,ink,font);
@@ -220,7 +244,81 @@
     function dots(color,x,y,rx,ry,count=25){
       for(let i=0;i<count;i++){const a=i*2.39996;ellipse(x+Math.cos(a)*rx*(.4+(i%7)/11),y+Math.sin(a)*ry*(.25+(i%5)/8),2+i%3,2+i%3,color);}
     }
-    if(kind==='royal'||kind==='nikah'||kind==='anniversary'||kind==='walima'){
+    if(kind==='royal-emerald'){
+      // Layered pointed arches and small gilded botanical details.
+      for(const [x,y,width,bottom,line] of [[31,92,658,922,3],[45,110,630,908,1.4],[72,144,576,873,1.8]])arch(x,y,width,bottom,accent,line);
+      for(const x of [69,651]){for(let y=110;y<880;y+=74)star(ctx,x,y,6,accent);}
+      bouquet(77,146,-.55,['#f8e5b6','#b68d4d','#cba66a','#789481'],.73);
+      bouquet(644,869,2.58,['#f8e5b6','#b68d4d','#cba66a','#789481'],.73);arcDecor();
+    }else if(kind==='minimal-ivory'){
+      ctx.strokeStyle=accent;ctx.lineWidth=1.4;ctx.strokeRect(42,42,636,876);
+      for(const y of [112,845]){path(c=>{c.moveTo(254,y);c.lineTo(466,y);},null,accent,1);ellipse(360,y,3,3,accent);}
+      sprig(360,160,83,.52,'#a59580');sprig(360,160,70,-.58,'#b6a78f');
+      path(c=>{c.moveTo(75,66);c.lineTo(645,66);c.moveTo(75,894);c.lineTo(645,894);},null,'#e3dacd',1);
+    }else if(kind==='floral-luxury'){
+      // Framing with layered rose blooms, soft petals and greenery.
+      for(const [x,y,a,scale] of [[55,118,-.6,1.25],[670,105,.75,1.05],[50,884,2.6,1],[670,881,-2.6,1.26]])
+        bouquet(x,y,a,['#ffe7e5','#ce8499','#a15d71','#8ca18b'],scale);
+      ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.strokeRect(47,50,626,860);
+      for(let i=0;i<5;i++){ellipse(164+i*98,115+8*Math.sin(i),3,3,'#d8a3a7');ellipse(164+i*98,835-8*Math.sin(i),3,3,'#d8a3a7');}
+    }else if(kind==='marigold-mehndi'){
+      // Fabric-inspired orange and teal border with hanging lanterns.
+      ctx.fillStyle='#386b62';ctx.fillRect(0,0,W,26);ctx.fillRect(0,934,W,26);
+      for(let x=28;x<W;x+=55){petalBloom(x,31,18,['#ffd981','#e68b29','#ad5725']);petalBloom(x,930,18,['#ffd981','#e68b29','#ad5725']);}
+      for(const [x,y] of [[92,103],[194,71],[526,71],[628,103]]){
+        path(c=>{c.moveTo(x,27);c.lineTo(x,y);},null,accent,2);
+        path(c=>{c.moveTo(x,y);c.lineTo(x-15,y+12);c.lineTo(x-15,y+39);c.lineTo(x,y+50);c.lineTo(x+15,y+39);c.lineTo(x+15,y+12);c.closePath();},'#d08739','#946028',2);
+        ellipse(x,y+24,5,10,'#fff0b2');}
+      arch(67,159,586,860,accent,2.4);arch(87,180,546,842,'#729084',1.5);
+      for(const x of [72,648])sprig(x,892,105,x===72?-.55:.55,'#42796c');
+    }else if(kind==='pearl-nikah'){
+      arch(66,135,588,866,accent,2);arch(81,150,558,851,'#dcd4c2',1.2);
+      for(const [x,y,a] of [[77,158,-.68],[642,158,.68],[70,865,2.63],[650,865,-2.63]])sprig(x,y,145,a,'#8b9c82');
+      for(let i=0;i<12;i++){const x=98+i*47;ellipse(x,86+12*Math.sin(i*.7),5,5,'#e8dfcb');ellipse(x,883-12*Math.sin(i*.7),5,5,'#e8dfcb');}
+      star(ctx,360,122,14,accent);arcDecor();
+    }else if(kind==='art-deco'){
+      // Symmetrical stepped brass lines and a geometric sunburst.
+      ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.strokeRect(30,30,660,900);ctx.lineWidth=1.25;ctx.strokeRect(43,43,634,874);
+      for(const [x,y,sx,sy] of [[30,30,1,1],[690,30,-1,1],[30,930,1,-1],[690,930,-1,-1]]){
+        for(let i=0;i<4;i++)path(c=>{c.moveTo(x,y+sy*(100+i*13));c.lineTo(x+sx*(36+i*12),y+sy*(100+i*13));c.lineTo(x+sx*(36+i*12),y+sy*(35+i*12));c.lineTo(x+sx*(100+i*13),y+sy*(35+i*12));c.lineTo(x+sx*(100+i*13),y);},null,accent,1.4);}
+      for(let i=0;i<13;i++){const a=Math.PI+i*Math.PI/12;path(c=>{c.moveTo(360+Math.cos(a)*29,152+Math.sin(a)*29);c.lineTo(360+Math.cos(a)*84,152+Math.sin(a)*84);},null,accent,1.8);}
+      ellipse(360,152,22,22,accent);arcDecor();
+    }else if(kind==='velvet-anniversary'){
+      // Velvet-colored field, rose-toned ornamental corners.
+      const g=ctx.createRadialGradient(360,470,30,360,470,570);g.addColorStop(0,'#69394c');g.addColorStop(1,'#401c30');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(42,42,636,876);
+      for(const [x,y,a] of [[75,135,-.5],[645,865,2.6]])bouquet(x,y,a,['#f2d6ce','#a76079','#d6a18f','#9a9c86'],.95);
+      path(c=>{c.moveTo(360,171);c.bezierCurveTo(290,127,325,90,360,122);c.bezierCurveTo(395,90,430,127,360,171);},null,accent,2.2);arcDecor();
+    }else if(kind==='garden-birthday'){
+      const colors=['#c6d5a9','#e8bd96','#d5a8af','#9bb9a1'];
+      for(let i=0;i<10;i++){const x=35+i*73,y=42+44*Math.sin(i*Math.PI/9);path(c=>{c.moveTo(x-25,y);c.lineTo(x+25,y);c.lineTo(x,y+36);c.closePath();},colors[i%4]);}
+      path(c=>{c.moveTo(0,30);c.quadraticCurveTo(360,120,720,30);},null,'#8da77d',2);
+      for(const x of [55,665]){sprig(x,910,168,x===55?-.55:.55,'#779667');petalBloom(x,860,34,['#f7e2ba','#d7a48c','#b99162']);}
+      for(let i=0;i<16;i++){const x=(i*131+23)%720,y=(i*157+17)%960;if(x>115&&x<605&&y>160&&y<810)continue;star(ctx,x,y,5+i%4,colors[i%4]);}
+    }else if(kind==='starlight-baby'){
+      ellipse(360,106,51,51,'#d9ba81');ellipse(380,89,50,50,'#eff3fc');
+      for(let i=0;i<30;i++){const x=(i*137+26)%720,y=(i*181+18)%960;if(x>120&&x<600&&y>170&&y<795)continue;star(ctx,x,y,5+i%9,i%2?'#a6b6e3':'#d4ba88');}
+      for(const [x,y,s] of [[120,880,1],[600,870,1.2]])for(const [dx,dy,r] of [[-35,5,28],[-5,-12,40],[35,5,28]])ellipse(x+dx*s,y+dy*s,r*s,r*.7*s,'#d8e2f4');
+      ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(37,37,646,886);
+    }else if(kind==='graduation-gala'){
+      ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(35,35,650,890);ctx.strokeRect(45,45,630,870);
+      path(c=>{c.moveTo(266,121);c.lineTo(360,80);c.lineTo(454,121);c.lineTo(360,165);c.closePath();},accent);
+      path(c=>{c.moveTo(317,145);c.lineTo(317,173);c.quadraticCurveTo(360,197,403,173);c.lineTo(403,145);},'#ab8b55');
+      path(c=>{c.moveTo(450,125);c.lineTo(450,175);},null,accent,3);ellipse(450,180,5,10,accent);
+      for(const [x,y,a] of [[82,893,-.57],[638,893,.57]])sprig(x,y,155,a,accent);
+      arcDecor();
+    }else if(kind==='corporate-elite'){
+      path(c=>{c.moveTo(0,0);c.lineTo(720,0);c.lineTo(720,94);c.lineTo(0,185);c.closePath();},'#303641');
+      path(c=>{c.moveTo(0,960);c.lineTo(0,880);c.lineTo(720,779);c.lineTo(720,960);c.closePath();},'#303641');
+      for(let i=0;i<4;i++){path(c=>{c.moveTo(0,160+i*12);c.lineTo(720,68+i*12);},null,i===0?accent:'#544936',i===0?3:1.3);path(c=>{c.moveTo(0,899+i*12);c.lineTo(720,799+i*12);},null,i===0?accent:'#544936',i===0?3:1.3);}
+      path(c=>{c.moveTo(320,114);c.lineTo(360,91);c.lineTo(400,114);c.lineTo(360,137);c.closePath();},null,accent,2.5);arcDecor();
+    }else if(kind==='evening-soiree'){
+      path(c=>{c.moveTo(0,0);c.lineTo(720,0);c.lineTo(720,109);c.bezierCurveTo(490,35,230,168,0,110);c.closePath();},'#dec6b3');
+      path(c=>{c.moveTo(0,960);c.lineTo(720,960);c.lineTo(720,869);c.bezierCurveTo(450,930,280,799,0,892);c.closePath();},'#dec6b3');
+      for(const x of [50,670]){sprig(x,158,116,x===50?-.65:.65,'#a49b7e');sprig(x,905,110,x===50?-.65:.65,'#a49b7e');}
+      for(let i=0;i<5;i++)ellipse(320+i*20,130,3,3,accent);
+      path(c=>{c.moveTo(285,820);c.lineTo(435,820);},null,accent,2);
+    }else if(kind==='royal'||kind==='nikah'||kind==='anniversary'||kind==='walima'){
       const p=kind==='royal'?['#fff2cf','#bfa07b','#94724a','#789174']:kind==='nikah'?['#fbe3df','#c47a92','#a45a71','#88a48a']:kind==='anniversary'?['#ffe1c9','#c94f75','#9b3f5c','#71917a']:['#f4dfaa','#b68e47','#e7c97e','#709c83'];
       const corners=kind==='anniversary'?[[45,95,-.5,1.1],[675,860,2.65,1.1]]:kind==='walima'?[[20,140,-.7,1.25],[700,140,.7,1.25],[45,910,2.5,.95],[675,910,-2.5,.95]]:[[50,135,-.6,1.2],[665,865,2.6,1.2]];
       for(const [x,y,a,s] of corners)bouquet(x,y,a,p,s);

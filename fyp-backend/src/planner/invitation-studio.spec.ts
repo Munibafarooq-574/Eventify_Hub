@@ -26,6 +26,11 @@ describe('Invitation Studio validation', () => {
     expect(result.published).toEqual(uploaded);
     expect(validateInvitationStudio({version:1,designs:[design]}).designs[0]).toEqual(design);
   });
+  it.each(['royal-emerald', 'minimal-ivory', 'floral-luxury', 'marigold-mehndi', 'pearl-nikah', 'art-deco', 'velvet-anniversary', 'garden-birthday', 'starlight-baby', 'graduation-gala', 'corporate-elite', 'evening-soiree'])('round-trips the additional editable template %s', template => {
+    const draft={...design,template,background:{...design.background,kind:'pattern',pattern:'art-'+template}};
+    const saved=validateInvitationStudio({version:1,designs:[draft],published:draft});
+    expect(saved.designs[0]).toEqual(draft);expect(saved.published).toEqual(draft);
+  });
   it.each([
     { ...design, ratio: 'invalid' },
     { ...design, aspect: 0.1 },

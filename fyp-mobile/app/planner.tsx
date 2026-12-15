@@ -1,6 +1,6 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -12,6 +12,7 @@ import { API_BASE_URL } from '@/services/apiConfig';
 import { getSecureData } from '@/store';
 import { openPlannerGuestDialer } from '@/utils/plannerGuestCall';
 import { isPlannerGuestShareLink } from '@/utils/plannerShareLink';
+import { handlePlannerHardwareBack } from '@/utils/plannerBack';
 
 const plannerUrl = API_BASE_URL + '/public/planner-ui/index.html';
 const plannerOrigin = new URL(plannerUrl).origin;
@@ -31,6 +32,7 @@ type PlannerMessage = {
 export default function PlannerScreen() {
     const { bottom } = useSafeAreaInsets();
     const nativeFrame = useRef<WebView<object>>(null);
+    const pageReady = useRef(false);
     const webFrame = useRef<HTMLIFrameElement>(null);
     const [token, setToken] = useState<string | null>();
     const [failed, setFailed] = useState(false);
@@ -51,9 +53,16 @@ export default function PlannerScreen() {
                 if (Platform.OS === 'web') {
                     webFrame.current?.contentWindow?.postMessage({ wenciaPlannerSession: token }, plannerOrigin);
                 } else {
+                    pageReady.current = true;
                     nativeFrame.current?.injectJavaScript(
-                        'window.startWenciaPlanner?.(' + JSON.stringify(token) + '); true;',
+                        'window.plannerPlatform=' + JSON.stringify(Platform.OS) + '; window.startWenciaPlanner?.(' + JSON.stringify(token) + '); true;',
                     );
+                }
+                return;
+            case 'planner-exit':
+                if (token && Platform.OS !== 'web') {
+                    if (router.canGoBack()) router.back();
+                    else router.replace('/dashboard');
                 }
                 return;
             case 'vendors':
@@ -131,9 +140,21 @@ export default function PlannerScreen() {
         return () => window.removeEventListener('message', receive);
     }, [dispatch]);
 
+    useFocusEffect(useCallback(() => {
+        if (Platform.OS !== 'android') return;
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            const frame = nativeFrame.current;
+            return handlePlannerHardwareBack(Boolean(token && !failed && pageReady.current && frame),
+                frame ? script => frame.injectJavaScript(script) : undefined);
+        });
+        return () => subscription.remove();
+    }, [token, failed]));
+
     const source = token ? { uri: plannerUrl } : null;
     return (
         <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+            {/* The WebView handles internal edge swipes; do not pop the entire Planner route. */}
+            <Stack.Screen options={{ gestureEnabled: !source || failed }} />
             <View style={[styles.content, { marginBottom: 82 + bottom }]}>
                 {token === undefined ? <ActivityIndicator color="#780c60" style={styles.center} />
                     : !source || failed ? (
@@ -156,6 +177,7 @@ export default function PlannerScreen() {
                             setDisplayZoomControls={false}
                             originWhitelist={[plannerOrigin]}
                             onShouldStartLoadWithRequest={request => request.url === plannerUrl}
+                            onLoadStart={() => { pageReady.current = false; }}
                             onLoadEnd={event => {
                                 if (event.nativeEvent.url === plannerUrl) dispatch({ type: 'ready' });
                             }}

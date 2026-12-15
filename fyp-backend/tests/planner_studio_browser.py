@@ -21,7 +21,13 @@ def main():
         path=request.url.split("/event-planner",1)[1]
         if path=="":
             return route.fulfill(json={"plans":[row,other],"orders":[]})
-        if path=="/owned/b":return route.fulfill(json=other)
+        if path=="/owned/b":
+            if request.method=="PATCH":
+                body=request.post_data_json
+                assert body["revision"]==other["revision"]
+                other.update({k:v for k,v in body.items() if k!="revision"})
+                other["revision"]+=1
+            return route.fulfill(json=other)
         if path=="/owned/a":
             if request.method=="PATCH":
                 body=request.post_data_json
@@ -60,22 +66,28 @@ def main():
             assert "user-scalable=no" in page.locator('meta[name="viewport"]').get_attribute("content")
             assert page.evaluate("document.dispatchEvent(new Event('gesturestart',{cancelable:true}))===false")
             page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=page.locator(".glyph")).click()
-            expect(page.locator(".studio-template")).to_have_count(12)
+            expect(page.locator(".studio-template")).to_have_count(24)
             assert "nullnull" not in page.locator(".studio").inner_text()
+            expect(page.get_by_role("button",name="Back to Planner")).to_have_count(0)
+            expect(page.get_by_text("24 editable designs",exact=True)).to_be_visible()
+            # Every new template has a unique design/pattern and real full-resolution render.
+            templates=page.evaluate("""async()=>{const R=window.plannerStudioRenderer,out=[];for(const t of R.templates){const d=R.makeDesign(t.id),c=document.createElement('canvas');await R.render(c,d,{name:t.sample,date:'2027-02-14',time:'18:00',venue:'Islamabad'});const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(c.toDataURL()));out.push({id:t.id,pattern:d.background.pattern,layers:d.layers.length,width:c.width,height:c.height,hash:Array.from(new Uint8Array(b)).join(',')});}return out;}""")
+            assert len(templates)==24 and len({t["hash"] for t in templates})==24
+            assert len({t["id"] for t in templates})==24 and all(t["layers"]>=6 and t["width"]==720 and t["height"]==960 for t in templates)
             # Throw Deck: one interactive card, three stacked previews, indexed navigation.
             deck=page.locator(".studio-deck")
             top=deck.locator(".studio-deck-card[aria-hidden=false]")
             counter=deck.locator(".studio-deck-counter")
             expect(top).to_have_attribute("aria-label","Use Royal Wedding")
             expect(top.locator("canvas")).to_have_attribute("aria-label","Royal Wedding — Ayesha & Ahmed")
-            expect(counter).to_have_text("01 / 12")
+            expect(counter).to_have_text("01 / 24")
             expect(deck.locator(".studio-deck-card:visible")).to_have_count(4)
             expect(top).to_have_css("background-color","rgb(253, 242, 248)")
             # The next card must start moving immediately, not after the outgoing flight.
-            assert deck.evaluate("""d=>{d.querySelector('[aria-label="Next card"]').click();return d.dataset.busy==='true'&&d.querySelector('.studio-deck-counter').textContent==='02 / 12'}""")
-            expect(counter).to_have_text("02 / 12")
+            assert deck.evaluate("""d=>{d.querySelector('[aria-label="Next card"]').click();return d.dataset.busy==='true'&&d.querySelector('.studio-deck-counter').textContent==='02 / 24'}""")
+            expect(counter).to_have_text("02 / 24")
             deck.get_by_role("button",name="Previous card").click()
-            expect(counter).to_have_text("01 / 12")
+            expect(counter).to_have_text("01 / 24")
             expect(deck).to_have_attribute("data-busy","false")
             # A short drag springs home without selecting the template.
             top.scroll_into_view_if_needed()
@@ -84,7 +96,7 @@ def main():
             page.mouse.down()
             page.mouse.move(box["x"]+box["width"]/2-12,box["y"]+box["height"]/2,steps=3)
             page.mouse.up()
-            expect(counter).to_have_text("01 / 12")
+            expect(counter).to_have_text("01 / 24")
             expect(deck).to_be_visible()
             # A deliberate throw cycles the deck without opening the editor.
             top.scroll_into_view_if_needed()
@@ -93,11 +105,11 @@ def main():
             page.mouse.down()
             page.mouse.move(box["x"]+box["width"]*.07,box["y"]+box["height"]/2,steps=5)
             page.mouse.up()
-            expect(counter).to_have_text("02 / 12")
+            expect(counter).to_have_text("02 / 24")
             expect(deck).to_have_attribute("data-busy","false")
             expect(deck).to_be_visible()
             top.press("ArrowRight")
-            expect(counter).to_have_text("03 / 12")
+            expect(counter).to_have_text("03 / 24")
             expect(deck).to_have_attribute("data-busy","false")
             # Exercise the mobile touch gesture, not only desktop mouse dragging.
             top.scroll_into_view_if_needed()
@@ -109,15 +121,15 @@ def main():
             for step in range(1,6):
                 cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x-box["width"]*.5*step/5,"y":y}]})
             cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
-            expect(counter).to_have_text("04 / 12")
+            expect(counter).to_have_text("04 / 24")
             cdp.send("Emulation.setTouchEmulationEnabled",{"enabled":False})
             cdp.detach()
             expect(deck).to_be_visible()
             page.get_by_role("button",name="Celebrations",exact=True).click()
             expect(deck.locator(".studio-deck-card[aria-hidden=false]")).to_have_count(1)
-            assert deck.locator(".studio-deck-card").count()<12
+            assert deck.locator(".studio-deck-card").count()<24
             page.get_by_role("button",name="All",exact=True).click()
-            expect(counter).to_have_text("01 / 12")
+            expect(counter).to_have_text("01 / 24")
             for width in [320,360,390,768]:
                 page.set_viewport_size({"width":width,"height":844})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -127,12 +139,17 @@ def main():
             # Open legacy invitation even if no Studio design exists.
             page.get_by_role("button",name="Edit existing invitation").click()
             expect(page.get_by_label("Design name")).to_have_value("Existing invitation")
+            # Unsaved editor navigation: declining back keeps the draft open.
+            page.once("dialog",lambda dialog:dialog.dismiss())
+            assert page.evaluate("window.plannerBack()")
+            expect(page.get_by_label("Design name")).to_have_value("Existing invitation")
             page.once("dialog",lambda dialog:dialog.accept())
-            page.get_by_role("button",name="Templates",exact=True).click()
+            assert page.evaluate("window.plannerBack()")
+            expect(deck).to_be_visible()
             page.get_by_role("button",name="Next card").click()
-            expect(counter).to_have_text("02 / 12")
+            expect(counter).to_have_text("02 / 24")
             page.get_by_role("button",name="Next card").click()
-            expect(counter).to_have_text("03 / 12")
+            expect(counter).to_have_text("03 / 24")
             expect(deck).to_have_attribute("data-busy","false")
             page.get_by_role("button",name="Use Elegant Nikah").click()
             expect(page.locator(".studio-canvas")).to_be_visible()
@@ -300,7 +317,7 @@ def main():
             changed=row["card"]["studio"]["designs"][-1]["layers"][0]
             assert changed["rotation"]==15 and changed["y"]>saved["layers"][0]["y"]
             page.locator("select[name=activeEvent]").select_option("b")
-            expect(page.locator(".studio-template")).to_have_count(12)
+            expect(page.locator(".studio-template")).to_have_count(24)
             assert not other["card"].get("studio")
             page.locator("select[name=activeEvent]").select_option("a")
             expect(page.get_by_label("Design name")).to_have_value("Untitled design")
@@ -331,6 +348,33 @@ def main():
             # Allow the gesture to settle before measuring the actual viewport scale.
             mobile_page.wait_for_timeout(300)
             assert mobile_page.evaluate("visualViewport.scale===1&&innerWidth===390&&document.documentElement.scrollWidth<=innerWidth")
+            # In-app iOS edge swipe, using actual emulated touch input from the left margin.
+            mobile_page.evaluate("window.plannerPlatform='ios'")
+            mobile_page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=mobile_page.locator(".glyph")).tap()
+            expect(mobile_page.locator("#title")).to_have_text("Invitation Cards")
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":6,"y":170}]})
+            for x in [20,36,55,80,110]:
+                cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x,"y":170}]})
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+            expect(mobile_page.locator("#title")).to_have_text("My Planner")
+            assert not mobile_page.evaluate("window.plannerBack()")
+            mobile_page.evaluate("window.capturedExit=[];window.ReactNativeWebView={postMessage:s=>window.capturedExit.push(JSON.parse(s))}")
+            assert mobile_page.evaluate("window.plannerBack(true)")
+            assert mobile_page.evaluate("window.capturedExit")==[{"type":"planner-exit"}]
+            # A new template can actually be saved and published, not just previewed.
+            mobile_page.locator("select[name=activeEvent]").select_option("b")
+            expect(mobile_page.locator(".dashboard-hero h2")).to_have_text("Birthday")
+            mobile_page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=mobile_page.locator(".glyph")).tap()
+            mobile_page.get_by_role("button",name="Wedding",exact=True).tap()
+            for _ in range(5):
+                mobile_page.get_by_role("button",name="Next card").tap()
+                expect(mobile_page.locator(".studio-deck")).to_have_attribute("data-busy","false")
+            mobile_page.get_by_role("button",name="Use Royal Emerald").tap()
+            expect(mobile_page.get_by_label("Design name")).to_have_value("Royal Emerald")
+            mobile_page.get_by_role("button",name="Save & publish").tap()
+            expect(mobile_page.locator("#status")).to_contain_text("Invitation published")
+            assert other["card"]["studio"]["published"]["template"]=="royal-emerald"
+            assert other["card"]["studio"]["published"]["background"]["pattern"]=="art-royal-emerald"
             mobile.close()
             browser.close()
             print("Invitation Studio browser regression passed")

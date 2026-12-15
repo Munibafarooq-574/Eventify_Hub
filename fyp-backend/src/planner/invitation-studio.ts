@@ -2,8 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 
 // Stored inside the existing Planner.card Mixed field; no database migration.
 export const STUDIO_LIMIT = 2_500_000;
-const templates = ['royal-wedding','mehndi','nikah','barat','walima','engagement','birthday','anniversary','baby-shower','graduation','corporate','celebration','custom','legacy'] as const;
-const patterns = ['none','floral','arch','ornate','confetti','geometry','stars','dots','waves','leaves','art-royal','art-mehndi','art-nikah','art-barat','art-walima','art-engagement','art-birthday','art-anniversary','art-baby','art-graduation','art-corporate','art-celebration'] as const;
+const templates = ['royal-wedding','mehndi','nikah','barat','walima','engagement','birthday','anniversary','baby-shower','graduation','corporate','celebration','royal-emerald','minimal-ivory','floral-luxury','marigold-mehndi','pearl-nikah','art-deco','velvet-anniversary','garden-birthday','starlight-baby','graduation-gala','corporate-elite','evening-soiree','custom','legacy'] as const;
+const patterns = ['none','floral','arch','ornate','confetti','geometry','stars','dots','waves','leaves','art-royal','art-mehndi','art-nikah','art-barat','art-walima','art-engagement','art-birthday','art-anniversary','art-baby','art-graduation','art-corporate','art-celebration','art-royal-emerald','art-minimal-ivory','art-floral-luxury','art-marigold-mehndi','art-pearl-nikah','art-art-deco','art-velvet-anniversary','art-garden-birthday','art-starlight-baby','art-graduation-gala','art-corporate-elite','art-evening-soiree'] as const;
 const fonts = ['serif','sans','calligraphy','urdu'] as const;
 const bindings = ['custom','event','date','time','venue','guest','host','heading','message'] as const;
 const elements = ['flower','leaf','heart','star','border','line','ornament','frame'] as const;

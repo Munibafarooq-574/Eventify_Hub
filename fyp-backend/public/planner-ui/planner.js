@@ -373,6 +373,65 @@
       },{class:'dashboard-checklist-link'}));
     return el('div',{class:'planner-home'},switcher,creation,hero,shortcuts,upcomingPanel);
   }
+  // The native screen hosts all Planner views in a single WebView. Handle internal
+  // back navigation before exiting that screen, without touching public links.
+  function plannerBack(allowExit = false) {
+    if(!initialised||shared||inviteKey||shortKind)return false;
+    if(busy)return true;
+    const dialog=document.querySelector('dialog[open]');
+    if(dialog){dialog.close();return true;}
+    if(tab==='Invitations'&&content.querySelector('.studio')?.plannerBack?.())return true;
+    if(tab==='Guests'){
+      const menu=content.querySelector('.guest-row-menu[open],.guest-more[open]');
+      if(menu){menu.open=false;return true;}
+      if(guestEdit||guestShareOpen||guestSelecting){
+        if(guestEdit){guestEdit=null;}
+        else if(guestShareOpen){guestShareOpen=false;sharePanelRole='';}
+        else {guestSelecting=false;guestSelected.clear();}
+        render();return true;
+      }
+    }
+    if(tab==='Budget'&&expenseEdit){expenseEdit=null;render();return true;}
+    if(tab==='Checklist'&&taskEdit){taskEdit=null;render();return true;}
+    if(creating){creating=false;render();return true;}
+    if(tab!=='Home'){
+      tab='Home';notice('');render();window.scrollTo(0,0);return true;
+    }
+    if(allowExit){send({type:'planner-exit'});return true;}
+    return false;
+  }
+  window.plannerBack=plannerBack;
+  if(!shared&&!inviteKey&&!shortKind){
+    // iOS edge-only swipe. Normal scrolling, deck swipes and canvas pinches
+    // anywhere inside the content retain their own gestures.
+    let edge=null;
+    const ios=()=>window.plannerPlatform==='ios';
+    document.addEventListener('touchstart',e=>{
+      edge=null;if(!ios()||e.touches.length!==1)return;
+      const t=e.touches[0];
+      if(t.clientX>24||e.target.closest?.('input,select,textarea,canvas,.studio-deck,.guest-table-scroll,.table-scroll'))return;
+      edge={id:t.identifier,x:t.clientX,y:t.clientY,locked:false};
+    },{passive:true});
+    document.addEventListener('touchmove',e=>{
+      if(!edge)return;
+      if(e.touches.length!==1){edge=null;return;}
+      const t=e.touches[0],dx=t.clientX-edge.x,dy=t.clientY-edge.y;
+      if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx)){edge=null;return;}
+      if(dx>12&&dx>Math.abs(dy)*1.5)edge.locked=true;
+      if(edge.locked&&e.cancelable)e.preventDefault();
+    },{passive:false});
+    document.addEventListener('touchend',e=>{
+      const start=edge;edge=null;if(!start||e.touches.length)return;
+      const t=[...e.changedTouches].find(v=>v.identifier===start.id);
+      if(t&&t.clientX-start.x>=65&&t.clientX-start.x>Math.abs(t.clientY-start.y)*1.5)plannerBack(true);
+    },{passive:true});
+    document.addEventListener('touchcancel',()=>{edge=null;},{passive:true});
+    document.addEventListener('keydown',e=>{
+      if((e.key==='Escape'&&!e.target.closest?.('input,textarea,select'))||(e.altKey&&e.key==='ArrowLeft')){
+        if(plannerBack(false))e.preventDefault();
+      }
+    });
+  }
   function render() {
     if (shared) {
       title.textContent = plan.name;
@@ -387,7 +446,6 @@
     title.textContent = tiles.find(([key])=>key===tab)[1];
     const views = {Guests:()=>guestView(true), Budget:budgetView, Invitations:inviteView, Checklist:checklistView, Vendors:vendorView, Details:()=>panel(section('Event details'),eventDetailsForm())};
     content.replaceChildren(
-      toolbar(button('←',()=>{tab='Home';creating=false;notice('');render();window.scrollTo(0,0);},{class:'back','aria-label':'Back to Planner'})),
       tab==='Guests'&&plan ? el('section',{class:'guest-current-event','aria-label':'Current event details'},
         el('small',{},'Current event'),el('strong',{},plan.event.name),
         el('span',{},[dashboardDate(plan.event.date),displayTime(plan.event.time)].filter(Boolean).join(' · ')||'Date and time not set'),
