@@ -100,8 +100,10 @@ export default function PlannerScreen() {
             case 'file':
                 if (
                     Platform.OS === 'web' || !FileSystem.cacheDirectory ||
-                    typeof message.name !== 'string' || !/^[a-z-]+\.(xlsx|png|zip)$/.test(message.name) ||
-                    typeof message.data !== 'string' || message.data.length > 20_000_000
+                    typeof message.name !== 'string' || !/^[a-z-]+\.(xlsx|png|zip|jpg|pdf)$/.test(message.name) ||
+                    typeof message.data !== 'string' || message.data.length > 20_000_000 ||
+                    (message.name.endsWith('.jpg') && message.mime !== 'image/jpeg') ||
+                    (message.name.endsWith('.pdf') && message.mime !== 'application/pdf')
                 ) return;
                 const uri = FileSystem.cacheDirectory + Date.now() + '-' + message.name;
                 try {

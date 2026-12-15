@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import { NotificationService } from '../notifications/notifications.service';
 import { Order } from '../schemas/order.schema';
+import { InvitationStudio, validateInvitationStudio } from './invitation-studio';
 
 export const categories = ['Venue', 'Catering', 'Decor', 'Photography', 'Dress', 'Makeup', 'Cards', 'Transport', 'Other'] as const;
 export const groups = ['Family', 'Friends', 'Colleagues', 'Dulha side', 'Dulhan side', 'Other'] as const;
@@ -32,7 +33,7 @@ function plannerForResponse(planner: Planner): Planner {
 type Expense = { id: string; category: Category; vendor: string; estimate: number; actual: number; paid: number; due: string; remind: boolean; remindedFor?: string };
 type Task = { id: string; title: string; date: string; done: boolean };
 type Event = { name: string; date: string; time: string; venue: string; totalGuests?: number; currency: 'PKR' | 'USD' };
-type Card = { host: string; template: Template; language: 'en' | 'ur'; color: string; font: 'serif' | 'sans-serif'; photo: string; message: string };
+type Card = { host: string; template: Template; language: 'en' | 'ur'; color: string; font: 'serif' | 'sans-serif'; photo: string; message: string; studio?: InvitationStudio };
 type Planner = {
   _id: Types.ObjectId; owner: string; revision: number; orderId?: string;
   event: Event; card: Card; guests: Guest[]; expenses: Expense[];
@@ -266,7 +267,8 @@ export class PlannerService {
       }
       updates.card = { host: text(card.host, 100), template: choice(card.template, templates),
         language: choice(card.language, ['en', 'ur'] as const), font: choice(card.font, ['serif', 'sans-serif'] as const),
-        color, photo, message: text(card.message, 400) };
+        color, photo, message: text(card.message, 400),
+        ...('studio' in card ? { studio: validateInvitationStudio(card.studio) } : planner.card.studio ? { studio: planner.card.studio } : {}) };
     }
     if (!Object.keys(updates).length) throw new BadRequestException('No planner changes supplied');
     return this.update(planner, input.revision, updates);
@@ -327,7 +329,10 @@ export class PlannerService {
     const guest = planner?.guests.find(row => row.invite === key);
     if (!guest || !planner) throw new NotFoundException('Invitation not found');
     const { name, date, time, venue, currency } = planner.event;
-    return { event: { name, date, time, venue, currency }, card: planner.card, guest: guest.name, status: guest.status };
+    const { studio, ...legacyCard } = planner.card;
+    // Guest links never expose unpublished drafts or unrelated photos.
+    const card = studio?.published ? { ...legacyCard, photo: '', studio: { version: 1, designs: [], published: studio.published } } : legacyCard;
+    return { event: { name, date, time, venue, currency }, card, guest: guest.name, status: guest.status };
   }
 
   @Cron('*/15 * * * *')

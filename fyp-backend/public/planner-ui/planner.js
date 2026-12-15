@@ -2,8 +2,6 @@
   const groups = ['Family', 'Friends', 'Colleagues', 'Dulha side', 'Dulhan side', 'Other'];
   const rsvps = ['Pending', 'Confirmed', 'Declined'];
   const categories = ['Venue', 'Catering', 'Decor', 'Photography', 'Dress', 'Makeup', 'Cards', 'Transport', 'Other'];
-  const templates = ['Shaadi', 'Mehndi', 'Barat', 'Walima', 'Birthday', 'Engagement', 'Corporate'];
-  const accents = ['#780c60', '#a15a19', '#7d2543', '#55447a', '#a52e5d', '#536647', '#22405e'];
   const title = document.querySelector('#title'), status = document.querySelector('#status'), content = document.querySelector('#content');
   const bridge = () => window.ReactNativeWebView;
   const fragment = location.hash.slice(1);
@@ -20,7 +18,7 @@
   let guestSelecting = false, guestShareOpen = false;
   const guestSelected = new Set();
 
-  let sharePanelRole = '', eventOptions = [], creating = false, taskEdit = null, selectedGuest = '', taskFilter = 'All';
+  let sharePanelRole = '', eventOptions = [], creating = false, taskEdit = null, taskFilter = 'All';
   const tiles = [
     ['Guests','Guest List','Guests & RSVPs','M4 20v-3a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v3m1-8a4 4 0 0 1 4 4m-7-9a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'],
     ['Invitations','Invitation Cards','Design your invite','M3 5h18v14H3Zm0 1 9 7 9-7'],
@@ -274,7 +272,7 @@
   async function chooseEvent(key) {
     const option = eventOptions.find(item=>item.id===key);
     if (!option) return;
-    guestQuery = ''; guestGroup = ''; guestStatus = ''; selectedGuest = ''; taskFilter = 'All'; sharePanelRole = '';
+    guestQuery = ''; guestGroup = ''; guestStatus = ''; taskFilter = 'All'; sharePanelRole = '';
     if (!option.booking) {
       const next = await request('/owned/' + option.id);
       creating = false;
@@ -730,7 +728,13 @@
         [event.date,displayTime(event.time)].filter(Boolean).join(' · '),event.venue,card.message].filter(Boolean),
     };
   }
-  function cardPreview(event, card, guest) {
+  function cardPreview(event, card, guest, url = '') {
+    if (card.studio?.published) {
+      const canvas=el('canvas',{class:'studio-public-canvas',role:'img','aria-label':event.name+' invitation'});
+      const wrapper=el('div',{class:'studio-public-card'},canvas);
+      plannerStudioRenderer.render(canvas,card.studio.published,event,guest,url).catch(()=>wrapper.replaceChildren(info('The invitation design could not be displayed.')));
+      return wrapper;
+    }
     const copy=cardText(event, card, guest);
     return el('div',{class:'invite-card',dir:card.language==='ur'?'rtl':'ltr',lang:card.language,style:'--card:'+card.color+';font-family:'+card.font},
       card.photo?el('img',{src:card.photo,alt:''}):null,
@@ -738,72 +742,46 @@
       el('div',{class:'card-details'},copy.text.map(line=>el('p',{},line))),
     );
   }
-  async function readPhoto(file) {
-    if (!file || file.size>15_000_000 || !file.type.startsWith('image/')) throw new Error('Choose an image under 15 MB.');
-    const src=URL.createObjectURL(file);
-    try {
-      const image=new Image(); image.src=src; await image.decode();
-      const scale=Math.min(1,600/Math.max(image.width,image.height)), canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(image.width*scale)); canvas.height=Math.max(1,Math.round(image.height*scale));
-      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff9ef';ctx.fillRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(image,0,0,canvas.width,canvas.height);
-      return canvas.toDataURL('image/jpeg',.75);
-    } finally { URL.revokeObjectURL(src); }
+  async function ensureGuestInvite(id) {
+    const guest=plan.guests.find(g=>g.id===id);
+    if(!guest)throw new Error('Guest not found.');
+    return guest.invite?guest:(await generateInvites([id])).guests.find(g=>g.id===id);
   }
   function inviteView() {
-    const card=plan.card, event=plan.event;
+    const card=plan.card, event=plan.event, planId=plan._id;
     const invites=plan.guests.filter(g=>g.invite);
-    const guest=plan.guests.find(g=>g.id===selectedGuest);
-    const formFields=[
-      input('host','Host name',{value:card.host,maxlength:100}),
-      select('template','Template',templates,card.template,e=>{
-        document.querySelector('#card-color').value=accents[templates.indexOf(e.target.value)];
-      }),
-      select('language','Language',[['en','English'],['ur','Urdu']],card.language),
-      select('font','Font',[['serif','Elegant'],['sans-serif','Modern']],card.font),
-      input('color','Accent color',{id:'card-color',type:'color',value:card.color}),
-      input('message','Message (optional)',{type:'textarea',maxlength:400,value:card.message}),
-      input('photo','Cover photo',{type:'file',accept:'image/*'}),
-      input('removePhoto','Remove current photo',{type:'checkbox'}),
-    ];
-    return el('div',{},
-      panel(section('Card preview'),cardPreview(event,card,guest?.name),
-        select('previewGuest','Personalize for a guest',[['','General invitation'],...plan.guests.map(item=>[item.id,item.name])],
-          guest?.id || '',e=>{selectedGuest=e.target.value;render();}),
-        toolbar(guest ? button('Get guest RSVP link',()=>action(async()=>{
-          const item=guest.invite?guest:(await generateInvites([guest.id])).guests.find(g=>g.id===guest.id);
-          await shareLink(event.name,invitationUrl(item));
-        }),{class:'primary'}):null,
-          button('Download image',()=>action(async()=>download(await cardImage(event,card,guest?.name),'invitation.png'))),
-          button('Download PDF',()=>action(()=>pdf('Invitation',cardPreview(event,card,guest?.name).outerHTML))),
-          button('Share on WhatsApp',()=>action(async()=>download(await cardImage(event,card,guest?.name),'invitation.png',true))))),
-
-      panel(section('Invitation design'),form(formFields,async(values,formNode)=>{
-        const file=formNode.elements.photo.files[0];
-        const photo=file?await readPhoto(file):values.removePhoto?'':card.photo;
-        const {host,template,language,color,font,message}=values;
-        await save({card:{host,template,language,color,font,message,photo}});
-      },'Save card')),
-      el('details',{class:'panel'},el('summary',{},'Event details'),
-        eventDetailsForm()),
-      panel(section('Personalized invitations'),info('Each guest gets a unique RSVP link. Only the guest name and card details are visible through it.'),
+    const studio=plannerStudioEditor.mount({
+      event,card,guests:plan.guests,planId,latest:()=>plan,run:action,
+      save:(value,message)=>save({card:{...plan.card,studio:value}},message),
+      ensure:ensureGuestInvite,link:invitationUrl,download,
+    });
+    const needsQr=card.studio?.published?.layers.some(l=>l.kind==='qr');
+    return el('div',{},studio,
+      el('details',{class:'panel'},el('summary',{},'Event details'),eventDetailsForm()),
+      panel(section('Personalized invitations'),info('Each guest has a private RSVP link. Shared cards use the published design.'),
         plan.guests.length?toolbar(
           button('Generate all links',()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))),
           invites.length?button('Export invitation links',()=>action(()=>download(plannerWorkbook.excel([['Name','Invitation link'],...invites.map(g=>[g.name,invitationUrl(g)])]),'invitations.xlsx'))):null,
           button('Download all personalized cards',()=>action(async()=>{
             if(plan.guests.length>100)throw new Error('Bulk image export supports up to 100 guests per event.');
-            const cards={};
+            if(needsQr&&plan.guests.some(g=>!g.invite))await generateInvites(plan.guests.filter(g=>!g.invite).map(g=>g.id));
+            const cards={};let total=0;
             for(const [i,guest] of plan.guests.entries()){
-              const png=await cardImage(event,card,guest.name);
+              const png=await cardImage(event,card,guest.name,guest.invite?invitationUrl(guest):'');
+              total+=png.size;if(total>14_500_000)throw new Error('Bulk export is too large; download individual cards.');
               cards['invitation-'+(i+1)+'.png']=new Uint8Array(await png.arrayBuffer());
             }
             await download(plannerWorkbook.zip(cards,'application/zip'),'personalized-invitations.zip');
           }))):info('Add guests to generate personalized invitations.'),
         plan.guests.map(guest=>el('div',{class:'list-row'},el('div',{},el('strong',{},guest.name),el('p',{class:'muted'},guest.status)),
           toolbar(button('WhatsApp invite',()=>action(async()=>{
-            const updated=guest.invite?guest:(await generateInvites([guest.id])).guests.find(g=>g.id===guest.id);
+            const updated=await ensureGuestInvite(guest.id);
             await shareLink(event.name,invitationUrl(updated),true);
-          })),button('Image',()=>action(async()=>download(await cardImage(event,card,guest.name),'invitation.png')))))),
+          })),button('RSVP link',()=>action(async()=>shareLink(event.name,invitationUrl(await ensureGuestInvite(guest.id))))),
+          button('Image',()=>action(async()=>{
+            const updated=needsQr?await ensureGuestInvite(guest.id):guest;
+            await download(await cardImage(event,card,guest.name,updated.invite?invitationUrl(updated):''),'invitation.png');
+          }))))),
       ),
     );
   }
@@ -848,7 +826,8 @@
     if(line)lines.push(line);
     return lines;
   }
-  async function cardImage(event,card,guest) {
+  async function cardImage(event,card,guest,url='') {
+    if(card.studio?.published)return plannerStudioRenderer.imageBlob(card.studio.published,event,guest,url);
     const copy=cardText(event,card,guest), canvas=document.createElement('canvas');
     canvas.width=720;canvas.height=880;
     const ctx=canvas.getContext('2d');
@@ -923,16 +902,18 @@
   async function publicInvite() {
     const current=await request('/invitation','GET',undefined,inviteKey);
     title.textContent='Invitation';
+    const language=current.card.studio?.published?.language||current.card.language;
     const buttons=rsvps.filter(state=>state!=='Pending').map(state=>button(
-      state==='Confirmed'?(current.card.language==='ur'?'میں آؤں گا / گی':'I’m coming'):(current.card.language==='ur'?'میں نہیں آ سکوں گا / گی':'I can’t attend'),
+      state==='Confirmed'?(language==='ur'?'میں آؤں گا / گی':'I’m coming'):(language==='ur'?'میں نہیں آ سکوں گا / گی':'I can’t attend'),
       ()=>action(async()=>{
         await request('/invitation','POST',{status:state},inviteKey);
         await publicInvite();notice('Your RSVP was saved.');
       }),{class:state==='Confirmed'?'primary':undefined}));
-    content.replaceChildren(cardPreview(current.event,current.card,current.guest),
-      toolbar(buttons),info(current.card.language==='ur'?
+    content.replaceChildren(el('div',{},cardPreview(current.event,current.card,current.guest,location.href),
+      current.event.venue?el('a',{class:'studio-venue-link',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(current.event.venue),target:'_blank',rel:'noopener noreferrer'},'View venue on map'):null,
+      toolbar(buttons),info(language==='ur'?
         'آپ کا جواب: '+({Confirmed:'تصدیق شدہ',Declined:'معذرت',Pending:'انتظار میں'}[current.status]):
-        'Your RSVP: '+current.status));
+        'Your RSVP: '+current.status)));
   }
 
   async function startDashboard() {

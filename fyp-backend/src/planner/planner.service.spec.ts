@@ -258,3 +258,24 @@ describe('Phase 2 Guest List', () => {
     expect(rows[1]).not.toHaveProperty('email');
   });
 });
+
+describe('Invitation Studio public privacy', () => {
+  const design = {
+    id:'design-123', name:'Published', template:'custom', ratio:'portrait', language:'en',
+    background:{kind:'solid',color:'#ffffff',color2:'#ffffff',pattern:'none',image:''},layers:[],
+  };
+  const legacy = {host:'',template:'Birthday',language:'en',font:'serif',color:'#780c60',photo:'',message:''};
+  const studio = {version:1,designs:[{...design,name:'Private draft'}],published:design};
+  it('exposes only the published snapshot to the guest and never drafts to viewer/editor',async()=>{
+    const { service } = fixture({...plan,card:{...legacy,studio}});
+    const result = await service.rsvp(invite);
+    expect(result.card).toMatchObject({studio:{designs:[],published:design}});
+    expect(JSON.stringify(result)).not.toContain('Private draft');
+    expect(await service.shared(plannerId.toString(),editor)).not.toHaveProperty('card');
+  });
+  it('preserves studio when an older owner updates legacy card fields',async()=>{
+    const { service,model } = fixture({...plan,card:{...legacy,studio}});
+    await service.save(owner,plannerId.toString(),{revision:3,card:{...legacy,host:'Changed'}});
+    expect(model.findOneAndUpdate).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({$set:expect.objectContaining({card:expect.objectContaining({studio,host:'Changed'})})}),expect.anything());
+  });
+});

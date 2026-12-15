@@ -1,0 +1,157 @@
+"""Invitation Studio workflow against synthetic Planner API; no production credentials."""
+import os
+import base64
+from pathlib import Path
+from functools import partial
+from http.server import ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+from planner_dashboard_browser import ROOT, Handler, fixture, day
+
+def main():
+    server=ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=ROOT))
+    Thread(target=server.serve_forever,daemon=True).start()
+    origin=f"http://127.0.0.1:{server.server_port}"
+    key="I"*32
+    row=fixture("a","Ayesha & Ahmed",day(10),30)
+    other=fixture("b","Birthday",day(12),20)
+    row["guests"]=[dict(id="guest-one",name="Sara",phone="03005551234",group="Family",status="Pending",notes="")]
+    def api(route):
+        request=route.request
+        path=request.url.split("/event-planner",1)[1]
+        if path=="":
+            return route.fulfill(json={"plans":[row,other],"orders":[]})
+        if path=="/owned/b":return route.fulfill(json=other)
+        if path=="/owned/a":
+            if request.method=="PATCH":
+                body=request.post_data_json
+                assert body["revision"]==row["revision"]
+                row.update({k:v for k,v in body.items() if k!="revision"})
+                row["revision"]+=1
+            return route.fulfill(json=row)
+        if path=="/owned/a/invitations":
+            assert request.post_data_json["guestIds"]==["guest-one"]
+            row["guests"][0]["invite"]=key
+            row["revision"]+=1
+            return route.fulfill(json=row)
+        if path=="/invitation":
+            assert request.headers["x-planner-link"]==key
+            card=dict(row["card"])
+            if card.get("studio",{}).get("published"):
+                card["studio"]={"version":1,"designs":[],"published":card["studio"]["published"]}
+            if request.method=="POST":row["guests"][0]["status"]=request.post_data_json["status"]
+            return route.fulfill(json={"event":row["event"],"card":card,"guest":"Sara","status":row["guests"][0]["status"]})
+        return route.fulfill(status=404,json={"message":"unexpected "+path})
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None,args=["--no-sandbox"])
+            ctx=browser.new_context(viewport={"width":390,"height":844},accept_downloads=True)
+            ctx.route("**/event-planner**",api)
+            # Map the existing /p/i and /public paths like the backend.
+            ctx.route("**/p/i",lambda r:r.fulfill(path=ROOT/"p/i.html",content_type="text/html"))
+            ctx.route("**/public/planner-ui/**",lambda r:r.fulfill(path=ROOT/"planner-ui"/r.request.url.split("/public/planner-ui/")[1]))
+            page=ctx.new_page()
+            page.set_default_timeout(10000)
+            errors=[]
+            page.on("pageerror",lambda error:errors.append(str(error)))
+            page.goto(origin+"/planner-ui/index.html")
+            page.evaluate("window.startWenciaPlanner('synthetic-session')")
+            page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=page.locator(".glyph")).click()
+            expect(page.locator(".studio-template")).to_have_count(12)
+            page.get_by_role("button",name="Use Elegant Nikah").click()
+            expect(page.locator(".studio-canvas")).to_be_visible()
+            page.get_by_label("Language",exact=True).select_option("both")
+            page.get_by_role("button",name="Background",exact=True).click()
+            expect(page.locator(".studio-swatches button")).to_have_count(16)
+            page.get_by_role("button",name="Rose",exact=True).click()
+            # Upload a synthetic PNG generated within the browser (no external files).
+            png=base64.b64decode(page.evaluate("""() => {const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');x.fillStyle='#eccccc';x.fillRect(0,0,64,64);return c.toDataURL('image/png').split(',')[1];}"""))
+            page.get_by_label("Upload background").set_input_files({"name":"background.png","mimeType":"image/png","buffer":png})
+            expect(page.get_by_label("Background type")).to_have_value("image")
+            page.get_by_role("button",name="Rose",exact=True).click()
+            page.get_by_role("button",name="Photos",exact=True).click()
+            page.get_by_label("Add photo").set_input_files({"name":"photo.png","mimeType":"image/png","buffer":png})
+            expect(page.get_by_role("button",name="Remove layer")).to_be_visible()
+            page.get_by_role("button",name="Remove layer").click()
+            page.get_by_role("button",name="Elements",exact=True).click()
+            page.get_by_role("button",name="+ RSVP QR").click()
+            page.get_by_label("Y (%)",exact=True).fill("81")
+            page.get_by_label("Y (%)",exact=True).press("Tab")
+            page.get_by_role("button",name="Undo",exact=True).click()
+            page.get_by_role("button",name="Redo",exact=True).click()
+            page.get_by_role("button",name="Save draft",exact=True).click()
+            expect(page.locator("#status")).to_contain_text("Draft saved")
+            assert row["card"]["studio"]["designs"][0]["language"]=="both"
+            assert "published" not in row["card"]["studio"]
+            page.get_by_role("button",name="Save & publish",exact=True).click()
+            expect(page.locator("#status")).to_contain_text("Invitation published")
+            assert row["card"]["studio"]["published"]["id"]==row["card"]["studio"]["designs"][0]["id"]
+            page.get_by_label("Preview for",exact=True).select_option("guest-one")
+            for fmt,magic in [("PNG",b"\x89PNG"),("JPG",b"\xff\xd8"),("PDF",b"%PDF")]:
+                with page.expect_download() as download:page.get_by_role("button",name=fmt,exact=True).click()
+                assert Path(download.value.path()).read_bytes().startswith(magic)
+            assert row["guests"][0]["invite"]==key
+            with page.expect_download() as bundle:page.get_by_role("button",name="Download all personalized cards").click()
+            import zipfile
+            with zipfile.ZipFile(bundle.value.path()) as archive:
+                assert archive.namelist()==["invitation-1.png"]
+                assert archive.read("invitation-1.png").startswith(b"\x89PNG")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.set_viewport_size({"width":920,"height":900})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.get_by_role("button",name="Templates",exact=True).click()
+            page.get_by_role("button",name="Duplicate",exact=True).click()
+            page.get_by_label("Design name").fill("Private copy")
+            page.get_by_label("Design name").press("Tab")
+            page.get_by_role("button",name="Save draft",exact=True).click()
+            expect(page.locator("#status")).to_contain_text("Draft saved")
+            assert len(row["card"]["studio"]["designs"])==2
+            assert row["card"]["studio"]["published"]["name"]=="Elegant Nikah"
+            page.reload()
+            page.evaluate("window.startWenciaPlanner('synthetic-session')")
+            page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=page.locator(".glyph")).click()
+            expect(page.get_by_text("Private copy",exact=True)).to_be_visible()
+            page.get_by_role("button",name="Create from scratch").click()
+            page.get_by_role("button",name="+ Custom text").click()
+            expect(page.get_by_label("Text",exact=True)).to_have_value("Your text")
+            page.get_by_label("Text",exact=True).fill("مرحبا")
+            page.get_by_label("Text",exact=True).press("Tab")
+            page.get_by_role("button",name="Save draft").click()
+            expect(page.locator("#status")).to_contain_text("Draft saved")
+            saved=row["card"]["studio"]["designs"][-1]
+            c=page.locator(".studio-canvas")
+            c.scroll_into_view_if_needed()
+            box=c.bounding_box()
+            x=box["x"]+box["width"]*.5
+            y=box["y"]+box["height"]*.47
+            page.mouse.move(x,y)
+            page.mouse.down()
+            page.mouse.move(x+box["width"]*.05,y+box["height"]*.08,steps=4)
+            page.mouse.up()
+            page.get_by_label("Rotation (°)",exact=True).fill("15")
+            page.get_by_label("Rotation (°)",exact=True).press("Tab")
+            page.get_by_role("button",name="Save draft").click()
+            expect(page.locator("#status")).to_contain_text("Draft saved")
+            changed=row["card"]["studio"]["designs"][-1]["layers"][0]
+            assert changed["rotation"]==15 and changed["y"]>saved["layers"][0]["y"]
+            page.locator("select[name=activeEvent]").select_option("b")
+            expect(page.locator(".studio-template")).to_have_count(12)
+            assert not other["card"].get("studio")
+            page.locator("select[name=activeEvent]").select_option("a")
+            expect(page.get_by_label("Design name")).to_have_value("Untitled design")
+            # Older public URL continues to work for the published design.
+            page.goto(origin+"/p/i#"+key)
+            expect(page.locator(".studio-public-canvas")).to_be_visible()
+            expect(page.locator(".studio-public-canvas")).to_have_attribute("aria-label","Elegant Nikah — Ayesha & Ahmed for Sara")
+            page.goto(origin+"/planner-ui/index.html#invite="+key)
+            expect(page.locator(".studio-public-canvas")).to_be_visible()
+            expect(page.locator(".studio-public-canvas")).to_have_attribute("aria-label","Elegant Nikah — Ayesha & Ahmed for Sara")
+            expect(page.get_by_role("link",name="View venue on map")).to_have_attribute("href","https://www.google.com/maps/search/?api=1&query=Islamabad")
+            page.get_by_role("button",name="I’m coming").click()
+            expect(page.locator("#content")).to_contain_text("Your RSVP: Confirmed")
+            assert not errors,errors
+            browser.close()
+            print("Invitation Studio browser regression passed")
+    finally:server.shutdown()
+
+if __name__=="__main__":main()

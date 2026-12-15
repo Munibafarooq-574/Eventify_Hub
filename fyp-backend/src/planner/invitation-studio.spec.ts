@@ -1,0 +1,34 @@
+import { BadRequestException } from '@nestjs/common';
+import { validateInvitationStudio } from './invitation-studio';
+
+const design = {
+  id: 'design-123', name: 'Nikah', template: 'nikah', ratio: 'portrait', language: 'both',
+  background: { kind: 'gradient', color: '#ffffff', color2: '#ecd4dc', pattern: 'none', image: '' },
+  layers: [{ id: 'layer-123', kind: 'text', x: .1, y: .1, w: .8, h: .2, rotation: 0, binding: 'event',
+    text: '', size: 36, color: '#780c60', font: 'urdu', align: 'center', bold: false },
+  { id: 'layer-456', kind: 'qr', x: .4, y: .6, w: .2, h: .2, rotation: 0 }],
+};
+describe('Invitation Studio validation', () => {
+  it('round-trips independent drafts and published snapshots without accepting embedded QR secrets', () => {
+    const published = JSON.parse(JSON.stringify(design));
+    const draft = { ...design, name: 'Draft only', layers: [...design.layers.slice(0,1), { ...design.layers[1], url: 'private' }] };
+    const result = validateInvitationStudio({ version: 1, designs: [draft], published });
+    expect(result.published).toEqual(published);
+    expect(result.designs[0].name).toBe('Draft only');
+    expect(result.designs[0].layers[1]).not.toHaveProperty('url');
+  });
+  it.each([
+    { ...design, ratio: 'invalid' },
+    { ...design, layers: [design.layers[0], design.layers[0]] },
+    { ...design, layers: [{ ...design.layers[0], rotation: 181 }] },
+    { ...design, background: { ...design.background, image: 'data:image/svg+xml;base64,AAAA' } },
+    { ...design, layers: [{ ...design.layers[0], text: 'x'.repeat(501) }] },
+  ])('rejects malformed design %j', invalid => {
+    expect(() => validateInvitationStudio({ version: 1, designs: [invalid] })).toThrow(BadRequestException);
+  });
+  it('rejects duplicate drafts, oversized payloads and unrelated public snapshots', () => {
+    expect(() => validateInvitationStudio({version:1,designs:[design,design]})).toThrow(BadRequestException);
+    expect(() => validateInvitationStudio({version:1,designs:[design],published:{...design,id:'another-123'}})).toThrow(BadRequestException);
+    expect(() => validateInvitationStudio({version:1,designs:[design],extra:'x'.repeat(2_500_000)})).toThrow(BadRequestException);
+  });
+});
