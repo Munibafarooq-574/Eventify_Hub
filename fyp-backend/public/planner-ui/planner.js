@@ -750,40 +750,42 @@
   function inviteView() {
     const card=plan.card, event=plan.event, planId=plan._id;
     const invites=plan.guests.filter(g=>g.invite);
+    const needsQr=card.studio?.published?.layers.some(l=>l.kind==='qr');
+    async function shareImage(guest) {
+      const updated=needsQr?await ensureGuestInvite(guest.id):guest;
+      await download(await cardImage(event,card,guest.name,updated.invite?invitationUrl(updated):''),'invitation.png',true);
+    }
+    const sharing=el('section',{class:'studio-sharing','aria-label':'Personalized invitations'},
+      el('div',{class:'studio-section-title'},section('Personalized invitations'),el('small',{},plan.guests.length+' guests')),
+      info(card.studio?.published?'Share your published invitation with a private RSVP link.':'Publish a Studio design to share it, or continue using your existing invitation.'),
+      plan.guests.length?el('div',{class:'studio-bulk-actions'},
+        button('Generate all links',()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))),
+        button('Download all personalized cards',()=>action(async()=>{
+          if(plan.guests.length>100)throw new Error('Bulk image export supports up to 100 guests per event.');
+          if(needsQr&&plan.guests.some(g=>!g.invite))await generateInvites(plan.guests.filter(g=>!g.invite).map(g=>g.id));
+          const cards={};let total=0;
+          for(const [i,guest] of plan.guests.entries()){
+            const png=await cardImage(event,card,guest.name,guest.invite?invitationUrl(guest):'');
+            total+=png.size;if(total>14_500_000)throw new Error('Bulk export is too large; download individual cards.');
+            cards['invitation-'+(i+1)+'.png']=new Uint8Array(await png.arrayBuffer());
+          }
+          await download(plannerWorkbook.zip(cards,'application/zip'),'personalized-invitations.zip');
+        })),
+        invites.length?button('Export invitation links',()=>action(()=>download(plannerWorkbook.excel([['Name','Invitation link'],...invites.map(g=>[g.name,invitationUrl(g)])]),'invitations.xlsx'))):null):info('Add guests to generate personalized invitations.'),
+      plan.guests.map(guest=>el('article',{class:'studio-guest'},el('div',{class:'studio-guest-heading'},
+        el('span',{class:'studio-guest-avatar','aria-hidden':'true'},String(guest.name||'?').trim().split(/\s+/).map(v=>v[0]).slice(0,2).join('').toUpperCase()),
+        el('strong',{},guest.name),el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase()},guest.status)),
+        el('div',{class:'studio-guest-actions'},
+          button('WhatsApp invite',()=>action(async()=>{const updated=await ensureGuestInvite(guest.id);await shareLink(event.name,invitationUrl(updated),true);}),{class:'primary'}),
+          button('RSVP link',()=>action(async()=>shareLink(event.name,invitationUrl(await ensureGuestInvite(guest.id))))),
+          button('Share image',()=>action(()=>shareImage(guest)))))));
     const studio=plannerStudioEditor.mount({
       event,card,guests:plan.guests,planId,latest:()=>plan,run:action,
       save:(value,message)=>save({card:{...plan.card,studio:value}},message),
-      ensure:ensureGuestInvite,link:invitationUrl,download,
+      ensure:ensureGuestInvite,link:invitationUrl,download,sharing,
     });
-    const needsQr=card.studio?.published?.layers.some(l=>l.kind==='qr');
-    return el('div',{},studio,
-      el('details',{class:'panel'},el('summary',{},'Event details'),eventDetailsForm()),
-      panel(section('Personalized invitations'),info('Each guest has a private RSVP link. Shared cards use the published design.'),
-        plan.guests.length?toolbar(
-          button('Generate all links',()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))),
-          invites.length?button('Export invitation links',()=>action(()=>download(plannerWorkbook.excel([['Name','Invitation link'],...invites.map(g=>[g.name,invitationUrl(g)])]),'invitations.xlsx'))):null,
-          button('Download all personalized cards',()=>action(async()=>{
-            if(plan.guests.length>100)throw new Error('Bulk image export supports up to 100 guests per event.');
-            if(needsQr&&plan.guests.some(g=>!g.invite))await generateInvites(plan.guests.filter(g=>!g.invite).map(g=>g.id));
-            const cards={};let total=0;
-            for(const [i,guest] of plan.guests.entries()){
-              const png=await cardImage(event,card,guest.name,guest.invite?invitationUrl(guest):'');
-              total+=png.size;if(total>14_500_000)throw new Error('Bulk export is too large; download individual cards.');
-              cards['invitation-'+(i+1)+'.png']=new Uint8Array(await png.arrayBuffer());
-            }
-            await download(plannerWorkbook.zip(cards,'application/zip'),'personalized-invitations.zip');
-          }))):info('Add guests to generate personalized invitations.'),
-        plan.guests.map(guest=>el('div',{class:'list-row'},el('div',{},el('strong',{},guest.name),el('p',{class:'muted'},guest.status)),
-          toolbar(button('WhatsApp invite',()=>action(async()=>{
-            const updated=await ensureGuestInvite(guest.id);
-            await shareLink(event.name,invitationUrl(updated),true);
-          })),button('RSVP link',()=>action(async()=>shareLink(event.name,invitationUrl(await ensureGuestInvite(guest.id))))),
-          button('Image',()=>action(async()=>{
-            const updated=needsQr?await ensureGuestInvite(guest.id):guest;
-            await download(await cardImage(event,card,guest.name,updated.invite?invitationUrl(updated):''),'invitation.png');
-          }))))),
-      ),
-    );
+    return el('div',{class:'invitation-layout'},studio,
+      el('details',{class:'panel studio-event-details'},el('summary',{},'Event details'),eventDetailsForm()));
   }
   async function generateInvites(guestIds) {
     plan=await request('/owned/'+plan._id+'/invitations','POST',{guestIds,revision:plan.revision});

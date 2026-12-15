@@ -17,8 +17,23 @@ describe('Invitation Studio validation', () => {
     expect(result.designs[0].name).toBe('Draft only');
     expect(result.designs[0].layers[1]).not.toHaveProperty('url');
   });
+  it('preserves new artwork patterns and uploaded image aspect/fit without changing legacy designs', () => {
+    const art = { ...design, background: {...design.background, kind:'pattern', pattern:'art-nikah'} };
+    const uploaded = {...design, id:'upload-123', template:'custom', ratio:'landscape', aspect:1.75,
+      background:{...design.background,kind:'image',image:'data:image/jpeg;base64,/9j/2Q==',fit:'contain',zoom:1.5,offsetX:.25,offsetY:-.2},layers:[]};
+    const result=validateInvitationStudio({version:1,designs:[art,uploaded],published:uploaded});
+    expect(result.designs[0]).toEqual(art);
+    expect(result.published).toEqual(uploaded);
+    expect(validateInvitationStudio({version:1,designs:[design]}).designs[0]).toEqual(design);
+  });
   it.each([
     { ...design, ratio: 'invalid' },
+    { ...design, aspect: 0.1 },
+    { ...design, aspect: 5 },
+    { ...design, background: { ...design.background, fit: 'stretch' } },
+    { ...design, background: { ...design.background, zoom: 4 } },
+    { ...design, background: { ...design.background, offsetX: 1.1 } },
+    { ...design, background: { ...design.background, pattern: 'art-untrusted' } },
     { ...design, layers: [design.layers[0], design.layers[0]] },
     { ...design, layers: [{ ...design.layers[0], rotation: 181 }] },
     { ...design, background: { ...design.background, image: 'data:image/svg+xml;base64,AAAA' } },

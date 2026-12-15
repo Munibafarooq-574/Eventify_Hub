@@ -3,19 +3,19 @@
   const clone = value => JSON.parse(JSON.stringify(value));
   const id = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2,'0')).join('');
   const templates = [
-    ['royal-wedding','Royal Wedding','Wedding','#fff7e8','#eadbc2','#815720','ornate'],
-    ['mehndi','Mehndi Celebration','Wedding','#f8df8e','#f2b64c','#345d38','arch'],
-    ['nikah','Elegant Nikah','Wedding','#fff7f5','#ecd4dc','#874d67','floral'],
-    ['barat','Royal Barat','Wedding','#5c1630','#8b3049','#ffe1a0','ornate'],
-    ['walima','Royal Walima','Wedding','#103f36','#246455','#f2d28c','leaves'],
-    ['engagement','Engagement','Celebrations','#f4e9df','#e3c7b1','#85533e','floral'],
-    ['birthday','Birthday Party','Celebrations','#f6e8ff','#e0d9ff','#7544a5','confetti'],
-    ['anniversary','Anniversary','Celebrations','#fff0eb','#e6bbb7','#944361','floral'],
-    ['baby-shower','Baby Shower','Celebrations','#e7f4f6','#c8e4ec','#376879','waves'],
-    ['graduation','Graduation','Milestones','#192a4b','#38577d','#f4cf81','stars'],
-    ['corporate','Corporate Event','Milestones','#172f44','#31546d','#e8ecf0','geometry'],
-    ['celebration','Other Celebrations','Celebrations','#fff8ea','#ebd5a5','#815c28','dots'],
-  ].map(([id,name,category,color,color2,ink,pattern])=>({id,name,category,color,color2,ink,pattern}));
+    ['royal-wedding','Royal Wedding','Wedding','#fffaf0','#b39262','#574027','royal','Ayesha & Ahmed','Botanical gold'],
+    ['mehndi','Mehndi Celebration','Wedding','#fff0c5','#b27821','#284a30','mehndi','Ayesha’s Mehndi','Marigold festive'],
+    ['nikah','Elegant Nikah','Wedding','#fff5f2','#bd8591','#713e54','nikah','Ayesha & Ahmed','Blush garden'],
+    ['barat','Royal Barat','Wedding','#681d36','#e2b96f','#fff1cd','barat','Ayesha & Ahmed','Regal arch'],
+    ['walima','Royal Walima','Wedding','#133e35','#d9b779','#fff7e5','walima','Ahmed & Ayesha','Emerald foliage'],
+    ['engagement','Engagement','Celebrations','#f9f4ef','#b48d76','#704d42','engagement','Sana & Ali','Modern romance'],
+    ['birthday','Birthday Party','Celebrations','#fff3e7','#e57f79','#594286','birthday','Sara turns 5!','Playful balloons'],
+    ['anniversary','Anniversary','Celebrations','#fef0e8','#ca7b87','#793b54','anniversary','25 Years Together','Rose romance'],
+    ['baby-shower','Baby Shower','Celebrations','#f1f7f4','#a9c6bc','#315b61','baby','Welcome little one','Dreamy sky'],
+    ['graduation','Graduation','Milestones','#f3eee1','#c2a15d','#203c57','graduation','Class of 2026','Academic editorial'],
+    ['corporate','Corporate Event','Milestones','#f3f6f6','#468c91','#122f3c','corporate','Design Summit','Modern geometry'],
+    ['celebration','Other Celebrations','Celebrations','#fdf4df','#d6944d','#79452c','celebration','Let’s celebrate!','Festive confetti'],
+  ].map(([id,name,category,color,color2,ink,art,sample,style])=>({id,name,category,color,color2,ink,pattern:'art-'+art,sample,style}));
   const backgrounds = [
     ['Ivory','#fff9ee','#e5d2ad','solid','none'],['Rose','#fff0f3','#f0c4d2','gradient','none'],
     ['Emerald','#103f36','#2e7560','gradient','none'],['Midnight','#112136','#3a577d','gradient','none'],
@@ -26,7 +26,13 @@
     ['Cream dots','#fff5dc','#d6bd8a','pattern','dots'],['Berry','#521c3d','#aa5577','gradient','none'],
     ['Soft peach','#fff0e4','#eab99c','gradient','none'],['Classic white','#ffffff','#eae4df','solid','none'],
   ].map(([name,color,color2,kind,pattern])=>({name,color,color2,kind,pattern,image:''}));
-  const ratioSize = ratio => ratio==='square'?[720,720]:ratio==='landscape'?[900,600]:[720,960];
+  const ratioSize = value => {
+    const ratio=typeof value==='string'?value:value.ratio;
+    if(typeof value==='object'&&Number.isFinite(value.aspect)&&value.aspect>=.25&&value.aspect<=4){
+      return value.aspect>=1?[960,Math.round(960/value.aspect)]:[Math.round(960*value.aspect),960];
+    }
+    return ratio==='square'?[720,720]:ratio==='landscape'?[900,600]:[720,960];
+  };
   const baseLayer = (kind,x=.12,y=.25,w=.76,h=.12) => ({id:id(),kind,x,y,w,h,rotation:0});
   const textLayer = (binding,text,x,y,w,h,size,color,font='serif') => ({...baseLayer('text',x,y,w,h),binding,text,size,color,font,align:'center',bold:false});
   const elementLayer = (element,color,x=.35,y=.1,w=.3,h=.11) => ({...baseLayer('element',x,y,w,h),element,color});
@@ -38,16 +44,47 @@
     const design={id:id(),name:t?.name||(key==='legacy'?'Existing invitation':'Untitled design'),template:t?.id||(key==='legacy'?'legacy':'custom'),ratio:'portrait',
       language:card.language==='ur'?'ur':'en',background:{kind:t?'pattern':'solid',color,color2:t?.color2||color,pattern:t?.pattern||'none',image:''},layers:[]};
     if (key==='custom') return design;
-    design.layers=[
-      elementLayer('border',ink,.035,.027,.93,.946),
-      textLayer('heading','',.12,.15,.76,.075,32,ink,'calligraphy'),
-      textLayer('event','',.08,.255,.84,.20,68,ink,'calligraphy'),
-      elementLayer('ornament',ink,.37,.47,.26,.045),
-      textLayer('date','',.12,.53,.76,.075,34,ink),
-      textLayer('time','',.12,.61,.76,.06,26,ink,'sans'),
-      textLayer('venue','',.12,.67,.76,.075,30,ink),
-      textLayer('guest','',.12,.75,.76,.055,24,ink,'sans'),
-    ];
+    const isLegacy=key==='legacy';
+    if(isLegacy){
+      design.background.color='#fff9ef';
+      design.layers=[
+        elementLayer('border',ink,.035,.027,.93,.946),
+        textLayer('heading','',.12,.15,.76,.075,32,ink,card.font==='sans-serif'?'sans':'calligraphy'),
+        textLayer('event','',.08,.255,.84,.20,68,ink,'calligraphy'),
+        elementLayer('ornament',ink,.37,.47,.26,.045),
+        textLayer('date','',.12,.53,.76,.075,34,ink),
+        textLayer('time','',.12,.61,.76,.06,26,ink,'sans'),
+        textLayer('venue','',.12,.67,.76,.075,30,ink),
+        textLayer('guest','',.12,.75,.76,.055,24,ink,'sans'),
+      ];
+    }else{
+      const layouts={
+        'royal-wedding':[.27,.34,.52,.59,.65,.71,'calligraphy',82],
+        mehndi:[.24,.32,.51,.59,.65,.71,'serif',76],
+        nikah:[.23,.31,.50,.58,.64,.70,'calligraphy',84],
+        barat:[.25,.33,.52,.59,.65,.71,'serif',76],
+        walima:[.23,.30,.50,.57,.63,.70,'calligraphy',82],
+        engagement:[.24,.32,.52,.60,.66,.72,'calligraphy',80],
+        birthday:[.25,.32,.53,.61,.67,.73,'sans',76],
+        anniversary:[.22,.30,.49,.57,.63,.69,'calligraphy',79],
+        'baby-shower':[.27,.34,.53,.61,.67,.73,'serif',70],
+        graduation:[.28,.35,.54,.61,.67,.73,'serif',78],
+        corporate:[.25,.33,.53,.60,.66,.72,'sans',76],
+        celebration:[.24,.32,.51,.59,.65,.71,'sans',75],
+      };
+      const [heading,name,date,time,venue,guest,font,size]=layouts[key]||layouts['royal-wedding'];
+      const nameLayer=textLayer('event','',.14,name,.72,.18,size,ink,font);
+      nameLayer.bold=font==='sans';
+      if(key==='corporate')nameLayer.align='left';
+      design.layers=[
+        textLayer('heading','',.17,heading,.66,.07,34,ink,'sans'),
+        nameLayer,
+        textLayer('date','',.14,date,.72,.07,37,ink,'serif'),
+        textLayer('time','',.14,time,.72,.06,27,ink,'sans'),
+        textLayer('venue','',.14,venue,.72,.06,30,ink,'sans'),
+        textLayer('guest','',.13,guest,.74,.06,25,ink,'sans'),
+      ];
+    }
     if (card.host) design.layers.push(textLayer('host',card.host,.1,.075,.8,.06,22,ink));
     if (card.message) design.layers.push(textLayer('message',card.message,.12,.865,.76,.08,22,ink));
     if (card.photo) {
@@ -87,7 +124,7 @@
   async function image(src) {
     if(!src)return null;
     if(!images.has(src)) {
-      const promise=(async()=>{const img=new Image();img.src=src;await img.decode();return img;})();
+      const promise=(async()=>{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('This image could not be opened. Choose JPG, PNG or WebP.'));img.src=src;});return img;})();
       if(images.size>=24)images.delete(images.keys().next().value);
       images.set(src,promise);
     }
@@ -96,6 +133,20 @@
   function cover(ctx,img,x,y,w,h){
     const scale=Math.max(w/img.width,h/img.height), sw=w/scale,sh=h/scale;
     ctx.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,x,y,w,h);
+  }
+  function backgroundImage(ctx,img,w,h,bg){
+    const base=(bg.fit==='contain'?Math.min:Math.max)(w/img.width,h/img.height);
+    const zoom=Number.isFinite(bg.zoom)?bg.zoom:1,iw=img.width*base*zoom,ih=img.height*base*zoom;
+    const dx=(w-iw)/2+Math.max(0,iw-w)/2*(bg.offsetX||0);
+    const dy=(h-ih)/2+Math.max(0,ih-h)/2*(bg.offsetY||0);
+    ctx.drawImage(img,dx,dy,iw,ih);
+  }
+  async function makeUploadedDesign(data){
+    const img=await image(data),d=makeDesign('custom');
+    d.name='Uploaded invitation';d.aspect=Math.max(.25,Math.min(4,img.width/img.height));
+    d.ratio=d.aspect>=1.15?'landscape':d.aspect>=.9?'square':'portrait';
+    d.background={kind:'image',color:'#ffffff',color2:'#ffffff',pattern:'none',image:data,fit:'contain'};
+    return d;
   }
   function flower(ctx,x,y,r,color,filled=false) {
     ctx.save();ctx.translate(x,y);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=Math.max(1,r*.05);
@@ -137,6 +188,98 @@
     }else if(kind==='waves'){
       for(let i=0;i<6;i++){ctx.beginPath();ctx.moveTo(0,(i*14+30)*u);ctx.bezierCurveTo(w*.3,(i*14-30)*u,w*.7,(i*14+90)*u,w,(i*14+30)*u);ctx.stroke();ctx.beginPath();ctx.moveTo(0,h-(i*14+30)*u);ctx.bezierCurveTo(w*.3,h-(i*14-30)*u,w*.7,h-(i*14+90)*u,w,h-(i*14+30)*u);ctx.stroke();}
     }
+    ctx.restore();
+  }
+  // Original decorative illustrations, drawn at export resolution rather than thumbnails.
+  function artwork(ctx,kind,w,h,accent){
+    ctx.save();ctx.scale(w/720,h/960);
+    const W=720,H=960;
+    const path=(points,fill,stroke,width=2)=>{ctx.beginPath();points(ctx);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}};
+    function ellipse(x,y,rx,ry,color,angle=0){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,Math.PI*2);ctx.fill();}
+    function petalBloom(x,y,r,colors){
+      ctx.save();ctx.translate(x,y);
+      for(let ring=0;ring<3;ring++){const count=ring===0?9:7,rad=r*(1-ring*.25);
+        for(let i=0;i<count;i++){ctx.save();ctx.rotate(i*2*Math.PI/count+ring*.26);const g=ctx.createRadialGradient(0,-rad*.35,1,0,-rad*.55,rad*.75);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);ellipse(0,-rad*.43,rad*.35,rad*.53,g,.17);ctx.restore();}}
+      ellipse(0,0,r*.18,r*.18,colors[2]);for(let i=0;i<9;i++)ellipse(Math.cos(i*2.4)*r*.16,Math.sin(i*2.4)*r*.16,2.1,2.1,'#f7d98e');ctx.restore();
+    }
+    function sprig(x,y,len,rot,color){
+      ctx.save();ctx.translate(x,y);ctx.rotate(rot);
+      path(c=>{c.moveTo(0,0);c.quadraticCurveTo(15,-len*.5,0,-len);},null,color,2.4);
+      for(let i=1;i<=6;i++){let yy=-len*i/7;for(const side of [-1,1]){ctx.save();ctx.translate(3,yy);ctx.rotate(side*.85);ellipse(0,-len*.095,len*.045,len*.13,color);ctx.restore();}}
+      ctx.restore();
+    }
+    function bouquet(x,y,angle,palette,scale=1){
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);
+      for(const [dx,dy,l,r] of [[15,15,150,-1.2],[-12,20,150,-.6],[35,22,170,.35],[65,30,120,1.05],[-50,15,120,-1.6]])sprig(dx,dy,l,r,palette[3]);
+      petalBloom(-45,-34,42,palette);petalBloom(25,-56,53,palette);petalBloom(73,-12,30,palette);petalBloom(-8,1,35,palette);
+      ctx.restore();
+    }
+    function arch(x,y,width,bottom,color,line=3){
+      path(c=>{c.moveTo(x,bottom);c.lineTo(x,y+100);c.bezierCurveTo(x,y+10,x+width*.3,y+12,x+width/2,y-50);c.bezierCurveTo(x+width*.7,y+12,x+width,y+10,x+width,y+100);c.lineTo(x+width,bottom);},null,color,line);
+    }
+    function dots(color,x,y,rx,ry,count=25){
+      for(let i=0;i<count;i++){const a=i*2.39996;ellipse(x+Math.cos(a)*rx*(.4+(i%7)/11),y+Math.sin(a)*ry*(.25+(i%5)/8),2+i%3,2+i%3,color);}
+    }
+    if(kind==='royal'||kind==='nikah'||kind==='anniversary'||kind==='walima'){
+      const p=kind==='royal'?['#fff2cf','#bfa07b','#94724a','#789174']:kind==='nikah'?['#fbe3df','#c47a92','#a45a71','#88a48a']:kind==='anniversary'?['#ffe1c9','#c94f75','#9b3f5c','#71917a']:['#f4dfaa','#b68e47','#e7c97e','#709c83'];
+      const corners=kind==='anniversary'?[[45,95,-.5,1.1],[675,860,2.65,1.1]]:kind==='walima'?[[20,140,-.7,1.25],[700,140,.7,1.25],[45,910,2.5,.95],[675,910,-2.5,.95]]:[[50,135,-.6,1.2],[665,865,2.6,1.2]];
+      for(const [x,y,a,s] of corners)bouquet(x,y,a,p,s);
+      if(kind==='royal'){ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(35,35,650,890);ctx.strokeRect(44,44,632,872);arcDecor();}
+      else if(kind==='nikah'){arch(85,165,550,790,accent,2);arch(98,179,524,785,'#e0b5be',1.5);}
+      else if(kind==='walima'){ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.strokeRect(48,47,624,866);arcDecor();}
+      else {path(c=>{c.moveTo(110,130);c.lineTo(610,130);c.moveTo(110,825);c.lineTo(610,825);},null,accent,2);}
+    }else if(kind==='mehndi'){
+      // Festive fabric, marigold garlands and a scalloped arch.
+      path(c=>{c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W,95);c.quadraticCurveTo(540,185,360,75);c.quadraticCurveTo(180,185,0,95);c.closePath();},'#285b45');
+      for(let i=0;i<12;i++){const x=28+i*60,y=83+40*Math.sin(i*Math.PI/5);path(c=>{c.moveTo(x,0);c.lineTo(x,y);},null,'#c58622',2);for(let j=0;j<3;j++)petalBloom(x,y+j*21,15,['#ffe269','#e48b22','#ad5d16']);}
+      arch(55,180,610,850,'#b77723',4);arch(73,196,574,848,'#737a32',2);
+      for(let i=0;i<12;i++)petalBloom(20+i*62,933,25,['#fddb59','#e78920','#a95d22']);
+      for(const x of [72,648]){sprig(x,896,130,x<300?-.4:.4,'#477450');}
+    }else if(kind==='barat'){
+      // Mughal-inspired ornamental field and double pointed arch.
+      ctx.fillStyle='#8e3650';for(let y=25;y<960;y+=65)for(let x=20;x<720;x+=65){if(x>125&&x<595&&y>175&&y<840)continue;star(ctx,x,y,11,'#a45060');}
+      arch(65,140,590,855,accent,5);arch(83,156,554,847,'#c48a57',2);
+      for(const [x,y] of [[90,100],[630,100],[87,875],[633,875]]){petalBloom(x,y,42,['#f9d9a0','#aa683c','#e8b960']);dots('#eccd92',x,y,55,58,15);}
+      arcDecor();
+    }else if(kind==='engagement'){
+      path(c=>{c.moveTo(0,0);c.lineTo(720,0);c.lineTo(720,120);c.bezierCurveTo(430,180,40,35,0,200);c.closePath();},'#e4cbbf');
+      path(c=>{c.moveTo(0,960);c.lineTo(720,960);c.lineTo(720,812);c.bezierCurveTo(410,885,260,795,0,890);c.closePath();},'#e9d4c8');
+      ctx.strokeStyle=accent;ctx.lineWidth=4;for(const x of [343,378]){ctx.beginPath();ctx.arc(x,165,25,0,Math.PI*2);ctx.stroke();}star(ctx,379,135,13,accent);
+      sprig(55,875,150,-.7,'#a88e79');sprig(670,840,120,.5,'#a88e79');arcDecor();
+    }else if(kind==='birthday'){
+      const colors=['#ef8b8e','#82b9b2','#d6b7ef','#f6bf70','#a7c9e5'];
+      for(let i=0;i<7;i++){const left=i<4,x=left?37+i*36:680-(i-4)*37,y=32+(i%3)*55;const col=colors[i%5];ellipse(x,y+15,29,39,col,-.18);ellipse(x-10,y-2,6,12,'#ffffff88',-.22);path(c=>{c.moveTo(x,y+54);c.quadraticCurveTo(x+18,y+92,x-5,y+130);},null,'#9b8595',1.4);}
+      for(let i=0;i<36;i++){const x=(i*131+15)%W,y=(i*173+35)%H;if(x>125&&x<595&&y>200&&y<795)continue;ctx.fillStyle=colors[i%5];ctx.save();ctx.translate(x,y);ctx.rotate(i*.89);ctx.fillRect(0,0,5,13);ctx.restore();}
+      path(c=>{c.moveTo(285,893);c.lineTo(435,893);c.lineTo(420,938);c.lineTo(300,938);c.closePath();},'#d7a3b1');
+      ellipse(360,885,75,23,'#f5c8a0');for(let i=0;i<5;i++)ellipse(305+i*27,873,15,18,'#f0a0af');
+      for(let i=0;i<3;i++){ctx.fillStyle=colors[i];ctx.fillRect(330+i*28,839,6,28);ellipse(333+i*28,832,4,8,'#e5ab4c');}
+    }else if(kind==='baby'){
+      ellipse(530,108,49,49,'#e5c282');ellipse(550,91,47,47,'#f1f7f4');
+      function cloud(x,y,s){for(const [dx,dy,r] of [[-42,4,27],[-13,-12,38],[24,-5,30],[49,10,22]])ellipse(x+dx*s,y+dy*s,r*s,r*.72*s,'#d1e5e2');}
+      cloud(120,130,1.2);cloud(610,860,1.4);cloud(62,890,1.2);
+      for(let i=0;i<24;i++){const x=(i*127+30)%720,y=(i*83+40)%960;if(x>140&&x<580&&y>200&&y<790)continue;star(ctx,x,y,5+i%8,'#d8b773');}
+      path(c=>{c.moveTo(0,945);c.quadraticCurveTo(180,865,360,945);c.quadraticCurveTo(540,865,720,945);c.lineTo(720,960);c.lineTo(0,960);c.closePath();},accent);
+    }else if(kind==='graduation'){
+      path(c=>{c.moveTo(0,0);c.lineTo(720,0);c.lineTo(720,178);c.lineTo(0,240);c.closePath();},'#233d57');
+      path(c=>{c.moveTo(278,119);c.lineTo(360,85);c.lineTo(442,119);c.lineTo(360,155);c.closePath();},'#e5c473');
+      path(c=>{c.moveTo(320,142);c.lineTo(320,162);c.quadraticCurveTo(360,185,400,162);c.lineTo(400,142);},'#c9a65a');
+      path(c=>{c.moveTo(435,122);c.lineTo(435,170);},null,'#e5c473',3);ellipse(435,175,5,9,'#e5c473');
+      for(const x of [70,650])sprig(x,900,160,x===70?-.6:.6,'#bd9f65');
+      ctx.fillStyle='#233d57';ctx.fillRect(0,930,720,30);arcDecor();
+    }else if(kind==='corporate'){
+      path(c=>{c.moveTo(0,0);c.lineTo(720,0);c.lineTo(720,120);c.lineTo(0,215);c.closePath();},'#153947');
+      path(c=>{c.moveTo(425,0);c.lineTo(720,0);c.lineTo(720,270);c.closePath();},accent);
+      path(c=>{c.moveTo(0,800);c.lineTo(720,960);c.lineTo(0,960);c.closePath();},'#153947');
+      path(c=>{c.moveTo(480,960);c.lineTo(720,720);c.lineTo(720,960);c.closePath();},accent);
+      for(let i=0;i<4;i++){path(c=>{c.moveTo(535+i*38,730);c.lineTo(700,550+i*38);},null,'#c1d7d9',2);}
+    }else{
+      const colors=['#cc7a55','#dcaf57','#b67d92','#76978d'];
+      for(let i=0;i<44;i++){const x=(i*139+12)%720,y=(i*149+19)%960;if(x>110&&x<610&&y>185&&y<800)continue;star(ctx,x,y,6+i%8,colors[i%4]);}
+      path(c=>{c.moveTo(0,0);c.lineTo(720,0);c.lineTo(720,76);c.quadraticCurveTo(360,165,0,76);c.closePath();},'#eacb98');
+      for(let i=0;i<9;i++){const x=42+i*79,y=75+55*Math.sin(i*Math.PI/8);path(c=>{c.moveTo(x-12,y);c.lineTo(x+12,y);c.lineTo(x,y+28);c.closePath();},colors[i%4]);}
+      path(c=>{c.moveTo(0,930);c.quadraticCurveTo(360,850,720,930);c.lineTo(720,960);c.lineTo(0,960);c.closePath();},'#eacb98');
+    }
+    function arcDecor(){for(const y of [212,802]){path(c=>{c.moveTo(280,y);c.lineTo(440,y);},null,accent,1.8);star(ctx,360,y,9,accent);}}
     ctx.restore();
   }
   function wrap(ctx,text,width){
@@ -195,14 +338,14 @@
   }
   async function render(canvas,design,event,guest='',url='',opts={}){
     await readyFonts();
-    const [w,h]=ratioSize(design.ratio), scale=opts.scale||1;
+    const [w,h]=ratioSize(design), scale=opts.scale||1;
     canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
     const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
     const bg=design.background;ctx.fillStyle=bg.color;
     if(bg.kind==='gradient'){const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,bg.color);grad.addColorStop(1,bg.color2);ctx.fillStyle=grad;}
     ctx.fillRect(0,0,w,h);
-    if(bg.kind==='image'&&bg.image){const img=await image(bg.image);if(img)cover(ctx,img,0,0,w,h);}
-    if(bg.kind==='pattern')pattern(ctx,bg.pattern,w,h,bg.color2);
+    if(bg.kind==='image'&&bg.image){const img=await image(bg.image);if(img)backgroundImage(ctx,img,w,h,bg);}
+    if(bg.kind==='pattern'){if(bg.pattern.startsWith('art-'))artwork(ctx,bg.pattern.slice(4),w,h,bg.color2);else pattern(ctx,bg.pattern,w,h,bg.color2);}
     for(const layer of design.layers){
       const x=layer.x*w,y=layer.y*h,lw=layer.w*w,lh=layer.h*h;
       ctx.save();ctx.translate(x+lw/2,y+lh/2);ctx.rotate(layer.rotation*Math.PI/180);ctx.translate(-lw/2,-lh/2);
@@ -217,10 +360,10 @@
     return canvas;
   }
   async function readImage(file){
-    if(!file||file.size>15_000_000||!/^image\/(jpeg|png|webp|heic|heif|gif)$/i.test(file.type))throw Error('Choose a supported photo below 15 MB.');
+    if(!file||file.size>15_000_000||!(/^image\/(jpeg|png|webp|heic|heif|gif)$/i.test(file.type)||(!file.type&&/\.(jpe?g|png|webp)$/i.test(file.name||''))))throw Error('Choose a supported photo below 15 MB.');
     const src=URL.createObjectURL(file);
     try{
-      const img=new Image();img.src=src;await img.decode();
+      const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('This image could not be opened. Choose JPG, PNG or WebP.'));img.src=src;});
       if(img.width*img.height>40_000_000)throw Error('Image is too large; choose a smaller image.');
       const scale=Math.min(1,1100/Math.max(img.width,img.height)),c=document.createElement('canvas');
       c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
@@ -249,5 +392,5 @@
     push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
     return new Blob(parts,{type:'application/pdf'});
   }
-  window.plannerStudioRenderer={clone,id,templates,backgrounds,ratioSize,makeDesign,textLayer,elementLayer,photoLayer,qrLayer,layerText,render,readImage,imageBlob,pdfBlob};
+  window.plannerStudioRenderer={clone,id,templates,backgrounds,ratioSize,makeDesign,makeUploadedDesign,textLayer,elementLayer,photoLayer,qrLayer,layerText,render,readImage,imageBlob,pdfBlob};
 })();

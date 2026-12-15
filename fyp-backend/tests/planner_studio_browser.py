@@ -58,8 +58,25 @@ def main():
             page.evaluate("window.startWenciaPlanner('synthetic-session')")
             page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=page.locator(".glyph")).click()
             expect(page.locator(".studio-template")).to_have_count(12)
+            assert "nullnull" not in page.locator(".studio").inner_text()
+            # Every template preview uses the new art and sample occasion.
+            expect(page.locator(".studio-thumb").first).to_have_attribute("aria-label","Royal Wedding — Ayesha & Ahmed")
+            for width in [320,360,390,768]:
+                page.set_viewport_size({"width":width,"height":844})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.set_viewport_size({"width":390,"height":844})
+            if os.environ.get("STUDIO_SCREENSHOT_DIR"):
+                page.screenshot(path=str(Path(os.environ["STUDIO_SCREENSHOT_DIR"])/"gallery.png"),full_page=True)
+            # Open legacy invitation even if no Studio design exists.
+            page.get_by_role("button",name="Edit existing invitation").click()
+            expect(page.get_by_label("Design name")).to_have_value("Existing invitation")
+            page.once("dialog",lambda dialog:dialog.accept())
+            page.get_by_role("button",name="Templates",exact=True).click()
             page.get_by_role("button",name="Use Elegant Nikah").click()
             expect(page.locator(".studio-canvas")).to_be_visible()
+            assert "null" not in page.locator(".studio").inner_text()
+            if os.environ.get("STUDIO_SCREENSHOT_DIR"):
+                page.screenshot(path=str(Path(os.environ["STUDIO_SCREENSHOT_DIR"])/"editor.png"),full_page=True)
             page.get_by_label("Language",exact=True).select_option("both")
             page.get_by_role("button",name="Background",exact=True).click()
             expect(page.locator(".studio-swatches button")).to_have_count(16)
@@ -91,6 +108,10 @@ def main():
                 with page.expect_download() as download:page.get_by_role("button",name=fmt,exact=True).click()
                 assert Path(download.value.path()).read_bytes().startswith(magic)
             assert row["guests"][0]["invite"]==key
+            page.get_by_role("button",name="Templates",exact=True).click()
+            page.get_by_role("button",name="Send",exact=True).click()
+            if os.environ.get("STUDIO_SCREENSHOT_DIR"):
+                page.screenshot(path=str(Path(os.environ["STUDIO_SCREENSHOT_DIR"])/"send.png"),full_page=True)
             with page.expect_download() as bundle:page.get_by_role("button",name="Download all personalized cards").click()
             import zipfile
             with zipfile.ZipFile(bundle.value.path()) as archive:
@@ -99,7 +120,7 @@ def main():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.set_viewport_size({"width":920,"height":900})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            page.get_by_role("button",name="Templates",exact=True).click()
+            page.get_by_role("button",name="My designs",exact=True).click()
             page.get_by_role("button",name="Duplicate",exact=True).click()
             page.get_by_label("Design name").fill("Private copy")
             page.get_by_label("Design name").press("Tab")
@@ -110,7 +131,54 @@ def main():
             page.reload()
             page.evaluate("window.startWenciaPlanner('synthetic-session')")
             page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=page.locator(".glyph")).click()
+            page.get_by_role("button",name="My designs",exact=True).first.click()
             expect(page.get_by_text("Private copy",exact=True)).to_be_visible()
+            page.get_by_role("button",name="Templates",exact=True).click()
+            # Full invitation upload keeps arbitrary aspect ratio and exports.
+            wide=base64.b64decode(page.evaluate("""() => {const c=document.createElement('canvas');c.width=350;c.height=200;const x=c.getContext('2d');x.fillStyle='#eb9988';x.fillRect(0,0,350,200);x.fillStyle='#294567';x.fillRect(0,0,30,200);return c.toDataURL('image/png').split(',')[1];}"""))
+            page.get_by_label("Upload invitation image").set_input_files({"name":"full-card.png","mimeType":"image/png","buffer":wide})
+            expect(page.get_by_label("Design name")).to_have_value("Uploaded invitation")
+            expect(page.locator(".studio-canvas")).to_be_visible()
+            page.get_by_role("button",name="Background",exact=True).click()
+            page.get_by_label("Zoom (%)",exact=True).fill("150")
+            page.get_by_label("Zoom (%)",exact=True).press("Tab")
+            expect(page.get_by_label("Zoom (%)",exact=True)).to_have_value("150")
+            page.get_by_role("button",name="Reset crop",exact=True).click()
+            expect(page.get_by_label("Zoom (%)",exact=True)).to_have_value("100")
+            page.get_by_role("button",name="Save draft",exact=True).click()
+            expect(page.locator("#status")).to_contain_text("Draft saved")
+            uploaded=row["card"]["studio"]["designs"][-1]
+            assert uploaded["aspect"]==1.75 and uploaded["background"]["fit"]=="contain" and not uploaded["layers"]
+            with page.expect_download() as image:page.get_by_role("button",name="Share image",exact=True).click()
+            assert Path(image.value.path()).read_bytes().startswith(b"\x89PNG")
+            # Publish the uploaded card and send it via the existing native share bridge.
+            page.get_by_role("button",name="Save & publish",exact=True).click()
+            expect(page.locator("#status")).to_contain_text("Invitation published")
+            assert row["card"]["studio"]["published"]["id"]==uploaded["id"]
+            page.get_by_role("button",name="Templates",exact=True).click()
+            page.get_by_role("button",name="Send",exact=True).click()
+            page.evaluate("window.ReactNativeWebView={postMessage:m=>window.testShare=JSON.parse(m)}")
+            page.get_by_role("button",name="Share image",exact=True).click()
+            page.wait_for_function("window.testShare?.type==='file'")
+            payload=page.evaluate("window.testShare")
+            assert payload["mime"]=="image/png" and base64.b64decode(payload["data"]).startswith(b"\x89PNG")
+            # Owner can reopen the newly published design; guest sees it without losing the RSVP link.
+            page.get_by_role("button",name="Templates",exact=True).click()
+            page.get_by_role("button",name="Edit existing invitation").click()
+            expect(page.get_by_label("Design name")).to_have_value("Uploaded invitation")
+            public=ctx.new_page()
+            public.goto(origin+"/p/i#"+key)
+            expect(public.locator(".studio-public-canvas")).to_have_attribute("aria-label","Uploaded invitation — Ayesha & Ahmed for Sara")
+            assert public.locator(".studio-public-canvas").evaluate("c=>Math.abs(c.width/c.height-1.75)<.01")
+            public.close()
+            assert row["guests"][0]["invite"]==key
+            page.evaluate("delete window.ReactNativeWebView")
+            page.get_by_role("button",name="Templates",exact=True).click()
+            page.get_by_role("button",name="My designs",exact=True).first.click()
+            page.get_by_role("button",name="Edit Elegant Nikah",exact=True).click()
+            page.get_by_role("button",name="Save & publish",exact=True).click()
+            expect(page.locator("#status")).to_contain_text("Invitation published")
+            page.get_by_role("button",name="Templates",exact=True).click()
             page.get_by_role("button",name="Create from scratch").click()
             page.get_by_role("button",name="+ Custom text").click()
             expect(page.get_by_label("Text",exact=True)).to_have_value("Your text")

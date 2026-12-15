@@ -3,7 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 // Stored inside the existing Planner.card Mixed field; no database migration.
 export const STUDIO_LIMIT = 2_500_000;
 const templates = ['royal-wedding','mehndi','nikah','barat','walima','engagement','birthday','anniversary','baby-shower','graduation','corporate','celebration','custom','legacy'] as const;
-const patterns = ['none','floral','arch','ornate','confetti','geometry','stars','dots','waves','leaves'] as const;
+const patterns = ['none','floral','arch','ornate','confetti','geometry','stars','dots','waves','leaves','art-royal','art-mehndi','art-nikah','art-barat','art-walima','art-engagement','art-birthday','art-anniversary','art-baby','art-graduation','art-corporate','art-celebration'] as const;
 const fonts = ['serif','sans','calligraphy','urdu'] as const;
 const bindings = ['custom','event','date','time','venue','guest','host','heading','message'] as const;
 const elements = ['flower','leaf','heart','star','border','line','ornament','frame'] as const;
@@ -61,9 +61,13 @@ function design(value: unknown) {
   if (!name) return fail('design name is required');
   return { id: identifier(row.id), name, template: pick(row.template, templates),
     ratio: pick(row.ratio, ['portrait','square','landscape'] as const),
+    ...(row.aspect === undefined ? {} : { aspect: number(row.aspect, .25, 4) }),
     language: pick(row.language, ['en','ur','both'] as const),
     background: { kind,
-      color: color(bg.color), color2: color(bg.color2), pattern: pick(bg.pattern, patterns), image },
+      color: color(bg.color), color2: color(bg.color2), pattern: pick(bg.pattern, patterns), image, ...(bg.fit === undefined ? {} : {fit: pick(bg.fit, ['contain','cover'] as const)}),
+      ...(bg.zoom === undefined ? {} : {zoom: number(bg.zoom, 1, 3)}),
+      ...(bg.offsetX === undefined ? {} : {offsetX: number(bg.offsetX, -1, 1)}),
+      ...(bg.offsetY === undefined ? {} : {offsetY: number(bg.offsetY, -1, 1)}) },
     layers: list(row.layers, 30, layer) };
 }
 export type StudioDesign = ReturnType<typeof design>;
