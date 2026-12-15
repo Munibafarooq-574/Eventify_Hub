@@ -198,3 +198,10 @@ button.back{min-width:42px;font-size:20px;padding:3px 10px}
 .guest-invite-row span{min-width:0}.guest-invite-row button{flex:none}
 .guest-shared-controls .panel{margin:0}
 @media(max-width:350px){.guest-metric small{font-size:9px}.guest-heading-actions{width:100%}.guest-heading-actions button{flex:1}}
+
+/* The in-app Planner is a fixed-width viewport, not a zoomable document.
+   Keep native scrolling (including horizontally scrolling tables) available. */
+html.planner-owned{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
+.planner-owned body{overflow-x:hidden}
+.planner-owned #planner{width:100%;min-width:0}
+.planner-owned #planner :is(input:not([type=checkbox]):not([type=radio]),select,textarea){font-size:16px}

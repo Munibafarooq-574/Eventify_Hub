@@ -152,6 +152,8 @@ export default function PlannerScreen() {
                             key={reload}
                             ref={nativeFrame}
                             source={source}
+                            setBuiltInZoomControls={false}
+                            setDisplayZoomControls={false}
                             originWhitelist={[plannerOrigin]}
                             onShouldStartLoadWithRequest={request => request.url === plannerUrl}
                             onLoadEnd={event => {

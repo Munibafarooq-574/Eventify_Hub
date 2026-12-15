@@ -56,6 +56,9 @@ def main():
             page.on("pageerror",lambda error:errors.append(str(error)))
             page.goto(origin+"/planner-ui/index.html")
             page.evaluate("window.startWenciaPlanner('synthetic-session')")
+            assert "maximum-scale=1" in page.locator('meta[name="viewport"]').get_attribute("content")
+            assert "user-scalable=no" in page.locator('meta[name="viewport"]').get_attribute("content")
+            assert page.evaluate("document.dispatchEvent(new Event('gesturestart',{cancelable:true}))===false")
             page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=page.locator(".glyph")).click()
             expect(page.locator(".studio-template")).to_have_count(12)
             assert "nullnull" not in page.locator(".studio").inner_text()
@@ -67,10 +70,13 @@ def main():
             expect(top.locator("canvas")).to_have_attribute("aria-label","Royal Wedding — Ayesha & Ahmed")
             expect(counter).to_have_text("01 / 12")
             expect(deck.locator(".studio-deck-card:visible")).to_have_count(4)
-            deck.get_by_role("button",name="Next card").click()
+            expect(top).to_have_css("background-color","rgb(253, 242, 248)")
+            # The next card must start moving immediately, not after the outgoing flight.
+            assert deck.evaluate("""d=>{d.querySelector('[aria-label="Next card"]').click();return d.dataset.busy==='true'&&d.querySelector('.studio-deck-counter').textContent==='02 / 12'}""")
             expect(counter).to_have_text("02 / 12")
             deck.get_by_role("button",name="Previous card").click()
             expect(counter).to_have_text("01 / 12")
+            expect(deck).to_have_attribute("data-busy","false")
             # A short drag springs home without selecting the template.
             top.scroll_into_view_if_needed()
             box=top.bounding_box()
@@ -88,9 +94,11 @@ def main():
             page.mouse.move(box["x"]+box["width"]*.07,box["y"]+box["height"]/2,steps=5)
             page.mouse.up()
             expect(counter).to_have_text("02 / 12")
+            expect(deck).to_have_attribute("data-busy","false")
             expect(deck).to_be_visible()
             top.press("ArrowRight")
             expect(counter).to_have_text("03 / 12")
+            expect(deck).to_have_attribute("data-busy","false")
             # Exercise the mobile touch gesture, not only desktop mouse dragging.
             top.scroll_into_view_if_needed()
             box=top.bounding_box()
@@ -125,8 +133,44 @@ def main():
             expect(counter).to_have_text("02 / 12")
             page.get_by_role("button",name="Next card").click()
             expect(counter).to_have_text("03 / 12")
+            expect(deck).to_have_attribute("data-busy","false")
             page.get_by_role("button",name="Use Elegant Nikah").click()
             expect(page.locator(".studio-canvas")).to_be_visible()
+            expect(page.get_by_label("Design name")).to_have_css("font-size","16px")
+            zoom=page.locator(".studio-zoom-value")
+            viewport=page.locator(".studio-canvas-viewport")
+            canvas=page.locator(".studio-canvas")
+            expect(canvas).to_have_attribute("aria-label","Elegant Nikah — Ayesha & Ahmed")
+            original=canvas.evaluate("c=>[c.width,c.height]")
+            fit=viewport.bounding_box()["width"]
+            page.get_by_role("button",name="Zoom in canvas").click()
+            expect(zoom).to_have_text("125%")
+            assert abs(canvas.bounding_box()["width"]-fit*1.25)<2
+            assert viewport.bounding_box()["width"]==fit
+            assert canvas.evaluate("c=>[c.width,c.height]")==original
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth&&visualViewport.scale===1")
+            page.get_by_role("button",name="Fit canvas").click()
+            expect(zoom).to_have_text("100%")
+            # Two real touch points zoom only the editor artwork.
+            viewport.scroll_into_view_if_needed()
+            box=viewport.bounding_box()
+            cdp=ctx.new_cdp_session(page)
+            cdp.send("Emulation.setTouchEmulationEnabled",{"enabled":True,"maxTouchPoints":2})
+            x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
+            def fingers(gap):
+                return [{"x":x-gap,"y":y,"id":1},{"x":x+gap,"y":y,"id":2}]
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":fingers(25)})
+            for gap in [30,35,40,45,50]:
+                cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":fingers(gap)})
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+            expect(zoom).not_to_have_text("100%")
+            assert viewport.bounding_box()["width"]==fit
+            assert page.evaluate("visualViewport.scale===1&&document.documentElement.scrollWidth<=innerWidth")
+            cdp.send("Emulation.setTouchEmulationEnabled",{"enabled":False})
+            cdp.detach()
+            page.get_by_role("button",name="Fit canvas").click()
+            expect(zoom).to_have_text("100%")
+            assert canvas.evaluate("c=>[c.width,c.height]")==original
             assert "null" not in page.locator(".studio").inner_text()
             if os.environ.get("STUDIO_SCREENSHOT_DIR"):
                 page.screenshot(path=str(Path(os.environ["STUDIO_SCREENSHOT_DIR"])/"editor.png"),full_page=True)
@@ -271,6 +315,23 @@ def main():
             page.get_by_role("button",name="I’m coming").click()
             expect(page.locator("#content")).to_contain_text("Your RSVP: Confirmed")
             assert not errors,errors
+            # Real mobile viewport emulation: pinch the Planner page itself, outside the editor.
+            mobile=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+            mobile.route("**/event-planner**",api)
+            mobile_page=mobile.new_page()
+            mobile_page.goto(origin+"/planner-ui/index.html")
+            mobile_page.evaluate("window.startWenciaPlanner('synthetic-session')")
+            expect(mobile_page.locator(".planner-home")).to_be_visible()
+            assert mobile_page.evaluate("visualViewport.scale===1&&innerWidth===390")
+            cdp=mobile.new_cdp_session(mobile_page)
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":165,"y":240,"id":1},{"x":225,"y":240,"id":2}]})
+            for gap in [40,50,60,80,100]:
+                cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":195-gap,"y":240,"id":1},{"x":195+gap,"y":240,"id":2}]})
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+            # Allow the gesture to settle before measuring the actual viewport scale.
+            mobile_page.wait_for_timeout(300)
+            assert mobile_page.evaluate("visualViewport.scale===1&&innerWidth===390&&document.documentElement.scrollWidth<=innerWidth")
+            mobile.close()
             browser.close()
             print("Invitation Studio browser regression passed")
     finally:server.shutdown()
