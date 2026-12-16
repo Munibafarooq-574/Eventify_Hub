@@ -208,7 +208,7 @@ export class PlannerService {
         throw new BadRequestException('Checked-in count must be between zero and the attendee count');
       }
       return { id: key, name: required(row.name, 100, 'Guest name'), phone: phone ?? rawPhone,
-        group: groupNames.get(groupKey)!, status: choice(row.status, statuses), notes: text(row.notes, 500),
+        group: groupNames.get(groupKey)!, status: oldGuest?.invite && oldGuest.status !== 'Pending' ? oldGuest.status : choice(row.status, statuses), notes: text(row.notes, 500),
         attendees, checkedIn, ...(oldGuest?.invite && { invite: oldGuest.invite }) };
     });
     const seen = new Map<string, Guest[]>();
@@ -322,9 +322,11 @@ export class PlannerService {
     let planner: Planner | null;
     if (body !== undefined) {
       const status = choice(record(body).status, ['Confirmed', 'Declined'] as const);
-      planner = await this.planners.findOneAndUpdate(filter, {
+      planner = await this.planners.findOneAndUpdate({ guests: { $elemMatch: { invite: key, status: 'Pending' } } }, {
         $set: { 'guests.$.status': status }, $inc: { revision: 1 },
       }, { new: true }).lean();
+      // A repeated or concurrent submission returns the original response.
+      if (!planner) planner = await this.planners.findOne(filter).lean();
     } else planner = await this.planners.findOne(filter).lean();
     const guest = planner?.guests.find(row => row.invite === key);
     if (!guest || !planner) throw new NotFoundException('Invitation not found');

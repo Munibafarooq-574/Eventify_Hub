@@ -54,10 +54,22 @@ describe('Event Planner permissions and RSVP', () => {
     const { model, service } = fixture({ ...plan, guests: [{ ...guest, status: 'Confirmed' }] });
     const result = await service.rsvp(invite, { status: 'Confirmed' });
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(
-      { 'guests.invite': invite }, { $set: { 'guests.$.status': 'Confirmed' }, $inc: { revision: 1 } }, { new: true },
+      { guests: { $elemMatch: { invite, status: 'Pending' } } }, { $set: { 'guests.$.status': 'Confirmed' }, $inc: { revision: 1 } }, { new: true },
     );
     expect(result).toEqual({ guest: 'Sara', event: plan.event, card: plan.card, status: 'Confirmed' });
   });
+  it.each(['Confirmed', 'Declined'])('keeps the first %s response on repeated submissions', async status => {
+    const { model, service } = fixture({ ...plan, guests: [{ ...guest, status }] });
+    model.findOneAndUpdate.mockReturnValueOnce({ lean: async () => null });
+    const result = await service.rsvp(invite, { status: status === 'Confirmed' ? 'Declined' : 'Confirmed' });
+    expect(result.status).toBe(status);
+    expect(model.findOne).toHaveBeenCalledWith({ 'guests.invite': invite });
+  });
+  it('rejects a missing invitation on submission', async () => {
+    const { service } = fixture(null);
+    await expect(service.rsvp(invite, { status: 'Confirmed' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
 });
 
 describe('Planner event details', () => {

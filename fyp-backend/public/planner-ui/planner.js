@@ -963,17 +963,28 @@
     const current=await request('/invitation','GET',undefined,inviteKey);
     title.textContent='Invitation';
     const language=current.card.studio?.published?.language||current.card.language;
-    const buttons=rsvps.filter(state=>state!=='Pending').map(state=>button(
-      state==='Confirmed'?(language==='ur'?'میں آؤں گا / گی':'I’m coming'):(language==='ur'?'میں نہیں آ سکوں گا / گی':'I can’t attend'),
-      ()=>action(async()=>{
-        await request('/invitation','POST',{status:state},inviteKey);
-        await publicInvite();notice('Your RSVP was saved.');
-      }),{class:state==='Confirmed'?'primary':undefined}));
+    const ur=language==='ur';
+    const accepted=current.status==='Confirmed';
+    const locked=accepted||current.status==='Declined';
+    const submit=state=>action(async()=>{
+      await request('/invitation','POST',{status:state},inviteKey);
+      await publicInvite();
+    });
+    const response=locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
+      tileIcon(accepted?'M5 12l4 4L19 6':'M6 6l12 12M18 6L6 18'),
+      el('h2',{},accepted?(ur?'دعوت قبول کر لی گئی':'Invitation accepted!'):(ur?'دعوت سے معذرت':'Invitation declined')),
+      info(accepted?(ur?'ہم آپ کے منتظر ہیں۔':'We look forward to celebrating with you.'):(ur?'اطلاع دینے کا شکریہ۔':'Thank you for letting us know.')),
+      el('div',{class:'public-rsvp-lock'},tileIcon('M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'),ur?'آپ کا جواب محفوظ ہو گیا ہے۔':'Your response has been recorded.'),
+      info(ur?'جواب تبدیل نہیں کیا جا سکتا۔':'RSVP cannot be changed.')):
+      el('section',{class:'public-rsvp'},tileIcon('M3 5h18v14H3zM3 6l9 7 9-7'),
+        el('h2',{},ur?'کیا آپ ہمارے ساتھ شامل ہوں گے؟':'Will you be joining us?'),
+        info(ur?'براہ کرم اپنی شرکت کی تصدیق کریں۔':'Please confirm your attendance.'),
+        button(ur?'دعوت قبول کریں':'Accept invitation',()=>submit('Confirmed'),{class:'primary'}),
+        button(ur?'دعوت سے معذرت':'Decline invitation',()=>submit('Declined')),
+        info(ur?'آپ صرف ایک بار جواب دے سکتے ہیں۔':'You can respond only once.'));
     content.replaceChildren(el('div',{},cardPreview(current.event,current.card,current.guest,location.href),
       current.event.venue?el('a',{class:'studio-venue-link',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(current.event.venue),target:'_blank',rel:'noopener noreferrer'},'View venue on map'):null,
-      toolbar(buttons),info(language==='ur'?
-        'آپ کا جواب: '+({Confirmed:'تصدیق شدہ',Declined:'معذرت',Pending:'انتظار میں'}[current.status]):
-        'Your RSVP: '+current.status)));
+      response));
   }
 
   async function startDashboard() {
