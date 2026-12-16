@@ -127,13 +127,19 @@
   function layerText(layer,design,event,guest) {
     const ur=design.language==='ur', both=design.language==='both';
     const pair=(en,urdu)=>ur?urdu:both?en+'\n'+urdu:en;
+    const digits=v=>String(v).replace(/\d/g,n=>'۰۱۲۳۴۵۶۷۸۹'[Number(n)]);
+    const local=v=>String(v||'').replace(/\bMy event\b/gi,'میری تقریب').replace(/\bBlock\s+C\b/gi,'بلاک سی').replace(/\bMuniba\b/gi,'منیبہ').replace(/\bAli\b/gi,'علی');
+    const date=new Date((event.date||'')+'T00:00:00Z');
+    const ud=Number.isFinite(date.valueOf())?digits(new Intl.DateTimeFormat('ur-PK',{dateStyle:'long',timeZone:'UTC'}).format(date)):local(event.date);
+    const ut=digits(formattedTime(event).replace('AM','صبح').replace('PM','بعد دوپہر'));
+    if(layer.text && !['host','custom','message'].includes(layer.binding))return layer.text;
     switch(layer.binding) {
-      case 'event':return event.name||'';
-      case 'date':return formattedDate(event);
-      case 'time':return formattedTime(event);
-      case 'venue':return event.venue||'';
-      case 'guest':return guest?(ur?'برائے ':both?'For / برائے ':'For ')+guest:'';
-      case 'host':return layer.text?pair('Hosted by '+layer.text,'میزبان: '+layer.text):'';
+      case 'event':return pair(event.name||'',local(event.name));
+      case 'date':return pair(formattedDate(event),ud);
+      case 'time':return pair(formattedTime(event),ut);
+      case 'venue':return pair(event.venue||'',local(event.venue));
+      case 'guest':return guest?pair('For '+guest,'برائے '+local(guest)):'';
+      case 'host':return layer.text?pair('Hosted by '+layer.text,'میزبان: '+local(layer.text)):'';
       case 'heading':return pair('You’re invited','آپ مدعو ہیں');
       default:return layer.text||'';
     }
@@ -163,7 +169,7 @@
     const zoom=Number.isFinite(bg.zoom)?bg.zoom:1,iw=img.width*base*zoom,ih=img.height*base*zoom;
     const dx=(w-iw)/2+Math.max(0,iw-w)/2*(bg.offsetX||0);
     const dy=(h-ih)/2+Math.max(0,ih-h)/2*(bg.offsetY||0);
-    ctx.drawImage(img,dx,dy,iw,ih);
+    ctx.save();ctx.globalAlpha=bg.opacity??1;ctx.translate(w/2,h/2);ctx.rotate((bg.rotation||0)*Math.PI/180);ctx.drawImage(img,dx-w/2,dy-h/2,iw,ih);ctx.restore();
   }
   async function makeUploadedDesign(data){
     const img=await image(data),d=makeDesign('custom');
@@ -443,15 +449,15 @@
     if(bg.kind==='gradient'){const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,bg.color);grad.addColorStop(1,bg.color2);ctx.fillStyle=grad;}
     ctx.fillRect(0,0,w,h);
     if(bg.kind==='image'&&bg.image){const img=await image(bg.image);if(img)backgroundImage(ctx,img,w,h,bg);}
-    if(bg.kind==='pattern'){if(bg.pattern.startsWith('art-'))artwork(ctx,bg.pattern.slice(4),w,h,bg.color2);else pattern(ctx,bg.pattern,w,h,bg.color2);}
+    if(bg.kind==='pattern'||(bg.kind==='image'&&bg.pattern!=='none')){if(bg.pattern.startsWith('art-'))artwork(ctx,bg.pattern.slice(4),w,h,bg.color2);else pattern(ctx,bg.pattern,w,h,bg.color2);}
     for(const layer of design.layers){
       const x=layer.x*w,y=layer.y*h,lw=layer.w*w,lh=layer.h*h;
       ctx.save();ctx.translate(x+lw/2,y+lh/2);ctx.rotate(layer.rotation*Math.PI/180);ctx.translate(-lw/2,-lh/2);
       if(layer.kind==='text')drawText(ctx,layer,design,event,guest,lw,lh);
-      else if(layer.kind==='image'){const img=await image(layer.image);if(img)cover(ctx,img,0,0,lw,lh);}
+      else if(layer.kind==='image'){const img=await image(layer.image);if(img){ctx.save();ctx.globalAlpha=layer.opacity??1;if(layer.fit==='contain'){const k=Math.min(lw/img.width,lh/img.height);ctx.drawImage(img,(lw-img.width*k)/2,(lh-img.height*k)/2,img.width*k,img.height*k);}else cover(ctx,img,0,0,lw,lh);ctx.restore();}}
       else if(layer.kind==='element')drawElement(ctx,layer,lw,lh);
       else if(layer.kind==='qr')drawQR(ctx,url,lw,lh,opts.editing);
-      if(opts.selected===layer.id){ctx.strokeStyle='#9757d1';ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.strokeRect(0,0,lw,lh);}
+      if(opts.selected===layer.id){ctx.strokeStyle='#9757d1';ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.strokeRect(0,0,lw,lh);ctx.setLineDash([]);if(!layer.locked){for(const [hx,hy] of [[0,0],[lw,0],[0,lh],[lw,lh]]){ctx.beginPath();ctx.arc(hx,hy,7,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.stroke();}}}
       ctx.restore();
     }
     canvas.setAttribute('aria-label',design.name+' — '+event.name+(guest?' for '+guest:''));

@@ -45,11 +45,14 @@ function list<T extends {id: string}>(value: unknown, max: number, convert: (val
 function layer(value: unknown) {
   const row = object(value), kind = pick(row.kind, ['text','image','element','qr'] as const);
   const base = { id: identifier(row.id), kind, x: number(row.x, 0, 1), y: number(row.y, 0, 1),
-    w: number(row.w, .03, 1), h: number(row.h, .03, 1), rotation: number(row.rotation, -180, 180) };
+    w: number(row.w, .03, 1), h: number(row.h, .03, 1), rotation: number(row.rotation, -180, 180),
+    ...(row.locked === undefined ? {} : { locked: row.locked === true }) };
   if (kind === 'text') return { ...base, binding: pick(row.binding, bindings), text: string(row.text, 500),
     color: color(row.color), font: pick(row.font, fonts), size: number(row.size, 12, 144),
     align: pick(row.align, ['left','center','right'] as const), bold: row.bold === true };
-  if (kind === 'image') return { ...base, image: jpeg(row.image) || fail('photo is required') };
+  if (kind === 'image') return { ...base, image: jpeg(row.image) || fail('photo is required'),
+    ...(row.opacity === undefined ? {} : { opacity: number(row.opacity, 0, 1) }),
+    ...(row.fit === undefined ? {} : { fit: pick(row.fit, ['contain','cover'] as const) }) };
   if (kind === 'element') return { ...base, element: pick(row.element, elements), color: color(row.color) };
   return base; // QR links are derived from the guest token at rendering time, never stored in drafts.
 }
@@ -65,6 +68,8 @@ function design(value: unknown) {
     language: pick(row.language, ['en','ur','both'] as const),
     background: { kind,
       color: color(bg.color), color2: color(bg.color2), pattern: pick(bg.pattern, patterns), image, ...(bg.fit === undefined ? {} : {fit: pick(bg.fit, ['contain','cover'] as const)}),
+      ...(bg.opacity === undefined ? {} : {opacity: number(bg.opacity, 0, 1)}),
+      ...(bg.rotation === undefined ? {} : {rotation: number(bg.rotation, -180, 180)}),
       ...(bg.zoom === undefined ? {} : {zoom: number(bg.zoom, 1, 3)}),
       ...(bg.offsetX === undefined ? {} : {offsetX: number(bg.offsetX, -1, 1)}),
       ...(bg.offsetY === undefined ? {} : {offsetY: number(bg.offsetY, -1, 1)}) },

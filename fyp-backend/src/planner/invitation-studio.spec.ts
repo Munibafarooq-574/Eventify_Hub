@@ -26,6 +26,13 @@ describe('Invitation Studio validation', () => {
     expect(result.published).toEqual(uploaded);
     expect(validateInvitationStudio({version:1,designs:[design]}).designs[0]).toEqual(design);
   });
+  it('preserves photo opacity, fit, rotation and locked layers in drafts and published snapshots', () => {
+    const photo = {...design, background:{...design.background,kind:'image',image:'data:image/jpeg;base64,/9j/2Q==',opacity:0.25,rotation:15,fit:'cover'}, layers:[...design.layers,{id:'photo-123',kind:'image',x:.1,y:.1,w:.5,h:.5,rotation:10,image:'data:image/jpeg;base64,/9j/2Q==',opacity:0,fit:'contain',locked:true}]};
+    const result=validateInvitationStudio({version:1,designs:[photo],published:photo});
+    expect(result.designs[0]).toEqual(photo);
+    expect(result.published).toEqual(photo);
+    expect(()=>validateInvitationStudio({version:1,designs:[{...photo,background:{...photo.background,opacity:1.1}}]})).toThrow(BadRequestException);
+  });
   it.each(['royal-emerald', 'minimal-ivory', 'floral-luxury', 'marigold-mehndi', 'pearl-nikah', 'art-deco', 'velvet-anniversary', 'garden-birthday', 'starlight-baby', 'graduation-gala', 'corporate-elite', 'evening-soiree'])('round-trips the additional editable template %s', template => {
     const draft={...design,template,background:{...design.background,kind:'pattern',pattern:'art-'+template}};
     const saved=validateInvitationStudio({version:1,designs:[draft],published:draft});
