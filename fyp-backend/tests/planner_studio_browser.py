@@ -89,12 +89,17 @@ def main():
             deck.get_by_role("button",name="Previous card").click()
             expect(counter).to_have_text("01 / 24")
             expect(deck).to_have_attribute("data-busy","false")
-            # A short drag springs home without selecting the template.
+            # Rapid consecutive throws and reverse navigation never wait in a queue.
+            assert deck.evaluate("""d=>{const next=d.querySelector('[aria-label="Next card"]'),prev=d.querySelector('[aria-label="Previous card"]'),counter=d.querySelector('.studio-deck-counter');for(let i=0;i<5;i++)next.click();const advanced=counter.textContent==='06 / 24';for(let i=0;i<5;i++)prev.click();return advanced&&counter.textContent==='01 / 24'&&d.dataset.busy==='true'}""")
+            expect(deck).to_have_attribute("data-busy","false")
+            expect(deck.locator(".studio-deck-card:visible")).to_have_count(4)
+            # A short, deliberately slow drag springs home without selecting the template.
             top.scroll_into_view_if_needed()
             box=top.bounding_box()
             page.mouse.move(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
             page.mouse.down()
             page.mouse.move(box["x"]+box["width"]/2-12,box["y"]+box["height"]/2,steps=3)
+            page.wait_for_timeout(110)  # not a flick: release velocity is negligible
             page.mouse.up()
             expect(counter).to_have_text("01 / 24")
             expect(deck).to_be_visible()

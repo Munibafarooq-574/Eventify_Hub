@@ -81,17 +81,17 @@
 
 /* Explore Templates: Throw Deck layout, isolated from the saved-design gallery. */
 .studio-deck{display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:448px;width:100%;margin:0 auto;padding:34px 0 12px;overflow:hidden;isolation:isolate}
-.studio-deck-stage{position:relative;width:min(256px,calc(100% - 56px));aspect-ratio:256/384;margin:0 auto}
-.studio button.studio-deck-card:not(.primary){position:absolute;inset:0;display:flex;flex-direction:column;width:100%;height:100%;padding:8px;border:1px solid #eadce5;border-radius:16px;box-shadow:0 1px 2px #0000000d,0 4px 12px -4px #00000020;background:#FDF2F8;color:#242428;transform-origin:bottom center;transition:transform .34s cubic-bezier(.18,.88,.25,1),box-shadow .2s;touch-action:pan-y;user-select:none;-webkit-user-select:none;will-change:transform;cursor:grab;text-align:left}
+.studio-deck-stage{position:relative;isolation:isolate;width:min(256px,calc(100% - 56px));aspect-ratio:256/384;margin:0 auto}
+.studio button.studio-deck-card:not(.primary){position:absolute;inset:0;display:flex;flex-direction:column;width:100%;height:100%;padding:8px;border:1px solid #eadce5;border-radius:16px;box-shadow:0 1px 2px #0000000d,0 4px 12px -4px #00000020;background:#FDF2F8;color:#242428;transform-origin:bottom center;transition:box-shadow .2s ease-out;touch-action:pan-y;user-select:none;-webkit-user-select:none;will-change:transform;cursor:grab;text-align:left}
 .studio button.studio-deck-card[hidden]{display:none}
 .studio-deck-card[aria-hidden=true]{pointer-events:none}
-.studio button.studio-deck-card[data-state=drag]:not(.primary),.studio button.studio-deck-card[data-state=fly]:not(.primary){transition:none;box-shadow:0 2px 4px #0000000d,0 28px 48px -16px #0000004d;cursor:grabbing}
+.studio button.studio-deck-card[data-state=drag]:not(.primary),.studio button.studio-deck-card[data-state=fly]:not(.primary){box-shadow:0 2px 4px #0000000d,0 28px 48px -16px #0000004d;cursor:grabbing}
 .studio-deck-card .studio-card-content{height:100%;pointer-events:none}
 .studio-deck-card .studio-thumb{flex:1;min-height:0;width:100%;height:0;aspect-ratio:auto;object-fit:contain;border-radius:11px}
 .studio-deck-card .studio-tile-info{flex:0 0 auto;gap:3px;padding:10px 6px 4px}
 .studio-deck-card .studio-tile-info strong{font-size:14px;font-weight:600;line-height:1.25}
 .studio-deck-card .studio-tile-info small{font-size:12px;color:#77717a;white-space:normal}
-.studio-deck-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(256px,calc(100% - 56px));margin-top:42px}
+.studio-deck-nav{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(256px,calc(100% - 56px));margin-top:42px}
 .studio .studio-deck-nav button.studio-deck-arrow:not(.primary){display:grid;place-items:center;flex:0 0 44px;min-height:44px;padding:0;border:1px solid #e1e1e5;border-radius:50%;background:white;color:#3b343c;font:26px/1 system-ui,sans-serif}
 .studio .studio-deck-nav button.studio-deck-arrow:not(.primary):active{background:#f2e3ef}
 .studio-deck-counter{font-size:12px;white-space:nowrap;color:#67616a;font-variant-numeric:tabular-nums}

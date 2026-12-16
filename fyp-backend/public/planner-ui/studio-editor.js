@@ -79,118 +79,218 @@
         n('div',{class:'studio-tile-actions'},btn('Edit',()=>open(d)),btn('Duplicate',()=>duplicate(d)),
           saved.published?.id!==d.id?btn('Delete',()=>api.run(async()=>{if(confirm('Delete this draft?')){const fresh=current();await api.save({...fresh,designs:fresh.designs.filter(item=>item.id!==d.id)});}}),{class:'danger'}):null));
     }
-    // Throw Deck interaction adapted from the supplied MIT component by @dorianbaffier.
-    // Keep the invitation renderers and editor intact; only the gallery presentation changes.
+    /*
+     * Throw Deck v2.0.0 physics adapted from @dorianbaffier (Kokonut UI).
+     * https://kokonutui.com/docs/cards/card-stack — MIT License
+     *
+     * Permission is hereby granted, free of charge, to any person obtaining a
+     * copy of this software and associated documentation files (the "Software"),
+     * to deal in the Software without restriction, including without limitation
+     * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+     * and/or sell copies of the Software, and to permit persons to whom the
+     * Software is furnished to do so, subject to the following conditions:
+     *
+     * The above copyright notice and this permission notice shall be included in
+     * all copies or substantial portions of the Software.
+     *
+     * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+     * THE SOFTWARE.
+     *
+     * Keep the existing invitation artwork, selection, categories and editor.
+     */
     function templateDeck(){
       const templates=R.templates.filter(t=>s.category==='All'||s.category===t.category);
       const count=templates.length;
       if(!count)return n('p',{class:'studio-empty'},'No templates in this category.');
-      const deck=n('section',{class:'studio-deck','aria-label':'Template deck. Swipe or use the arrow keys to browse.'});
+      const deck=n('section',{class:'studio-deck','aria-label':'Template deck. Swipe or use the arrow keys to browse.','data-busy':'false'});
       const stage=n('div',{class:'studio-deck-stage'});
       const counter=n('span',{class:'studio-deck-counter','aria-live':'polite','aria-atomic':'true'});
-      const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let index=Math.max(0,templates.findIndex(t=>t.id===s.deckTemplate)),drag=null,busy=false,queued=null,dragFrame=0;
-      const mod=i=>(i+count)%count;
-      const pose=(depth,extra=0)=>'translate3d(0,'+(depth*12-extra)+'px,0) rotate('+([0,-4,3,-2][depth]||0)+'deg) scale('+(1-depth*.048)+')';
-      const previews=[];
-      const cards=templates.map(t=>{
+      const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
+      const reduced=()=>motionPreference.matches;
+
+      // The four resting slots and three springs use the reference values.
+      const tilts=[0,-2,1.5,-1],axes=['x','y','r','scale'];
+      const HOME={k:420,c:30},FLIGHT={k:150,c:15},RETURN={k:240,c:26};
+      const slot=depth=>{const d=Math.min(depth,3);return {x:0,y:d*9,r:tilts[d],scale:1-d*.035};};
+      const zero=()=>({x:0,y:0,r:0,scale:0});
+      const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,r:a.r+(b.r-a.r)*t,scale:a.scale+(b.scale-a.scale)*t});
+      const body=(depth)=>({p:slot(depth),v:zero(),phase:'rest',out:slot(depth),ux:1,uy:0,z:null,apex:null});
+      const first=Math.max(0,templates.findIndex(t=>t.id===s.deckTemplate));
+      let order=Array.from({length:count},(_,i)=>(first+i)%count);
+      const bodies=Array(count);order.forEach((i,depth)=>{bodies[i]=body(depth);});
+      let drag=null,progress=0,raf=0,last=0,serial=0,suppressClick=false;
+      const rendered=new Set(),previews=[];
+      const cards=templates.map((t,i)=>{
         const d=R.makeDesign(t.id),sample={name:t.sample,date:'2027-02-14',time:'18:00',venue:'Grand Garden, Islamabad'};
         const previewCanvas=n('canvas',{class:'studio-thumb','aria-hidden':'true'});
         previews.push(()=>R.render(previewCanvas,d,sample,'','',{scale:.5}).catch(()=>previewCanvas.classList.add('studio-thumb-error')));
         const card=btn(n('span',{class:'studio-card-content'},previewCanvas,n('span',{class:'studio-tile-info'},n('strong',{},t.name),n('small',{},t.style))),e=>{
-          if(!busy&&cards[index]===card&&(e.detail===0||!card._suppressClick))open(d);
+          if(e.detail!==0&&suppressClick){suppressClick=false;return;}
+          if(order[0]===i)open(d);
         },{class:'studio-template studio-deck-card','aria-label':'Use '+t.name});
         card.addEventListener('pointerdown',e=>{
-          if(busy){card._suppressClick=true;return;}
-          if(cards[index]!==card||!e.isPrimary||e.button!==0)return;
-          card._suppressClick=false;
-          drag={id:e.pointerId,card,x:e.clientX,y:e.clientY,start:performance.now(),width:card.offsetWidth||1,dx:0,dy:0,moved:false};
+          if(drag||order[0]!==i||!e.isPrimary||e.button!==0)return;
+          suppressClick=false;
+          const b=bodies[i],rect=card.getBoundingClientRect();
+          drag={id:e.pointerId,i,startX:e.clientX,startY:e.clientY,baseX:b.p.x,baseY:b.p.y,
+            width:card.offsetWidth||256,lever:e.clientY-rect.top<rect.height/2?1:-1,moved:false,
+            samples:[{t:e.timeStamp,x:e.clientX,y:e.clientY}]};
           card.setPointerCapture(e.pointerId);
         });
         card.addEventListener('pointermove',e=>{
-          if(drag?.id!==e.pointerId||drag.card!==card)return;
-          drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;
-          if(Math.hypot(drag.dx,drag.dy)>5)drag.moved=true;
-          if(!drag.moved)return;
-          card._suppressClick=true;card.dataset.state='drag';
-          if(!dragFrame)dragFrame=requestAnimationFrame(()=>{
-            dragFrame=0;if(!drag||!card.isConnected)return;
-            const {dx,dy,width:w}=drag;
-            card.style.transform='translate3d('+dx+'px,'+(dy*.45-Math.min(15,Math.abs(dx)/w*20))+'px,0) rotate('+clamp(dx/w*28,-27,27)+'deg)';
-            const rise=Math.min(1,Math.abs(dx)/(w*.35))*10;
-            for(let depth=1;depth<Math.min(count,4);depth++)cards[mod(index+depth)].style.transform=pose(depth,rise);
-          });
+          if(drag?.id!==e.pointerId||drag.i!==i)return;
+          const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+          if(!drag.moved){
+            if(Math.hypot(dx,dy)<5)return;
+            // Preserve native page scrolling: a mostly vertical touch is not a card throw.
+            if(e.pointerType!=='mouse'&&Math.abs(dy)>Math.abs(dx)){
+              drag=null;suppressClick=true;
+              if(card.hasPointerCapture(e.pointerId))card.releasePointerCapture(e.pointerId);
+              return;
+            }
+          }
+          const b=bodies[i];drag.moved=true;suppressClick=true;
+          drag.samples.push({t:e.timeStamp,x:e.clientX,y:e.clientY});
+          if(drag.samples.length>24)drag.samples.shift();
+          if(b.phase!=='drag')b.z=1000+(++serial)*2;
+          b.phase='drag';b.p.x=drag.baseX+dx;b.p.y=drag.baseY+dy;b.p.scale=1;
+          b.p.r=clamp(b.p.x/drag.width,-1,1)*18*drag.lever;
+          b.v=zero();
+          progress=Math.min(1,Math.hypot(b.p.x,b.p.y)/(drag.width*.35));
+          kick();
         });
         const finish=(e,cancel=false)=>{
-          if(drag?.id!==e.pointerId||drag.card!==card)return;
-          const {dx,dy,start,moved,width:w}=drag;drag=null;cancelAnimationFrame(dragFrame);dragFrame=0;
+          if(drag?.id!==e.pointerId||drag.i!==i)return;
+          const current=drag;drag=null;progress=0;
           if(card.hasPointerCapture(e.pointerId))card.releasePointerCapture(e.pointerId);
-          if(moved)card._suppressClick=true;
-          const velocity=Math.abs(dx)/Math.max(1,performance.now()-start);
-          if(count>1&&!cancel&&Math.abs(dx)>Math.abs(dy)*.7&&(Math.abs(dx)>w*.35||(Math.abs(dx)>18&&velocity>.5))){
-            cycle(dx<0?1:-1,dx,dy*.45-Math.min(15,Math.abs(dx)/w*20),false);
-          }else{layout();}
+          if(!current.moved){kick();return;}
+          suppressClick=true;
+          const b=bodies[i];b.phase='rest';
+          if(cancel){b.v=zero();kick();return;}
+          // Recent samples, not total gesture duration, determine release momentum.
+          current.samples.push({t:e.timeStamp,x:e.clientX,y:e.clientY});
+          const end=current.samples.at(-1),start=current.samples.find(v=>end.t-v.t<=90);
+          const duration=end.t-start.t;
+          const vx=duration>=8?(end.x-start.x)/duration:0,vy=duration>=8?(end.y-start.y)/duration:0;
+          const distance=Math.hypot(b.p.x,b.p.y),speed=Math.hypot(vx,vy);
+          const heading=distance?(vx*b.p.x+vy*b.p.y)/distance:0;
+          if(count>1&&((speed>.5&&heading>-.2)||(distance>current.width*.35&&heading>-.3))){
+            launch(false,vx,vy,b.p.x,b.p.y);return;
+          }
+          // Carry a cancelled/interrupted flick's momentum into the home spring.
+          b.v={x:vx*1000,y:vy*1000,r:vx*1000/current.width*18*current.lever,scale:0};
+          kick();
         };
         card.addEventListener('pointerup',finish);
         card.addEventListener('pointercancel',e=>finish(e,true));
         card.addEventListener('lostpointercapture',e=>finish(e,true));
         return card;
       });
-      const rendered=new Set();
       function ensurePreview(i){if(!rendered.has(i)){rendered.add(i);void previews[i]();}}
-      function layout(flying=null){
-        // Render only visible and adjacent cards, rather than all 24 canvases at once.
-        for(let depth=0;depth<Math.min(count,5);depth++)ensurePreview(mod(index+depth));
-        ensurePreview(mod(index-1));
-        cards.forEach((card,i)=>{
-          const depth=mod(i-index),top=depth===0;
-          card.hidden=depth>3&&card!==flying;card.inert=!top;card.tabIndex=top?0:-1;
-          card.setAttribute('aria-hidden',String(!top));
-          if(card!==flying){card.dataset.state='rest';card.style.zIndex=String(4-depth);card.style.transform=pose(Math.min(depth,3));}
-        });
-        s.deckTemplate=templates[index].id;
-        counter.textContent=String(index+1).padStart(2,'0')+' / '+String(count).padStart(2,'0');
-        counter.setAttribute('aria-label',templates[index].name+', '+(index+1)+' of '+count);
+      function write(i,depth){
+        const card=cards[i],b=bodies[i],p=b.p;
+        const visible=depth<=3||b.phase!=='rest'||b.z!==null;
+        if(visible)ensurePreview(i);
+        if(card.hidden===visible)card.hidden=!visible;
+        if(!visible)return;
+        const transform='translate3d('+p.x.toFixed(2)+'px,'+p.y.toFixed(2)+'px,0) rotate('+p.r.toFixed(3)+'deg) scale('+p.scale.toFixed(4)+')';
+        const z=String(b.z??(count-depth));
+        if(card.style.transform!==transform)card.style.transform=transform;
+        if(card.style.zIndex!==z)card.style.zIndex=z;
+        const state=b.phase==='drag'?'drag':b.phase==='rest'?'rest':'fly';
+        if(card.dataset.state!==state)card.dataset.state=state;
       }
-      async function cycle(step,dx=0,dy=0,focus=false){
-        if(count<2)return;
-        if(busy){queued={step,focus};return;}
-        busy=true;deck.dataset.busy='true';
-        const departing=cards[index],next=mod(index+step),w=departing.offsetWidth||220;
-        const preserveFocus=focus||document.activeElement===departing;
-        if(reduced()||typeof departing.animate!=='function'){
-          index=next;layout();busy=false;deck.dataset.busy='false';
-          if(preserveFocus)cards[index].focus({preventScroll:true});
-          return;
+      function syncOrder(focus=false){
+        // Only render visible, incoming and previous previews, not 24 canvases at once.
+        order.slice(0,Math.min(count,5)).forEach(ensurePreview);
+        ensurePreview(order.at(-1));
+        order.forEach((i,depth)=>{
+          const card=cards[i],top=depth===0;
+          card.inert=!top;card.tabIndex=top?0:-1;card.setAttribute('aria-hidden',String(!top));
+          write(i,depth);
+        });
+        const top=order[0];s.deckTemplate=templates[top].id;
+        counter.textContent=String(top+1).padStart(2,'0')+' / '+String(count).padStart(2,'0');
+        counter.setAttribute('aria-label',templates[top].name+', '+(top+1)+' of '+count);
+        if(focus)cards[top].focus({preventScroll:true});
+      }
+      function settled(b,target){
+        return Math.abs(b.p.x-target.x)<.1&&Math.abs(b.p.y-target.y)<.1&&Math.abs(b.p.r-target.r)<.02&&Math.abs(b.p.scale-target.scale)<.0005
+          &&Math.abs(b.v.x)+Math.abs(b.v.y)<2&&Math.abs(b.v.r)<1&&Math.abs(b.v.scale)<.01;
+      }
+      function advance(i,depth,dt){
+        const b=bodies[i];
+        if(b.phase==='drag'){write(i,depth);return true;}
+        if(reduced()){
+          b.p=slot(depth);b.v=zero();b.phase='rest';b.z=null;b.apex=null;write(i,depth);return false;
         }
-        // Advance the underlying cards immediately, while the outgoing card is still flying.
-        // This removes the previous 200ms pause before the next card started moving.
-        const incoming=cards[next],direction=step>0?-1:1;
-        const from='translate3d('+dx+'px,'+dy+'px,0) rotate('+clamp(dx/w*28,-27,27)+'deg)';
-        departing.dataset.state='fly';departing.style.zIndex='5';
-        departing.style.transform=from;
-        if(incoming.hidden){
-          incoming.hidden=false;incoming.style.transform=pose(1);
-          incoming.getBoundingClientRect(); // establish the starting pose for the newly visible card
+        const rest=slot(depth),target=b.phase==='out'?b.out:depth>0&&progress>0?mix(rest,slot(depth-1),progress*.6):rest;
+        const spring=b.phase==='out'?FLIGHT:b.phase==='return'?RETURN:HOME;
+        // Stable substeps even when a mobile frame is late (240 Hz integrator).
+        const steps=Math.max(1,Math.ceil(dt*240)),h=dt/steps;
+        for(let step=0;step<steps;step++)for(const axis of axes){
+          b.v[axis]+=(-spring.k*(b.p[axis]-target[axis])-spring.c*b.v[axis])*h;
+          b.p[axis]+=b.v[axis]*h;
         }
-        index=next;layout(departing);
-        if(preserveFocus)incoming.focus({preventScroll:true});
-        const flight=departing.animate([{transform:from,opacity:1},{transform:'translate3d('+direction*w*1.45+'px,-64px,0) rotate('+direction*32+'deg) scale(.90)',opacity:0}],{duration:320,easing:'cubic-bezier(.2,.72,.25,1)',fill:'forwards'});
-        try{await flight.finished;}catch{}
-        if(!deck.isConnected){flight.cancel();busy=false;return;}
-        // Put the invisible outgoing card directly into its new resting slot before clearing the animation.
-        const depth=mod(cards.indexOf(departing)-index);
-        departing.style.transform=pose(Math.min(depth,3));departing.style.zIndex=String(4-depth);
-        departing.hidden=depth>3;flight.cancel();
-        departing.dataset.state='rest';busy=false;deck.dataset.busy='false';
-        if(queued){const pending=queued;queued=null;cycle(pending.step,0,0,pending.focus);}
+        // At the apex, swap z-order while the card is clear of the stack.
+        if(b.phase==='out'&&b.v.x*b.ux+b.v.y*b.uy<=0){
+          b.phase='return';b.z=b.apex;write(i,depth);return true;
+        }
+        if(b.phase!=='out'&&settled(b,target)){
+          b.p=target;b.v=zero();b.phase='rest';b.z=null;b.apex=null;write(i,depth);return false;
+        }
+        write(i,depth);return true;
+      }
+      function tick(now){
+        if(!deck.isConnected){raf=0;return;}
+        const dt=Math.min(1/30,Math.max(0,(now-last)/1000));last=now;
+        let active=false;order.forEach((i,depth)=>{if(advance(i,depth,dt))active=true;});
+        if(deck.dataset.busy!==String(active))deck.dataset.busy=String(active);
+        raf=active?requestAnimationFrame(tick):0;
+      }
+      function kick(){
+        if(raf)return;
+        if(reduced()){
+          order.forEach((i,depth)=>advance(i,depth,0));deck.dataset.busy='false';return;
+        }
+        deck.dataset.busy='true';last=performance.now();raf=requestAnimationFrame(tick);
+      }
+      function launch(previous,vx,vy,fx,fy,focus=false){
+        if(count<2||drag)return;
+        const i=previous?order.at(-1):order[0],b=bodies[i];
+        const preserveFocus=focus||document.activeElement===cards[order[0]];
+        const speed=Math.hypot(vx,vy),rx=previous?-.97:speed>.05?vx:fx,ry=previous?-.24:speed>.05?vy:fy;
+        const norm=Math.hypot(rx,ry)||1,ux=rx/norm,uy=ry/norm;
+        const w=stage.offsetWidth||256,h=stage.offsetHeight||384;
+        const distance=Math.min(ux===0?Infinity:w/Math.abs(ux),uy===0?Infinity:h/Math.abs(uy))+24+(previous?20:Math.min(speed*50,90));
+        const momentum=previous?1100:Math.max(speed,.9)*1000,topZ=1000+(++serial)*2;
+        progress=0;b.ux=ux;b.uy=uy;b.phase='out';
+        b.out={x:ux*distance,y:uy*distance,r:previous?-16:clamp(b.p.r+ux*26,-40,40),scale:1};
+        b.v={x:ux*momentum,y:uy*momentum,r:b.v.r+ux*momentum*.05,scale:0};
+        b.z=previous?0:topZ;b.apex=previous?topZ-1:null;
+        // The order changes immediately; each body continues its own flight.
+        // No busy/queued lock: another swipe or arrow press can advance the next card.
+        order=previous?[i,...order.slice(0,-1)]:[...order.slice(1),i];
+        syncOrder(preserveFocus);kick();
+      }
+      function cycle(direction,focus=false){
+        if(direction===1)launch(false,1.3,-.35,1,0,focus);
+        else launch(true,0,0,-.97,-.24,focus);
       }
       const prev=btn('‹',()=>cycle(-1),{'aria-label':'Previous card',class:'studio-deck-arrow',disabled:count<2});
       const next=btn('›',()=>cycle(1),{'aria-label':'Next card',class:'studio-deck-arrow',disabled:count<2});
       deck.addEventListener('keydown',e=>{
-        if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();cycle(e.key==='ArrowRight'?1:-1,0,0,true);}
+        suppressClick=false;
+        if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+          e.preventDefault();cycle(e.key==='ArrowRight'||e.key==='ArrowDown'?1:-1,true);
+        }
       });
-      stage.append(...cards);deck.append(stage,n('div',{class:'studio-deck-nav'},prev,counter,next));layout();
+      stage.append(...cards);deck.append(stage,n('div',{class:'studio-deck-nav'},prev,counter,next));syncOrder();
       return deck;
     }
     function gallery(){
