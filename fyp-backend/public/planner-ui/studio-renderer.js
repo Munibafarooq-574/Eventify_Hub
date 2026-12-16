@@ -138,7 +138,7 @@
       case 'date':return pair(formattedDate(event),ud);
       case 'time':return pair(formattedTime(event),ut);
       case 'venue':return pair(event.venue||'',local(event.venue));
-      case 'guest':return guest?pair('For '+guest,'برائے '+local(guest)):'';
+      case 'guest':return layer.text || '';
       case 'host':return layer.text?pair('Hosted by '+layer.text,'میزبان: '+local(layer.text)):'';
       case 'heading':return pair('You’re invited','آپ مدعو ہیں');
       default:return layer.text||'';

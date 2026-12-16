@@ -805,6 +805,92 @@
     if(!guest)throw new Error('Guest not found.');
     return guest.invite?guest:(await generateInvites([id])).guests.find(g=>g.id===id);
   }
+  async function organizerInvitationPreview(guestId) {
+  if (shared || inviteKey || !plan) return;
+
+  const planId = plan._id;
+
+  await load(planId);
+
+  const guest = plan.guests.find(g => g.id === guestId);
+
+  if (!guest) {
+    throw new Error('Guest not found.');
+  }
+
+  const event = plan.event;
+  const card = plan.card;
+
+  const statusLabel = {
+    Pending: 'Awaiting response',
+    Confirmed: 'Attending',
+    Declined: 'Unable to attend'
+  }[guest.status] || 'Awaiting response';
+
+  title.textContent = 'Invitation Preview';
+
+  content.replaceChildren(
+    panel(
+      section('Organizer Preview'),
+
+      info('You are viewing this invitation as the organizer.'),
+
+      cardPreview(
+        event,
+        card,
+        guest.name,
+        guest.invite ? invitationUrl(guest) : ''
+      ),
+
+      el('div', {
+        class: 'studio-guest-heading'
+      },
+        el('strong', {}, guest.name),
+
+        el('span', {
+          class: 'studio-guest-status ' +
+            String(guest.status).toLowerCase()
+        }, statusLabel)
+      ),
+
+      info(
+        guest.status === 'Pending'
+          ? 'Waiting for the guest to respond.'
+          : 'The guest has submitted an RSVP response.'
+      ),
+
+      button(
+        'Share invitation',
+        () => action(async () => {
+          const updated = await ensureGuestInvite(guestId);
+
+          await shareLink(
+            event.name,
+            invitationUrl(updated),
+            true
+          );
+        }),
+        { class: 'primary' }
+      ),
+
+      toolbar(
+        button('Refresh RSVP', () =>
+          action(() => organizerInvitationPreview(guestId))
+        ),
+
+        button('View Guest List', () => {
+          tab = 'Guests';
+          render();
+        })
+      ),
+
+      button('Back to invitations', () => {
+        tab = 'Invitations';
+        render();
+      })
+    )
+  );
+}
   function inviteView() {
     const card=plan.card, event=plan.event, planId=plan._id;
     const invites=plan.guests.filter(g=>g.invite);
@@ -834,6 +920,9 @@
         el('span',{class:'studio-guest-avatar','aria-hidden':'true'},String(guest.name||'?').trim().split(/\s+/).map(v=>v[0]).slice(0,2).join('').toUpperCase()),
         el('strong',{},guest.name),el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase()},guest.status)),
         el('div',{class:'studio-guest-actions'},
+          button('Preview', () =>
+          action(() => organizerInvitationPreview(guest.id))
+        ),
           button('WhatsApp invite',()=>action(async()=>{const updated=await ensureGuestInvite(guest.id);await shareLink(event.name,invitationUrl(updated),true);}),{class:'primary'}),
           button('RSVP link',()=>action(async()=>shareLink(event.name,invitationUrl(await ensureGuestInvite(guest.id))))),
           button('Share image',()=>action(()=>shareImage(guest)))))));
