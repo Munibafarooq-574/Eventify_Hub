@@ -19,6 +19,16 @@
   // replaceChildren() coerces raw null to text on WebKit and Chromium.
   const replace=(target,...children)=>target.replaceChildren(...children.flat(Infinity).filter(v=>v!=null&&v!==false));
   const icon=(mark)=>n('span',{class:'studio-icon','aria-hidden':'true'},mark);
+  // SVG action icons render consistently across Android and iOS WebViews.
+  function savedActionIcon(kind){
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
+    svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+    const paths={edit:['M12 20H4v-4L16 4l4 4-12 12','M14 6l4 4'],copy:['M8 8h12v12H8z','M16 8V4H4v12h4'],delete:['M3 6h18','M9 6V3h6v3','M5 6l1 15h12l1-15','M10 10v7','M14 10v7']};
+    for(const d of paths[kind]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);svg.append(path);}
+    return svg;
+  }
   const group=(...children)=>n('div',{class:'studio-controls'},children);
   const field=(label,control)=>{control.setAttribute('aria-label',label);return n('label',{class:'studio-field'},n('span',{},label),control);};
   const select=(label,options,value,fn)=>{
@@ -77,9 +87,9 @@
       return n('article',{class:'studio-tile'},btn(thumb(d),()=>open(d),{'aria-label':'Edit '+d.name,class:'studio-preview-button'}),
         n('div',{class:'studio-tile-info'},n('strong',{},d.name),n('small',{class:saved.published?.id===d.id?'studio-published':''},saved.published?.id===d.id?'Published':'Draft')),
         n('div',{class:'studio-tile-actions studio-icon-actions'},
-          btn(icon('✎'),()=>open(d),{'aria-label':'Edit '+d.name,title:'Edit'}),
-          btn(icon('▢'),()=>duplicate(d),{'aria-label':'Duplicate '+d.name,title:'Duplicate'}),
-          btn(icon('⌫'),()=>api.run(async()=>{const fresh=current(),published=fresh.published?.id===d.id;
+          btn(savedActionIcon('edit'),()=>open(d),{'aria-label':'Edit '+d.name,title:'Edit'}),
+          btn(savedActionIcon('copy'),()=>duplicate(d),{'aria-label':'Duplicate '+d.name,title:'Duplicate'}),
+          btn(savedActionIcon('delete'),()=>api.run(async()=>{const fresh=current(),published=fresh.published?.id===d.id;
             if(!confirm(published?'Delete published design? Existing invitation links will show the basic event invitation instead.':'Delete this draft?'))return;
             const next={...fresh,designs:fresh.designs.filter(item=>item.id!==d.id)};
             if(published)delete next.published;
