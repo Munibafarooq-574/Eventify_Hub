@@ -1,10 +1,11 @@
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { MarketplaceGuard } from '../city/marketplace.guard';
-import { Controller, Post, Body, Get, Header, UseGuards, Req, Patch, Query, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { Controller, Post, Body, Get, Header, UseGuards, Req, Patch, Query, UseInterceptors, UploadedFile, Res } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
+import { Response } from 'express';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { UpdateUserProfileDto } from './dto/update-profile.dto';
@@ -23,6 +24,27 @@ export class AuthController {
   @Post('login')
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  // Cookie is only sent to the invitation API, not to other app endpoints.
+  @Post('planner-organizer-session')
+  @Header('Cache-Control', 'private, no-store')
+  async plannerOrganizerSession(@Body() loginDto: LoginDto, @Res({ passthrough: true }) response: Response) {
+    const { token } = await this.authService.login(loginDto, true);
+    response.cookie('wencia_planner_organizer', token, {
+      httpOnly: true, secure: true, sameSite: 'strict',
+      path: '/event-planner/invitation', maxAge: 60 * 60 * 1000,
+    });
+    return { signedIn: true };
+  }
+
+  @Post('planner-organizer-signout')
+  @Header('Cache-Control', 'private, no-store')
+  plannerOrganizerSignout(@Res({ passthrough: true }) response: Response) {
+    response.clearCookie('wencia_planner_organizer', {
+      httpOnly: true, secure: true, sameSite: 'strict', path: '/event-planner/invitation',
+    });
+    return { signedIn: false };
   }
 
   @Get('session')

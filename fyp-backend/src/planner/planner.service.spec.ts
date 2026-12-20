@@ -65,6 +65,32 @@ describe('Event Planner permissions and RSVP', () => {
     expect(result.status).toBe(status);
     expect(model.findOne).toHaveBeenCalledWith({ 'guests.invite': invite });
   });
+  it('identifies only the authenticated owner on the same public link', async () => {
+    const { service } = fixture();
+    const sender = await service.rsvp(invite, undefined, owner);
+    const recipient = await service.rsvp(invite);
+    const other = await service.rsvp(invite, undefined, { id: 'another-user', role: 'organizer' });
+    expect(sender).toEqual({ ...recipient, organizer: true });
+    expect(other).toEqual(recipient);
+    expect(sender).not.toHaveProperty('owner');
+  });
+
+  it('rejects authenticated owner RSVP writes without changing the guest', async () => {
+    const { model, service } = fixture();
+    await expect(service.rsvp(invite, { status: 'Confirmed' }, owner)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(model.findOne).toHaveBeenCalledWith({ 'guests.invite': invite, owner: owner.id });
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('still allows a signed-in non-owner to respond as the guest', async () => {
+    const { model, service } = fixture({ ...plan, guests: [{ ...guest, status: 'Confirmed' }] });
+    model.findOne.mockReturnValueOnce({ lean: async () => null });
+    const result = await service.rsvp(invite, { status: 'Confirmed' }, { id: 'another-user', role: 'client' });
+    expect(result.status).toBe('Confirmed');
+    expect(result).not.toHaveProperty('organizer');
+    expect(model.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects a missing invitation on submission', async () => {
     const { service } = fixture(null);
     await expect(service.rsvp(invite, { status: 'Confirmed' })).rejects.toBeInstanceOf(NotFoundException);

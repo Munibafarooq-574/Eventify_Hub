@@ -386,6 +386,7 @@ private readonly availabilityService: VendorAvailabilityService,
 
   async login(
     loginDto: LoginDto,
+    invitationOrganizerOnly = false,
   ) {
     const {
       email,
@@ -406,6 +407,12 @@ private readonly availabilityService: VendorAvailabilityService,
       );
     }
 
+    // Browser invitation sessions require a real password and a client account.
+    // Existing app sign-in behavior is unchanged.
+    if (invitationOrganizerOnly && (!user.password ||
+      !['client', 'organizer'].includes(String(user.role).toLowerCase()))) {
+      throw new UnauthorizedException('Invalid organizer credentials');
+    }
     if (user.password) {
       const isPasswordValid =
         await bcrypt.compare(

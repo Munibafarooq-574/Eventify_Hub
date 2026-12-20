@@ -228,7 +228,7 @@
     const response = await fetch('/event-planner' + path,{ method, headers, ...(body && { body:JSON.stringify(body) }), cache:'no-store' });
     let result;
     try { result = await response.json(); } catch { throw new Error('Planner service is unavailable.'); }
-    if (!response.ok) throw new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.');
+    if (!response.ok) { const error=new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.'); error.statusCode=response.status; throw error; }
     return result;
   }
   function showPlan(next) {
@@ -1048,8 +1048,51 @@
     content.prepend(panel(input('link','Share link',{value:address,readonly:true})));
     notice('Copy the link from the field above.');
   }
-  async function publicInvite() {
-    const current=await request('/invitation','GET',undefined,inviteKey);
+  async function organizerSession(signIn, credentials) {
+    const response = await fetch('/auth/planner-organizer-'+(signIn?'session':'signout'), {
+      method:'POST', credentials:'same-origin', cache:'no-store',
+      ...(signIn ? {headers:{'Content-Type':'application/json'},body:JSON.stringify(credentials)} : {}),
+    });
+    if (!response.ok) throw new Error(signIn
+      ? 'Could not sign in. Use your WEncia organizer email and password.'
+      : 'Could not sign out. Please try again.');
+  }
+  function organizerSignIn() {
+    const existing=content.querySelector('.organizer-signin');
+    if(existing){existing.remove();return;}
+    const fields=[
+      input('email','WEncia email',{type:'email',autocomplete:'username',required:true}),
+      input('password','Password',{type:'password',autocomplete:'current-password',required:true}),
+    ];
+    const signIn=el('section',{class:'public-rsvp organizer-signin'},
+      section('Organizer sign in'),
+      info('Use the account that created this event. Guests do not need to sign in.'),
+      form(fields,async(values,node)=>{
+        try { await organizerSession(true,values); }
+        finally { node.elements.password.value=''; }
+        const verified=await request('/invitation','GET',undefined,inviteKey);
+        if(!verified.organizer){
+          await organizerSession(false);
+          throw new Error('This account is not the organizer of this invitation.');
+        }
+        await publicInvite(verified);
+      },'Sign in',button('Cancel',()=>signIn.remove())));
+    content.append(signIn);
+    signIn.querySelector('input')?.focus();
+  }
+  async function publicInvite(verified) {
+    let current=verified;
+    if(!current){
+      try { current=await request('/invitation','GET',undefined,inviteKey); }
+      catch(error) {
+        if(error.statusCode!==401&&error.statusCode!==403)throw error;
+        title.textContent='Invitation';
+        content.replaceChildren(panel(section('Organizer session unavailable'),
+          info('Your session may have expired. Clear it and sign in again to view organizer status.'),
+          button('Clear session',()=>action(async()=>{await organizerSession(false);await publicInvite();}),{class:'primary'})));
+        return;
+      }
+    }
     title.textContent='Invitation';
     const language=current.card.studio?.published?.language||current.card.language;
     const ur=language==='ur';
@@ -1059,7 +1102,18 @@
       await request('/invitation','POST',{status:state},inviteKey);
       await publicInvite();
     });
-    const response=locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
+    const statusLabel=accepted?'Attending':locked?'Unable to attend':'Awaiting response';
+    const organizerResponse=()=>el('section',{class:'public-rsvp organizer-response'},
+      tileIcon('M3 5h18v14H3zM3 6l9 7 9-7'),
+      section('Organizer preview'),
+      info('Invitation for '+current.guest),
+      el('div',{class:'studio-guest-heading'},el('strong',{},'Guest RSVP'),
+        el('span',{class:'studio-guest-status '+current.status.toLowerCase(),role:'status'},statusLabel)),
+      info(locked?'Your guest has responded.':'Waiting for the guest to respond.'),
+      button('Refresh RSVP',()=>action(()=>publicInvite()),{class:'primary'}),
+      button('Share invitation',()=>action(()=>shareLink(current.event.name,location.href,true))),
+      button('Sign out of organizer view',()=>action(async()=>{await organizerSession(false);await publicInvite();})));
+    const response=current.organizer?organizerResponse():locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
       tileIcon(accepted?'M5 12l4 4L19 6':'M6 6l12 12M18 6L6 18'),
       el('h2',{},accepted?(ur?'دعوت قبول کر لی گئی':'Invitation accepted!'):(ur?'دعوت سے معذرت':'Invitation declined')),
       info(accepted?(ur?'ہم آپ کے منتظر ہیں۔':'We look forward to celebrating with you.'):(ur?'اطلاع دینے کا شکریہ۔':'Thank you for letting us know.')),
@@ -1073,7 +1127,8 @@
         info(ur?'آپ صرف ایک بار جواب دے سکتے ہیں۔':'You can respond only once.'));
     content.replaceChildren(el('div',{},cardPreview(current.event,current.card,current.guest,location.href),
       current.event.venue?el('a',{class:'studio-venue-link',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(current.event.venue),target:'_blank',rel:'noopener noreferrer'},'View venue on map'):null,
-      response));
+      response,
+      current.organizer?null:el('div',{class:'organizer-entry'},button('Event organizer? Sign in',()=>organizerSignIn()))));
   }
 
   async function startDashboard() {

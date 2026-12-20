@@ -1,8 +1,23 @@
-import { Body, Controller, Get, Header, Headers, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, Param, Patch, Post, Req, UseGuards, Injectable, ExecutionContext } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlannerService } from './planner.service';
 
 type RequestWithUser = { user: { id: string; role: string } };
+
+// Public invitations remain accessible without an account. If the browser
+// carries organizer authentication, validate it with the existing JWT strategy.
+@Injectable()
+export class OptionalInvitationAuthGuard extends JwtAuthGuard {
+  canActivate(context: ExecutionContext) {
+    const req = context.switchToHttp().getRequest();
+    if (!req.headers.authorization) {
+      const cookie = String(req.headers.cookie || '').split(';').map(value => value.trim())
+        .find(value => value.startsWith('wencia_planner_organizer='));
+      if (cookie) req.headers.authorization = 'Bearer ' + cookie.slice('wencia_planner_organizer='.length);
+    }
+    return req.headers.authorization ? super.canActivate(context) : true;
+  }
+}
 
 @Controller('event-planner')
 export class PlannerController {
@@ -48,9 +63,11 @@ export class PlannerController {
 
   @Get('invitation')
   @Header('Cache-Control', 'no-store')
-  invitation(@Headers('x-planner-link') key = '') { return this.planner.rsvp(key); }
+  @UseGuards(OptionalInvitationAuthGuard)
+  invitation(@Req() req: Partial<RequestWithUser>, @Headers('x-planner-link') key = '') { return this.planner.rsvp(key, undefined, req.user); }
 
   @Post('invitation')
   @Header('Cache-Control', 'no-store')
-  rsvp(@Headers('x-planner-link') key = '', @Body() body: unknown) { return this.planner.rsvp(key, body); }
+  @UseGuards(OptionalInvitationAuthGuard)
+  rsvp(@Req() req: Partial<RequestWithUser>, @Headers('x-planner-link') key = '', @Body() body: unknown) { return this.planner.rsvp(key, body, req.user); }
 }

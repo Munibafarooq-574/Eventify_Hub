@@ -316,11 +316,15 @@ export class PlannerService {
     return { role, revision: planner.revision, name: planner.event.name, guests: planner.guests.map(guestForResponse).map(({ invite, ...guest }) => guest) };
   }
 
-  async rsvp(key: string, body?: unknown) {
+  async rsvp(key: string, body?: unknown, user?: User) {
     if (!/^[\w-]{32}$/.test(key)) throw new NotFoundException('Invitation not found');
     const filter = { 'guests.invite': key };
     let planner: Planner | null;
     if (body !== undefined) {
+      if (user) {
+        const owned = await this.planners.findOne({ ...filter, owner: user.id }).lean();
+        if (owned) throw new ForbiddenException('Organizers cannot respond to their own invitations');
+      }
       const status = choice(record(body).status, ['Confirmed', 'Declined'] as const);
       planner = await this.planners.findOneAndUpdate({ guests: { $elemMatch: { invite: key, status: 'Pending' } } }, {
         $set: { 'guests.$.status': status }, $inc: { revision: 1 },
@@ -334,7 +338,8 @@ export class PlannerService {
     const { studio, ...legacyCard } = planner.card;
     // Guest links never expose unpublished drafts or unrelated photos.
     const card = studio?.published ? { ...legacyCard, photo: '', studio: { version: 1, designs: [], published: studio.published } } : legacyCard;
-    return { event: { name, date, time, venue, currency }, card, guest: guest.name, status: guest.status };
+    return { event: { name, date, time, venue, currency }, card, guest: guest.name, status: guest.status,
+      ...(user && String(planner.owner) === user.id ? { organizer: true } : {}) };
   }
 
   @Cron('*/15 * * * *')

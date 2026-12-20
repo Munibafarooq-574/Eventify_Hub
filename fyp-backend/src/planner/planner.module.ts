@@ -4,7 +4,7 @@ import { Schema } from 'mongoose';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { Order, OrderSchema } from '../schemas/order.schema';
-import { PlannerController } from './planner.controller';
+import { PlannerController, OptionalInvitationAuthGuard } from './planner.controller';
 import { PlannerService } from './planner.service';
 import { PlannerPreviewController } from './planner-preview.controller';
 
@@ -31,6 +31,6 @@ plannerSchema.index({ 'expenses.due': 1 });
     { name: Order.name, schema: OrderSchema },
   ])],
   controllers: [PlannerController, PlannerPreviewController],
-  providers: [PlannerService],
+  providers: [PlannerService, OptionalInvitationAuthGuard],
 })
 export class PlannerModule {}
