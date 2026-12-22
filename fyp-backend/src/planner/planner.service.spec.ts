@@ -181,6 +181,11 @@ describe('Planner guest contacts', () => {
     ['0300 555 1234', '03005551234'],
     ['+1 (202) 555-0123', '+12025550123'],
     ['2025550123', '+12025550123'],
+    ['923005551234', '03005551234'],
+    ['+1 (415) 555-0123', '+14155550123'],
+    ['2125550123', '+12125550123'],
+    ['(214) 555-0123', '+12145550123'],
+    ['12025550123', '+12025550123'],
   ])('normalizes %s using signup rules', async (input, expected) => {
     const { model, service } = fixture();
     await service.save(owner, plannerId.toString(), { revision: 3, guests: updatedGuests(input) });

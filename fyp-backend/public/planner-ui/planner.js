@@ -76,52 +76,25 @@
     }));
     return el('label', {}, label, field);
   }
-  function normalizedGuestPhone(value, country = '') {
+  function normalizedGuestPhone(value) {
     const raw=String(value || '');
     const compact=raw.replace(/[\s().-]/g,'');
-    if ((!country||country==='PK') && /^(?:0|\+?92)3\d{9}$/.test(compact)) return '0'+compact.slice(-10);
+    if (/^(?:0|\+?92)3\d{9}$/.test(compact)) return '0'+compact.slice(-10);
     const us=raw.normalize('NFKC').replace(/[\s\p{Cf}\p{Dash_Punctuation}().]/gu,'');
-    if ((!country||country==='US') && /^(?:\+?1)?[2-9]\d{2}[2-9]\d{6}$/.test(us)) return '+1'+us.slice(-10);
+    if (/^(?:\+?1)?[2-9]\d{2}[2-9]\d{6}$/.test(us)) return '+1'+us.slice(-10);
     return '';
   }
   function contactField(value, legacy = false) {
-    const canonical=normalizedGuestPhone(value);
-    let country=canonical.startsWith('+1')?'US':canonical?'PK':'';
-    const field=el('input',{name:'phone',type:'tel',maxlength:24,value:country==='US'?canonical.slice(2):value||'',required:!legacy});
-    const selected=el('input',{type:'hidden',name:'phoneCountry',value:country});
-    const prefix=el('span',{class:'guest-phone-prefix','aria-hidden':'true'},'+1');
-    const hint=info('');
-    hint.id='guest-phone-hint';
-    field.setAttribute('aria-describedby',hint.id);
-    const choices=el('div',{class:'guest-country-options',role:'group','aria-label':'Country'},
-      ['PK','US'].map(code=>button(code==='PK'?'Pakistan':'United States',()=>{
-        if(country===code)return;
-        country=code;selected.value=code;field.value='';field.setCustomValidity('');update();field.focus();
-      },{'data-country':code,'aria-pressed':String(country===code)})));
-    function update() {
-      choices.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.country===country)));
-      field.disabled=!country&&!legacy;
-      field.placeholder=country==='US'?'(415) 555-0123':'03XXXXXXXXX';
-      prefix.hidden=country!=='US';
-      hint.textContent=country==='US'?'Enter your 10-digit US phone number, including area code.':country==='PK'?'Pakistan country code +92':'Select your country first.';
-      if (legacy&&!country) hint.textContent='Existing contact is invalid or missing. Select a country to correct it.';
-    }
+    const field=el('input',{name:'phone',type:'tel',autocomplete:'tel',maxlength:40,
+      value:value||'',placeholder:'Enter phone number',required:!legacy});
     function validate() {
-      const unchanged=legacy&&!country&&field.value.trim()===String(value||'');
-      const valid=unchanged||(country&&normalizedGuestPhone(field.value,country));
-      field.setCustomValidity(valid?'':country==='US'?'Enter a valid 10-digit US phone number, including area code.':country==='PK'?'Enter a Pakistani mobile number starting with 03 or +92 3.':'Select your country first.');
+      const unchanged=legacy&&field.value.trim()===String(value||'');
+      field.setCustomValidity(unchanged||normalizedGuestPhone(field.value)?'':'Enter a valid phone number.');
     }
-    field.addEventListener('input',()=>{
-      if(country==='US') {
-        const compact=field.value.normalize('NFKC').replace(/[\s\p{Cf}\p{Dash_Punctuation}().]/gu,'');
-        field.value=/^\+?1\d{10}$/.test(compact)?compact.slice(-10):compact;
-      }
-      validate();
-    });
+    field.addEventListener('input',validate);
+    field.addEventListener('change',validate);
     field.addEventListener('blur',validate);
-    update();
-    return el('div',{class:'guest-contact-field'},el('strong',{},'Country'),choices,selected,
-      el('label',{},'Contact number',el('span',{class:'guest-phone-input'},prefix,field)),hint);
+    return el('label',{},'Contact number',field);
   }
   function guestDialNumber(value) {
     const phone=normalizedGuestPhone(value);
@@ -473,15 +446,14 @@
   }
   function guestRow(values, previous = {}) {
     const name=String(values.name||'').trim(), rawPhone=String(values.phone||'').trim();
-    const country=values.phoneCountry;
     const legacy=previous.id&&!normalizedGuestPhone(previous.phone)&&rawPhone===previous.phone;
-    if (country!==undefined&&!['PK','US'].includes(country)&&!legacy) throw new Error('Select the guest phone country first.');
-    const phone=normalizedGuestPhone(rawPhone,country)||rawPhone;
+    const normalized=normalizedGuestPhone(rawPhone);
+    const phone=normalized||rawPhone;
     const group=String(values.group||'').trim();
     const attendees=Number(values.attendees ?? 1), checkedIn=Number(values.checkedIn ?? 0);
     if (!name || name.length>100) throw new Error('Enter a guest name of 1–100 characters.');
-    if ((!normalizedGuestPhone(rawPhone,country) || (country!==undefined&&!country)) && !legacy)
-      throw new Error('Enter a valid Pakistan mobile or USA phone number for '+name+'.');
+    if (!normalized && !legacy)
+      throw new Error('Enter a valid phone number for '+name+'.');
     if (!group || group.length>60) throw new Error('Enter a group name of 1–60 characters.');
     if (!Number.isSafeInteger(attendees) || attendees<1 || attendees>1000)
       throw new Error('Attendees for '+name+' must be a whole number from 1 to 1,000.');

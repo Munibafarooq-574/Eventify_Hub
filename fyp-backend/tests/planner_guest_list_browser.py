@@ -88,11 +88,10 @@ def main():
             def guest_count(n):
                 expect(page.locator(".guest-table-row")).to_have_count(n)
                 ready()
-            def add(name,phone,group=None,attendees=None,country="PK"):
+            def add(name,phone,group=None,attendees=None):
                 page.get_by_role("button",name="+ Add guest",exact=True).click()
                 editor=page.locator(".guest-editor")
                 editor.locator("[name=name]").fill(name)
-                editor.get_by_role("button",name="Pakistan" if country=="PK" else "United States",exact=True).click()
                 editor.locator("[name=phone]").fill(phone)
                 if group:
                     editor.locator("[name=group]").select_option("")
@@ -144,24 +143,25 @@ def main():
             count=len(requests)
             page.get_by_role("button",name="+ Add guest",exact=True).click()
             editor=page.locator(".guest-editor")
-            expect(editor.locator("[name=phone]")).to_be_disabled()
+            expect(editor.locator("[name=phone]")).to_be_enabled()
+            expect(editor.locator("[name=phone]")).to_have_attribute("placeholder","Enter phone number")
+            expect(editor.locator(".guest-country-options, .guest-phone-prefix, [name=phoneCountry], #guest-phone-hint")).to_have_count(0)
+            expect(editor).not_to_contain_text("Pakistan")
+            expect(editor).not_to_contain_text("United States")
             assert editor.locator("input:not([type=hidden]),select,textarea").evaluate_all("(fields)=>fields.every(f=>parseFloat(getComputedStyle(f).fontSize)>=16)")
 
-            editor.locator("[name=name]").fill("Invalid country")
-            editor.get_by_role("button",name="Save guest").click()
-            expect(page.locator("#status")).to_contain_text("Select the guest phone country")
-            assert len(requests)==count
-            editor.get_by_role("button",name="Pakistan",exact=True).click()
-            editor.locator("[name=phone]").fill("4155550123")
-            editor.get_by_role("button",name="Save guest").click()
-            assert not editor.locator("[name=phone]").evaluate("(field)=>field.validity.valid")
-            assert len(requests)==count
-            editor.get_by_role("button",name="United States",exact=True).click()
-            expect(editor.locator("[name=phone]")).to_have_value("")
-            editor.locator("[name=phone]").fill("03001234567")
-            editor.get_by_role("button",name="Save guest").click()
-            assert not editor.locator("[name=phone]").evaluate("(field)=>field.validity.valid")
-            assert len(requests)==count
+            editor.locator("[name=name]").fill("Invalid number")
+            for invalid in ("", "0300", "+44 7700 900123", "1235550123"):
+                editor.locator("[name=phone]").fill(invalid)
+                editor.get_by_role("button",name="Save guest").click()
+                assert not editor.locator("[name=phone]").evaluate("(field)=>field.validity.valid")
+                assert len(requests)==count
+            # Switch countries by typing only; the complete number stays visible.
+            for valid in ("4155550123", "03001234567", "+923001234567",
+                          "2125550123", "(214) 555-0123", "+1 (415) 555-0123"):
+                editor.locator("[name=phone]").fill(valid)
+                assert editor.locator("[name=phone]").evaluate("(field)=>field.validity.valid")
+                expect(editor.locator("[name=phone]")).to_have_value(valid)
             editor.locator("[name=name]").fill("US guest")
             editor.locator("[name=phone]").fill("+1 (415) 555-0123")
             editor.get_by_role("button",name="Save guest").click()
@@ -169,8 +169,7 @@ def main():
             assert plans["a"]["guests"][-1]["phone"]=="+14155550123"
             expect(page.get_by_role("link",name="Call US guest")).to_have_attribute("href","tel:+14155550123")
             page.get_by_role("button",name="Edit US guest").click()
-            expect(page.locator(".guest-editor [data-country=US]")).to_have_attribute("aria-pressed","true")
-            expect(page.locator(".guest-editor [name=phone]")).to_have_value("4155550123")
+            expect(page.locator(".guest-editor [name=phone]")).to_have_value("+14155550123")
             page.locator(".guest-editor").get_by_role("button",name="Cancel").click()
             page.locator(".guest-table-row").filter(has_text="US guest").locator("summary").click()
             page.once("dialog",lambda dialog:dialog.accept())

@@ -176,15 +176,6 @@ button.back{min-width:42px;font-size:20px;padding:3px 10px}
 .guest-call svg{width:19px;height:19px}
 .guest-note{font-size:12px;color:var(--muted);white-space:pre-wrap}
 .guest-scroll-hint{font-size:11px;color:var(--muted);text-align:right}
-.guest-contact-field{display:grid;gap:6px}
-.guest-contact-field>strong{font-size:.88rem}
-.guest-country-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.guest-country-options button{min-height:44px;background:white}
-.guest-country-options button[aria-pressed=true]{border-color:#780c60;background:#f2e3ef;color:#780c60;font-weight:700}
-.guest-phone-input{display:flex;align-items:center;gap:6px}
-.guest-phone-input input{flex:1;min-width:0}
-.guest-phone-prefix{background:#f2e3ef;border-radius:8px;padding:12px 9px;color:#702254}
-.guest-contact-field .muted{font-size:12px;margin:0}
 .guest-empty{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px;text-align:center}
 .guest-editor{margin:0;border-radius:16px}
 .guest-editor [hidden]{display:none!important}
