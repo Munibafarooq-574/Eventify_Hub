@@ -1,0 +1,90 @@
+"""Guest-list and studio sharing must resolve the same selected recipient."""
+import os
+from functools import partial
+from http.server import ThreadingHTTPServer
+from threading import Thread
+from urllib.parse import parse_qs, urlparse
+from playwright.sync_api import sync_playwright, expect
+from planner_share_preview_browser import StaticHandler, ROOT, fixture, day
+
+def main():
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(StaticHandler, directory=ROOT))
+    Thread(target=server.serve_forever, daemon=True).start()
+    origin = f'http://127.0.0.1:{server.server_port}'
+    event_id = 'a'*24
+    plan = fixture(event_id, 'Birthday party', day(5))
+    mama_key, ali_key = 'M'*32, 'A'*32
+    plan['guests'] = [
+        dict(id='guest-ali', name='Ali', phone='03005551234', group='Family', status='Confirmed', notes='', invite=ali_key),
+        dict(id='guest-mama', name='Mama', phone='03005551235', group='Family', status='Pending', notes=''),
+    ]
+    generated = []
+    def api(route):
+        req = route.request
+        path = req.url.split('/event-planner',1)[1]
+        if path == '':
+            return route.fulfill(json={'plans':[plan],'orders':[]})
+        if path == '/owned/'+event_id:
+            return route.fulfill(json=plan)
+        if path == '/owned/'+event_id+'/invitations':
+            ids = req.post_data_json['guestIds']
+            generated.append(ids)
+            assert ids == ['guest-mama']
+            plan['guests'][1]['invite'] = mama_key
+            return route.fulfill(json=plan)
+        if path == '/invitation':
+            guest = next(g for g in plan['guests'] if g.get('invite') == req.headers.get('x-planner-link'))
+            return route.fulfill(json={'guest':guest['name'],'status':guest['status'],'event':plan['event'],'card':plan['card']})
+        return route.fulfill(status=404,json={'message':'Unexpected path'})
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox'])
+            page = browser.new_page(viewport={'width':390,'height':844})
+            errors = []
+            page.on('pageerror',lambda e: errors.append(str(e)))
+            page.add_init_script("window.open=url=>{window.capturedShare=url;}")
+            page.route('**/event-planner**',api)
+            page.goto(origin+'/public/planner-ui/index.html')
+            page.evaluate("window.startWenciaPlanner('fixture-session')")
+            page.locator('.tile').filter(has_text='Guest List').click()
+            row = page.locator('.guest-table-row').filter(has_text='Mama')
+            row.locator('summary').click()
+            row.get_by_role('button',name='WhatsApp invitation').click()
+            page.wait_for_function("window.capturedShare")
+            first = parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0]
+            assert first == 'Birthday party · Mama\n'+origin+'/p/i#'+mama_key, first
+            page.wait_for_function("!document.querySelector('#content').hasAttribute('inert')")
+            page.evaluate("window.plannerBack(false)")
+            page.locator('.tile').filter(has_text='Invitation Cards').click()
+            page.get_by_role('button',name='Send',exact=True).click()
+            page.evaluate("window.capturedShare=''")
+            page.get_by_role('button',name='WhatsApp invite for Mama').click()
+            page.wait_for_function("window.capturedShare")
+            second = parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0]
+            assert first == second
+            page.wait_for_function("!document.querySelector('#content').hasAttribute('inert')")
+            page.evaluate("window.capturedShare=''")
+            page.get_by_role('button',name='WhatsApp invite for Ali').click()
+            page.wait_for_function("window.capturedShare")
+            assert parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0] == 'Birthday party · Ali\n'+origin+'/p/i#'+ali_key
+            assert generated == [['guest-mama']]
+            assert page.evaluate("""() => {
+                const R=window.plannerStudioRenderer, design=R.makeDesign('royal-wedding');
+                const layer={binding:'guest',text:'For Ali'};
+                return R.layerText(layer,design,{},'Mama')==='For Mama';
+            }""")
+            page.goto(origin+'/p/i#'+mama_key)
+            expect(page.get_by_text('Invitation for: Mama')).to_be_visible()
+            expect(page.get_by_role('button',name='Accept invitation')).to_be_visible()
+            page.goto(origin+'/p/i#'+ali_key)
+            expect(page.get_by_text('Invitation for: Ali')).to_be_visible()
+            expect(page.get_by_text('Invitation accepted!')).to_be_visible()
+            expect(page.get_by_role('button',name='Accept invitation')).to_have_count(0)
+            assert not errors, errors
+            print('PASS: same guest link across both paths, distinct guest links, one generation, dynamic name, separate RSVP states')
+            browser.close()
+    finally:
+        server.shutdown()
+
+if __name__ == '__main__':
+    main()

@@ -529,7 +529,7 @@
           {class:'primary',disabled:!selected.length}),
         ready?el('div',{class:'guest-invite-links'},info('Send each personalized RSVP link separately.'),
           selected.map(g=>el('div',{class:'guest-invite-row'},el('span',{},g.name),
-            button('WhatsApp',()=>action(()=>shareLink(plan.event.name+' · '+g.name,invitationUrl(g),true)),
+            button('WhatsApp',()=>action(()=>shareGuestInvitation(g.id)),
               {'aria-label':'Share invitation for '+g.name+' on WhatsApp'})))):null);
     }
     function filter() {
@@ -556,10 +556,8 @@
               button('Edit guest',()=>openGuestEditor(g)),
               button(guestCheckedIn(g)===guestCount(g)?'Undo check-in':'Check in all',()=>action(()=>saveGuests(
                 plan.guests.map(item=>item.id===g.id?{...item,checkedIn:guestCheckedIn(g)===guestCount(g)?0:guestCount(g)}:item)))),
-              owner?button('WhatsApp invitation',()=>action(async()=>{
-                const updated=g.invite?g:(await generateInvites([g.id])).guests.find(item=>item.id===g.id);
-                await shareLink(plan.event.name+' · '+g.name,invitationUrl(updated),true);
-              })):null,
+              owner?button('Preview invitation',()=>action(()=>organizerInvitationPreview(g.id))):null,
+              owner?button('WhatsApp invitation',()=>action(()=>shareGuestInvitation(g.id))):null,
               button('Remove guest',()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));},{class:'danger'}))):null));
           const rowMenu=actions.querySelector('.guest-row-menu');
           rowMenu?.addEventListener('toggle',()=>{
@@ -773,14 +771,27 @@
     );
   }
   async function ensureGuestInvite(id) {
+    if(shared||inviteKey||!plan)throw new Error('Only the organizer can share guest invitations.');
+    const planId=plan._id;
+    // Resolve the exact selected guest from the current server version of this event.
+    const latest=await request('/owned/'+planId);
+    if(plan?._id!==planId)throw new Error('The selected event changed. Please try again.');
+    plan=latest;
     const guest=plan.guests.find(g=>g.id===id);
     if(!guest)throw new Error('Guest not found.');
-    return guest.invite?guest:(await generateInvites([id])).guests.find(g=>g.id===id);
+    const linked=guest.invite?guest:(await generateInvites([id])).guests.find(g=>g.id===id);
+    if(!linked||!validKey(linked.invite))throw new Error('Could not prepare this guest invitation.');
+    return linked;
+  }
+  const guestInviteLabel=(event,guestName)=>event.name+' · '+guestName;
+  async function shareGuestInvitation(guestId,whatsapp=true) {
+    const guest=await ensureGuestInvite(guestId);
+    await shareLink(guestInviteLabel(plan.event,guest.name),invitationUrl(guest),whatsapp);
   }
   async function organizerInvitationPreview(guestId) {
   if (shared || inviteKey || !plan) return;
 
-  const planId = plan._id;
+  const planId = plan._id, returnTab = tab;
 
   await load(planId);
 
@@ -833,15 +844,7 @@
 
       button(
         'Share invitation',
-        () => action(async () => {
-          const updated = await ensureGuestInvite(guestId);
-
-          await shareLink(
-            event.name,
-            invitationUrl(updated),
-            true
-          );
-        }),
+        () => action(() => shareGuestInvitation(guestId)),
         { class: 'primary' }
       ),
 
@@ -856,8 +859,8 @@
         })
       ),
 
-      button('Back to invitations', () => {
-        tab = 'Invitations';
+      button(returnTab==='Guests'?'Back to guest list':'Back to invitations', () => {
+        tab = returnTab;
         render();
       })
     )
@@ -895,8 +898,8 @@
           button('Preview', () =>
           action(() => organizerInvitationPreview(guest.id))
         ),
-          button('WhatsApp invite',()=>action(async()=>{const updated=await ensureGuestInvite(guest.id);await shareLink(event.name,invitationUrl(updated),true);}),{class:'primary'}),
-          button('RSVP link',()=>action(async()=>shareLink(event.name,invitationUrl(await ensureGuestInvite(guest.id))))),
+          button('WhatsApp invite',()=>action(()=>shareGuestInvitation(guest.id)),{class:'primary','aria-label':'WhatsApp invite for '+guest.name}),
+          button('RSVP link',()=>action(()=>shareGuestInvitation(guest.id,false)),{'aria-label':'RSVP link for '+guest.name}),
           button('Share image',()=>action(()=>shareImage(guest)))))));
     const studio=plannerStudioEditor.mount({
       event,card,guests:plan.guests,planId,latest:()=>plan,run:action,
@@ -1049,7 +1052,8 @@
         }
         await publicInvite(verified);
       },'Sign in',button('Cancel',()=>signIn.remove())));
-    content.append(signIn);
+    const response=content.querySelector('.public-rsvp');
+    if(response)response.before(signIn);else content.append(signIn);
     signIn.querySelector('input')?.focus();
   }
   async function publicInvite(verified) {
@@ -1083,7 +1087,7 @@
         el('span',{class:'studio-guest-status '+current.status.toLowerCase(),role:'status'},statusLabel)),
       info(locked?'Your guest has responded.':'Waiting for the guest to respond.'),
       button('Refresh RSVP',()=>action(()=>publicInvite()),{class:'primary'}),
-      button('Share invitation',()=>action(()=>shareLink(current.event.name,location.href,true))),
+      button('Share invitation',()=>action(()=>shareLink(guestInviteLabel(current.event,current.guest),invitationUrl({invite:inviteKey}),true))),
       button('Sign out of organizer view',()=>action(async()=>{await organizerSession(false);await publicInvite();})));
     const response=current.organizer?organizerResponse():locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
       tileIcon(accepted?'M5 12l4 4L19 6':'M6 6l12 12M18 6L6 18'),
@@ -1099,8 +1103,9 @@
         info(ur?'آپ صرف ایک بار جواب دے سکتے ہیں۔':'You can respond only once.'));
     content.replaceChildren(el('div',{},cardPreview(current.event,current.card,current.guest,location.href),
       current.event.venue?el('a',{class:'studio-venue-link',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(current.event.venue),target:'_blank',rel:'noopener noreferrer'},'View venue on map'):null,
-      response,
-      current.organizer?null:el('div',{class:'organizer-entry'},button('Event organizer? Sign in',()=>organizerSignIn()))));
+      el('div',{class:'organizer-entry'},info((ur?'دعوت برائے: ':'Invitation for: ')+current.guest),
+        current.organizer?null:button('Event organizer? Sign in',()=>organizerSignIn())),
+      response));
   }
 
   async function startDashboard() {

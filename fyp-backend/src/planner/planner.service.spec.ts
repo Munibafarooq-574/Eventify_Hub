@@ -316,6 +316,41 @@ describe('Invitation Studio public privacy', () => {
     expect(JSON.stringify(result)).not.toContain('Private draft');
     expect(await service.shared(plannerId.toString(),editor)).not.toHaveProperty('card');
   });
+  it('repairs a fixed guest label in the returned card without changing stored designs or RSVPs', async () => {
+    const textLayer = { kind:'text', x:.12,y:.75,w:.76,h:.08,rotation:0,size:25,color:'#780c60',font:'serif',align:'center',bold:false };
+    const published = { ...design, layers:[
+      {...textLayer,id:'default-guest',binding:'guest',text:''},
+      {...textLayer,id:'styled-guest',binding:'custom',text:'For Sara',color:'#123456',y:.82},
+      {...textLayer,id:'custom-message',binding:'custom',text:'For our family'},
+    ] };
+    const mamaKey = 'm'.repeat(32);
+    const saved = { ...plan, guests:[
+      {...guest,status:'Confirmed'},
+      {...guest,id:'guest-mama',name:'Mama',phone:'03009998888',invite:mamaKey,status:'Pending'}
+    ], card:{...legacy,studio:{version:1,designs:[published],published}} };
+    const { model, service } = fixture(saved);
+    const sender = await service.rsvp(mamaKey, undefined, owner);
+    const receiver = await service.rsvp(mamaKey);
+    const other = await service.rsvp(invite);
+    expect(sender).toMatchObject({guest:'Mama',status:'Pending',organizer:true});
+    expect(receiver).toMatchObject({guest:'Mama',status:'Pending'});
+    expect(receiver).not.toHaveProperty('organizer');
+    expect(other).toMatchObject({guest:'Sara',status:'Confirmed'});
+    expect(receiver.card).toMatchObject({studio:{published:{layers:[
+      {...published.layers[1],binding:'guest',text:''},published.layers[2],
+    ]}}});
+    expect(receiver.card).toMatchObject({studio:{designs:[]}});
+    const ownerPlan = await service.get(owner,plannerId.toString());
+    expect(ownerPlan.card.studio?.published?.layers).toEqual([ {...published.layers[1],binding:'guest',text:''},published.layers[2] ]);
+    expect(saved.card.studio.published.layers[1].text).toBe('For Sara');
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+  it('preserves the recipient layer geometry while clearing stale bound text', async () => {
+    const published = {...design,layers:[{id:'guest-layer',kind:'text',binding:'guest',text:'For Ali',x:.12,y:.75,w:.76,h:.08,rotation:0,size:25,color:'#780c60',font:'serif',align:'center',bold:false}]};
+    const { service } = fixture({...plan,card:{...legacy,studio:{version:1,designs:[published],published}}});
+    const result = await service.rsvp(invite);
+    expect(result.card).toMatchObject({studio:{published:{layers:[{...published.layers[0],text:''}]}}});
+  });
   it('preserves studio when an older owner updates legacy card fields',async()=>{
     const { service,model } = fixture({...plan,card:{...legacy,studio}});
     await service.save(owner,plannerId.toString(),{revision:3,card:{...legacy,host:'Changed'}});

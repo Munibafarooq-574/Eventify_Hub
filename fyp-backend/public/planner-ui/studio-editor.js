@@ -56,8 +56,8 @@
       const redo=root.querySelector('[data-studio-redo]');if(redo)redo.disabled=true;preview();
     }}
     function open(design){s.design=R.clone(design);s.mode='editor';s.canvasZoom=1;s.canvasScroll={left:0,top:0};s.tool=design.aspect&&design.background.kind==='image'?'Background':'Text';s.past=[];s.future=[];s.selected=null;s.toolsCollapsed=true;s.propertyTab=null;s.dirty=!current().designs.some(d=>d.id===design.id);draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
-    function add(l){if(s.design.layers.length>=30){api.run(()=>{throw Error('A design supports up to 30 layers.');});return;}change(d=>{d.layers.push(l);s.selected=l.id;s.toolsCollapsed=false;s.tool='Selected';});}
-    function setLayer(values,refresh=true){if(layer())change(()=>Object.assign(layer(),values),refresh);}
+    function add(l){if(l.kind==='text'&&l.binding==='guest'){const existing=s.design.layers.find(item=>item.kind==='text'&&item.binding==='guest');if(existing){s.selected=existing.id;s.toolsCollapsed=false;s.tool='Selected';draw();return;}}if(s.design.layers.length>=30){api.run(()=>{throw Error('A design supports up to 30 layers.');});return;}change(d=>{d.layers.push(l);s.selected=l.id;s.toolsCollapsed=false;s.tool='Selected';});}
+    function setLayer(values,refresh=true){if(layer())change(d=>{const selected=layer();if(values.binding==='guest')d.layers=d.layers.filter(item=>item===selected||item.kind!=='text'||item.binding!=='guest');Object.assign(selected,values);},refresh);}
     function preview(){
       if(!canvas||!s.design)return;
       const target=canvas,version=++frame,temp=document.createElement('canvas'),g=guest();
@@ -379,7 +379,11 @@
       if(s.propertyTab==='Fit')detail=group(select('Image fit',[['cover','Fill / crop'],['contain','Fit entire image']],l.fit||'cover',v=>setLayer({fit:v})),input('Opacity (%)',Math.round((l.opacity??1)*100),v=>setLayer({opacity:clamp(Number(v)||0,0,100)/100},false),{type:'range',min:0,max:100}));
       if(s.propertyTab==='Layers')detail=group(btn('Backward',()=>reorder(-1)),btn('Forward',()=>reorder(1)),btn(l.locked?'Unlock':'Lock',()=>setLayer({locked:!l.locked})),btn('Duplicate',()=>add({...R.clone(l),id:R.id()})));
       return n('div',{class:'studio-properties'},n('div',{class:'studio-editor-heading'},n('strong',{},l.kind==='text'?'Edit selected text':'Edit selected '+l.kind),btn('×',()=>{s.selected=null;s.toolsCollapsed=true;draw();},{'aria-label':'Close editing'})),
-        l.kind==='text'?n('textarea',{class:'studio-direct-text',maxlength:500,dir:'auto','aria-label':'Edit selected text',oninput:e=>{setLayer({binding:'custom',text:e.target.value},false);}},R.layerText(l,s.design,event,guest()?.name||'')):null,
+        l.kind==='text'?(l.binding==='guest'?n('div',{},n('p',{class:'muted'},'Guest name updates automatically for each recipient.'),
+          select('Preview guest',[['','General invitation'],...api.latest().guests.map(g=>[g.id,g.name])],s.guest,v=>{s.guest=v;draw();}),
+          btn('Use custom text instead',()=>setLayer({binding:'custom',text:'Your text'}))):
+          n('div',{},n('textarea',{class:'studio-direct-text',maxlength:500,dir:'auto','aria-label':'Edit selected text',oninput:e=>{setLayer({binding:'custom',text:e.target.value},false);}},R.layerText(l,s.design,event,guest()?.name||'')),
+            l.binding==='custom'?btn('Use guest name',()=>setLayer({binding:'guest',text:''})):null)):null,
         n('div',{class:'studio-iconbar'},l.kind==='text'?tab('T','Font'):null,l.color?tab('◉','Color'):null,l.kind==='image'?tab('▧','Fit'):null,tab('↗','Size'),tab('↻','Rotate'),tab('▤','Layers'),action('⌫','Delete',remove)),detail);
     }
     // Canvas zoom is editor-only view state: never change design coordinates or export size.

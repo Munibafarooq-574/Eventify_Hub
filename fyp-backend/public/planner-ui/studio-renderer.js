@@ -132,13 +132,13 @@
     const date=new Date((event.date||'')+'T00:00:00Z');
     const ud=Number.isFinite(date.valueOf())?digits(new Intl.DateTimeFormat('ur-PK',{dateStyle:'long',timeZone:'UTC'}).format(date)):local(event.date);
     const ut=digits(formattedTime(event).replace('AM','صبح').replace('PM','بعد دوپہر'));
-    if(layer.text && !['host','custom','message'].includes(layer.binding))return layer.text;
+    if(layer.text && !['host','custom','message','guest'].includes(layer.binding))return layer.text;
     switch(layer.binding) {
       case 'event':return pair(event.name||'',local(event.name));
       case 'date':return pair(formattedDate(event),ud);
       case 'time':return pair(formattedTime(event),ut);
       case 'venue':return pair(event.venue||'',local(event.venue));
-      case 'guest':return layer.text || '';
+      case 'guest':return guest?pair('For '+guest,'برائے '+local(guest)):'';
       case 'host':return layer.text?pair('Hosted by '+layer.text,'میزبان: '+local(layer.text)):'';
       case 'heading':return pair('You’re invited','آپ مدعو ہیں');
       default:return layer.text||'';

@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import { NotificationService } from '../notifications/notifications.service';
 import { Order } from '../schemas/order.schema';
-import { InvitationStudio, validateInvitationStudio } from './invitation-studio';
+import { InvitationStudio, validateInvitationStudio, personalizeRecipientDesign } from './invitation-studio';
 
 export const categories = ['Venue', 'Catering', 'Decor', 'Photography', 'Dress', 'Makeup', 'Cards', 'Transport', 'Other'] as const;
 export const groups = ['Family', 'Friends', 'Colleagues', 'Dulha side', 'Dulhan side', 'Other'] as const;
@@ -28,7 +28,14 @@ function guestForResponse(guest: Guest) {
   return { ...rest, attendees, checkedIn };
 }
 function plannerForResponse(planner: Planner): Planner {
-  return { ...planner, guests: (planner.guests ?? []).map(guestForResponse) };
+  const guests = (planner.guests ?? []).map(guestForResponse);
+  const studio = planner.card?.studio;
+  if (!studio) return { ...planner, guests };
+  const names = guests.map(guest => guest.name);
+  return { ...planner, guests, card: { ...planner.card, studio: {
+    ...studio, designs: studio.designs.map(design => personalizeRecipientDesign(design, names)),
+    ...(studio.published && { published: personalizeRecipientDesign(studio.published, names) }),
+  } } };
 }
 type Expense = { id: string; category: Category; vendor: string; estimate: number; actual: number; paid: number; due: string; remind: boolean; remindedFor?: string };
 type Task = { id: string; title: string; date: string; done: boolean };
@@ -337,7 +344,7 @@ export class PlannerService {
     const { name, date, time, venue, currency } = planner.event;
     const { studio, ...legacyCard } = planner.card;
     // Guest links never expose unpublished drafts or unrelated photos.
-    const card = studio?.published ? { ...legacyCard, photo: '', studio: { version: 1, designs: [], published: studio.published } } : legacyCard;
+    const card = studio?.published ? { ...legacyCard, photo: '', studio: { version: 1, designs: [], published: personalizeRecipientDesign(studio.published, planner.guests.map(row => row.name)) } } : legacyCard;
     return { event: { name, date, time, venue, currency }, card, guest: guest.name, status: guest.status,
       ...(user && String(planner.owner) === user.id ? { organizer: true } : {}) };
   }

@@ -87,3 +87,26 @@ export function validateInvitationStudio(value: unknown): InvitationStudio {
   if (published && !designs.some(item => item.id === published.id)) return fail('published design must belong to this event');
   return { version: 1, designs, ...(published ? { published } : {}) };
 }
+
+
+// Repair legacy fixed recipient labels in a response copy only. Preserve all
+// unrelated custom text, the chosen recipient's styling, and stored drafts.
+export function personalizeRecipientDesign(design: StudioDesign, guestNames: string[]): StudioDesign {
+  const names = new Set(guestNames.map(name => name.trim().toLowerCase()).filter(Boolean));
+  const legacyRecipient = (layer: StudioDesign['layers'][number]) => {
+    if (layer.kind !== 'text' || !('binding' in layer) || layer.binding !== 'custom') return false;
+    const match = /^(?:For|برائے)\s+(.+)$/iu.exec(layer.text.trim());
+    return !!match && names.has(match[1].trim().toLowerCase());
+  };
+  const boundRecipient = (layer: StudioDesign['layers'][number]) =>
+    layer.kind === 'text' && 'binding' in layer && layer.binding === 'guest';
+  // Prefer the existing deliberately styled label over an empty template slot.
+  const primary = design.layers.find(legacyRecipient) ??
+    design.layers.find(layer => boundRecipient(layer) && 'text' in layer && !!layer.text.trim()) ??
+    design.layers.find(boundRecipient);
+  if (!primary) return design;
+  return { ...design, layers: design.layers.flatMap(layer => {
+    if (layer === primary) return [{ ...layer, binding: 'guest' as const, text: '' }];
+    return legacyRecipient(layer) || boundRecipient(layer) ? [] : [layer];
+  }) };
+}
