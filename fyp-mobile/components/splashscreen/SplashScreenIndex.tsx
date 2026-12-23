@@ -1,15 +1,17 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
-import { restoreStartupSession } from '@/store';
+import { restoreStartupSession, STARTUP_SESSION_DEADLINE_MS } from '@/store';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { weventSplashDocument } from './weventSplashDocument';
 
-const routes = { onboarding: '/sandwich1', login: '/sandwich1', organizer: '/dashboard', vendor: '/vendordashboard' } as const;
+const routes = { onboarding: '/sandwich1', login: '/login', organizer: '/dashboard', vendor: '/vendordashboard' } as const;
 const splashSource = { html: weventSplashDocument };
 
 export default function SplashScreen() {
     const router = useRouter();
+    const { bottom } = useSafeAreaInsets();
     const opacity = useRef(new Animated.Value(1)).current;
     const webFrame = useRef<HTMLIFrameElement>(null);
     const [attempt, setAttempt] = useState(0);
@@ -26,7 +28,7 @@ export default function SplashScreen() {
             timeout = setTimeout(() => {
                 resolve('retry');
                 controller.abort();
-            }, 20_000);
+            }, STARTUP_SESSION_DEADLINE_MS);
         });
         const session = Promise.race([restoreStartupSession(controller.signal), deadline])
             .finally(() => clearTimeout(timeout));
@@ -110,13 +112,27 @@ export default function SplashScreen() {
                         }}
                     />
                 )}
-                {showRetry && animationFinished && (
-                    <Pressable accessibilityRole="button" style={styles.retry} onPress={() => {
-                        setShowRetry(false);
-                        setAttempt(value => value + 1);
-                    }}>
-                        <Text style={styles.retryText}>Could not verify session. Try again</Text>
-                    </Pressable>
+                {animationFinished && !destination && (
+                    <View style={[styles.sessionStatus, { bottom: Math.max(24, bottom + 16) }]}>
+                        {showRetry ? (
+                            <>
+                                <Text style={styles.sessionText} accessibilityLiveRegion="polite">
+                                    Unable to connect. Check your internet and try again.
+                                </Text>
+                                <Pressable accessibilityRole="button" style={styles.retry} onPress={() => {
+                                    setShowRetry(false);
+                                    setAttempt(value => value + 1);
+                                }}>
+                                    <Text style={styles.retryText}>Try again</Text>
+                                </Pressable>
+                            </>
+                        ) : (
+                            <>
+                                <ActivityIndicator color="#fff" size="small" />
+                                <Text style={styles.sessionText} accessibilityLiveRegion="polite">Getting things ready…</Text>
+                            </>
+                        )}
+                    </View>
                 )}
             </Animated.View>
         </View>
@@ -129,6 +145,8 @@ const styles = StyleSheet.create({
     fallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     title: { color: '#fff', fontWeight: '800', fontSize: 44 },
     tagline: { color: '#ffdc72', marginTop: 10 },
-    retry: { position: 'absolute', bottom: 48, alignSelf: 'center', padding: 14 },
+    sessionStatus: { position: 'absolute', left: 20, right: 20, alignItems: 'center', gap: 8 },
+    sessionText: { color: '#fff', fontSize: 14, textAlign: 'center' },
+    retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18 },
     retryText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
 });

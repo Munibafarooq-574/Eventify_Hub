@@ -239,6 +239,77 @@ export async function deleteUserData() {
 
 type StartupSession = 'onboarding' | 'login' | 'organizer' | 'vendor' | 'retry' | 'cancelled';
 
+// A sleeping backend can take longer than one request. Retry only the
+// read-only verification, never a login or a session-changing operation.
+export const STARTUP_SESSION_DEADLINE_MS = 85_000;
+const STARTUP_REQUEST_TIMEOUT_MS = 25_000;
+const STARTUP_RETRY_DELAYS_MS = [1000, 2000];
+
+type Verification = { status: number; verified?: { id?: unknown; role?: unknown } };
+
+async function requestStartupVerification(token: string, signal: AbortSignal): Promise<Verification | null> {
+  if (signal.aborted) return null;
+  const controller = new AbortController();
+  let finish: (value: null) => void = () => {};
+  const interrupted = new Promise<null>(resolve => { finish = resolve; });
+  const stop = () => { finish(null); controller.abort(); };
+  signal.addEventListener('abort', stop, { once: true });
+  const timeout = setTimeout(stop, STARTUP_REQUEST_TIMEOUT_MS);
+  try {
+    const request = (async (): Promise<Verification | null> => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/auth/session`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (!response.ok) return { status: response.status };
+        return { status: response.status, verified: await response.json() };
+      } catch {
+        return null;
+      }
+    })();
+    // Race the entire response, including the body, even on platforms where
+    // the native fetch does not settle immediately after abort.
+    return await Promise.race([request, interrupted]);
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener('abort', stop);
+  }
+}
+
+function waitForStartupRetry(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
+async function verifyStartupWithRetry(token: string, signal: AbortSignal, isCurrent: () => boolean) {
+  for (let attempt = 0; attempt <= STARTUP_RETRY_DELAYS_MS.length; attempt++) {
+    if (!isCurrent()) return null;
+    const result = await requestStartupVerification(token, signal);
+    if (!isCurrent()) return null;
+    if (result) {
+      const { status, verified } = result;
+      const valid = status >= 200 && status < 300 &&
+        typeof verified?.id === 'string' && typeof verified.role === 'string';
+      const transient = status === 408 || status === 429 || status >= 500 ||
+        (status >= 200 && status < 300 && !valid);
+      if (valid || !transient) return result;
+    }
+    if (attempt < STARTUP_RETRY_DELAYS_MS.length) {
+      await waitForStartupRetry(STARTUP_RETRY_DELAYS_MS[attempt], signal);
+    }
+  }
+  return null;
+}
+
 export async function restoreStartupSession(signal: AbortSignal): Promise<StartupSession> {
   const version = sessionVersion;
   const isCurrent = () => sessionAvailable && version === sessionVersion && !signal.aborted;
@@ -261,19 +332,16 @@ export async function restoreStartupSession(signal: AbortSignal): Promise<Startu
       return sessionVersion === version + 1 && !signal.aborted ? 'login' : 'cancelled';
     }
 
-    const response = await fetch(`${API_BASE_URL}/auth/session`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal,
-    });
+    const response = await verifyStartupWithRetry(token, signal, isCurrent);
     if (!isCurrent()) return resultIfInactive();
+    if (!response) return 'retry';
     if (response.status === 401 || response.status === 403) {
       await deleteUserData().catch(() => {});
       return sessionVersion === version + 1 && !signal.aborted ? 'login' : 'cancelled';
     }
-    if (!response.ok) return 'retry';
-    const verified = await response.json();
-    if (!isCurrent()) return resultIfInactive();
-    if (typeof verified?.id !== 'string' || typeof verified.role !== 'string') return 'retry';
+    const verified = response.verified;
+    if (response.status < 200 || response.status >= 300 ||
+        typeof verified?.id !== 'string' || typeof verified.role !== 'string') return 'retry';
 
     const role = verified.role.trim().toLowerCase();
     if (verified.id !== user._id || role !== user.role.trim().toLowerCase() ||
