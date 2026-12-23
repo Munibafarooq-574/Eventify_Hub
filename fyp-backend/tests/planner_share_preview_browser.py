@@ -30,7 +30,7 @@ def main():
         with sync_playwright() as p:
             browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None,args=["--no-sandbox"])
             page=browser.new_page(viewport={"width":390,"height":844})
-            page.add_init_script("window.open=url=>{window.capturedShare=url;}")
+            page.add_init_script("window.open=url=>{window.capturedShare=url;return {};}")
             errors=[]
             page.on("pageerror",lambda error:errors.append(str(error)))
             def api(route):
@@ -75,7 +75,7 @@ def main():
                 for secret in [event_id,key,"Private sample wedding","Private Guest","Private notes","03001234567"]:
                     assert secret not in html
             # Invitation sharing uses the same shorter URL on its usual WhatsApp path.
-            page.locator(".guest-table-row summary").click()
+            page.locator(".guest-table-row .planner-more-button").click()
             page.get_by_role("button",name="WhatsApp invitation").click()
             page.wait_for_function("decodeURIComponent(window.capturedShare||'').includes('/p/i')")
             assert origin+"/p/i#"+invite in unquote(page.evaluate("window.capturedShare"))

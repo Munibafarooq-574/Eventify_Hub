@@ -19,3 +19,24 @@ test('rejects malformed, cross-origin, query-key and mismatched-role links',()=>
     assert.equal(api.isPlannerGuestShareLink(value,origin,'viewer'),false);
   }
 });
+
+test('invitation bridge accepts only same-origin private RSVP capabilities',()=>{
+  for(const address of [origin+'/p/i#'+key,origin+'/public/planner-ui/index.html#invite='+key]){
+    assert.equal(api.isPlannerInvitationLink(address,origin),true);
+    assert.equal(api.isPlannerInvitationShareText('Birthday · Mama\n'+address,origin),true);
+  }
+  for(const address of [origin+'/p/v#'+id+'.'+key,origin+'/p/i?secret='+key+'#'+key,
+    origin+'/p/i#short','https://evil.invalid/p/i#'+key,origin+'/public/planner-ui/index.html#invite='+key+'&invite='+key]){
+    assert.equal(api.isPlannerInvitationLink(address,origin),false);
+    assert.equal(api.isPlannerInvitationShareText('Birthday\n'+address,origin),false);
+  }
+});
+test('WhatsApp opens its native scheme and falls back to HTTPS if unavailable',async()=>{
+  const text='Birthday · Mama\n'+origin+'/p/i#'+key, calls=[];
+  await api.openPlannerWhatsApp(text,async url=>calls.push(url));
+  assert.deepEqual(calls,['whatsapp://send?text='+encodeURIComponent(text)]);
+  calls.length=0;
+  await api.openPlannerWhatsApp(text,async url=>{calls.push(url);if(url.startsWith('whatsapp:'))throw Error('Not installed')});
+  assert.deepEqual(calls,['whatsapp://send?text='+encodeURIComponent(text),'https://wa.me/?text='+encodeURIComponent(text)]);
+  await assert.rejects(api.openPlannerWhatsApp(text,async()=>{throw Error('No handler')}));
+});

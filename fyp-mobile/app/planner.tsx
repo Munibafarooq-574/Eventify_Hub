@@ -11,7 +11,7 @@ import BottomNavigationFinal from '@/components/dashboard/BottomNavigationFinal'
 import { API_BASE_URL } from '@/services/apiConfig';
 import { getSecureData } from '@/store';
 import { openPlannerGuestDialer } from '@/utils/plannerGuestCall';
-import { isPlannerGuestShareLink } from '@/utils/plannerShareLink';
+import { isPlannerGuestShareLink, isPlannerInvitationLink, isPlannerInvitationShareText, openPlannerWhatsApp } from '@/utils/plannerShareLink';
 import { handlePlannerHardwareBack } from '@/utils/plannerBack';
 
 const plannerUrl = API_BASE_URL + '/public/planner-ui/index.html';
@@ -19,6 +19,7 @@ const plannerOrigin = new URL(plannerUrl).origin;
 
 type PlannerMessage = {
     type?: string;
+    requestId?: string;
     name?: string;
     mime?: string;
     data?: string;
@@ -46,7 +47,7 @@ export default function PlannerScreen() {
         return () => { active = false; };
     }, []));
 
-    const handleMessage = useCallback(async (message: PlannerMessage) => {
+    const handleMessage = useCallback(async (message: PlannerMessage): Promise<void | 'cancelled'> => {
         switch (message.type) {
             case 'ready':
                 if (!token) return;
@@ -76,14 +77,23 @@ export default function PlannerScreen() {
                 }
                 return;
             case 'whatsapp':
-                if (typeof message.text === 'string' && message.text.length < 3000) {
-                    await Linking.openURL('https://wa.me/?text=' + encodeURIComponent(message.text));
+                if (typeof message.text !== 'string' || message.text.length >= 3000 ||
+                    (message.requestId && (!token || !isPlannerInvitationShareText(message.text, plannerOrigin)))) {
+                    throw new Error('Invalid invitation sharing request.');
                 }
+                if (Platform.OS === 'web') await Linking.openURL('https://wa.me/?text=' + encodeURIComponent(message.text));
+                else await openPlannerWhatsApp(message.text, url => Linking.openURL(url));
                 return;
             case 'share':
-                if (typeof message.text === 'string' && message.text.length < 3000 && Platform.OS !== 'web') {
-                    await Share.share({ message: message.text });
+                if (typeof message.text !== 'string' || message.text.length >= 3000 || Platform.OS === 'web' ||
+                    (message.requestId && (!token || !isPlannerInvitationShareText(message.text, plannerOrigin)))) {
+                    throw new Error('Invalid invitation sharing request.');
                 }
+                const result = await Share.share({ message: message.text });
+                return result.action === Share.dismissedAction ? 'cancelled' : undefined;
+            case 'copy-invitation':
+                if (!token || Platform.OS === 'web' || !isPlannerInvitationLink(message.text, plannerOrigin) ||
+                    !await Clipboard.setStringAsync(message.text)) throw new Error('Could not copy invitation link.');
                 return;
             case 'copy-link':
                 if (Platform.OS !== 'web' && isPlannerGuestShareLink(message.text, plannerOrigin, message.role)) {
@@ -113,7 +123,8 @@ export default function PlannerScreen() {
                     typeof message.data !== 'string' || message.data.length > 20_000_000 ||
                     (message.name.endsWith('.jpg') && message.mime !== 'image/jpeg') ||
                     (message.name.endsWith('.pdf') && message.mime !== 'application/pdf')
-                ) return;
+                ) throw new Error('Invalid export request.');
+                if (!await Sharing.isAvailableAsync()) throw new Error('Sharing is not available.');
                 const uri = FileSystem.cacheDirectory + Date.now() + '-' + message.name;
                 try {
                     await FileSystem.writeAsStringAsync(uri, message.data, { encoding: FileSystem.EncodingType.Base64 });
@@ -126,7 +137,17 @@ export default function PlannerScreen() {
 
     const dispatch = useCallback((message: PlannerMessage) => {
         if (!message || typeof message.type !== 'string') return;
-        void handleMessage(message).catch(() => Alert.alert('Planner', 'Could not open the share or export. Please try again.'));
+        const requestId = typeof message.requestId === 'string' && /^[a-f0-9]{32}$/.test(message.requestId) &&
+            ['whatsapp', 'share', 'copy-invitation', 'file'].includes(message.type) ? message.requestId : null;
+        const reply = (result: 'ok' | 'failed' | 'cancelled') => {
+            if (requestId && Platform.OS !== 'web') nativeFrame.current?.injectJavaScript(
+                'window.plannerInviteShareResult?.(' + JSON.stringify(requestId) + ',' + JSON.stringify(result) + '); true;',
+            );
+        };
+        void handleMessage(message).then(result => reply(result === 'cancelled' ? 'cancelled' : 'ok')).catch(() => {
+            if (requestId) reply('failed');
+            else Alert.alert('Planner', 'Could not open the share or export. Please try again.');
+        });
     }, [handleMessage]);
 
     useEffect(() => {

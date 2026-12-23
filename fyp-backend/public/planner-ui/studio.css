@@ -127,3 +127,20 @@
 .studio .studio-icon-actions button:not(.primary):active{background:transparent;opacity:.65;}
 .studio .studio-icon-actions button:focus-visible{outline:2px solid #780c60;outline-offset:-3px;}
 .studio .studio-icon-actions svg{width:22px;height:22px;display:block;flex:none;}
+
+/* Compact Send view: one clear action per guest, secondary actions in the sheet. */
+.planner-send-view{display:grid;gap:12px;min-width:0}
+.planner-send-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.planner-send-heading h2{margin:0 0 3px;font-size:17px}
+.planner-send-heading small{font-size:11px}
+.planner-send-view input{min-height:44px}
+.planner-send-list{display:grid;gap:0;min-width:0;border:1px solid #eadde6;border-radius:14px;overflow:hidden;background:#fff}
+.planner-send-row{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:6px;padding:9px 8px;border-bottom:1px solid #eadde6;min-width:0}
+.planner-send-row:last-child{border-bottom:0}
+.studio button.planner-send-name:not(.primary){display:flex;align-items:center;gap:7px;min-width:0;border:0;background:none;text-align:left;color:#30162b;padding:0;min-height:44px}
+.planner-send-person{display:flex;align-items:flex-start;flex-direction:column;gap:3px;min-width:0;line-height:1.25}
+.planner-send-person strong{font-size:13px;overflow-wrap:anywhere}
+.planner-send-person .studio-guest-status{padding:3px 6px;font-size:10px;white-space:normal}
+.studio button.planner-send-whatsapp:not(.primary){background:#e5f3ea;border:1px solid #cce5d5;color:#27654a;padding:8px 10px;min-height:44px;font-size:12px}
+.planner-send-list>.muted{padding:12px}
+@media(max-width:350px){.planner-send-row{grid-template-columns:minmax(0,1fr) auto 44px;gap:3px;padding:7px 4px}.planner-send-name .studio-guest-avatar{flex-basis:28px;height:28px;font-size:10px}.studio button.planner-send-whatsapp:not(.primary){padding:7px}}

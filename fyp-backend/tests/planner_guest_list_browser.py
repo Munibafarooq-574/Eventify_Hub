@@ -26,7 +26,7 @@ def main():
             browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None,args=["--no-sandbox"])
             context=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,accept_downloads=True)
             # Capture external sharing and print locally; never send a real message.
-            context.add_init_script("""window.open=(url)=>{window.capturedShare=url;};
+            context.add_init_script("""window.open=(url)=>{window.capturedShare=url;return {};};
               window.print=()=>{window.capturedPrint=document.querySelector('#planner-print')?.textContent;};""")
             page=context.new_page()
             errors=[]
@@ -48,7 +48,7 @@ def main():
                     assert body["revision"]==plans["a"]["revision"]
                     for row in plans["a"]["guests"]:
                         if row["id"] in body["guestIds"]:
-                            row.setdefault("invite","token-"+row["id"])
+                            row.setdefault("invite", __import__('hashlib').sha256(row["id"].encode()).hexdigest()[:32])
                     plans["a"]["revision"]+=1
                     return route.fulfill(json=plans["a"])
                 if path.startswith("/owned/") and path.endswith("/share"):
@@ -129,7 +129,7 @@ def main():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             scroll.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
             assert scroll.evaluate("(e)=>e.scrollLeft>0")
-            assert row.locator(".guest-call").evaluate("(a)=>Math.abs(a.getBoundingClientRect().top-a.parentElement.querySelector('summary').getBoundingClientRect().top)<2")
+            assert row.locator(".guest-call").evaluate("(a)=>Math.abs(a.getBoundingClientRect().top-a.parentElement.querySelector('.planner-more-button').getBoundingClientRect().top)<2")
 
             # Semantic table and per-guest international dialer links.
             expect(page.get_by_role("table",name="Guest List")).to_be_visible()
@@ -171,7 +171,7 @@ def main():
             page.get_by_role("button",name="Edit US guest").click()
             expect(page.locator(".guest-editor [name=phone]")).to_have_value("+14155550123")
             page.locator(".guest-editor").get_by_role("button",name="Cancel").click()
-            page.locator(".guest-table-row").filter(has_text="US guest").locator("summary").click()
+            page.locator(".guest-table-row").filter(has_text="US guest").locator(".planner-more-button").click()
             page.once("dialog",lambda dialog:dialog.accept())
             page.get_by_role("button",name="Remove guest").click()
             guest_count(3)
@@ -192,7 +192,7 @@ def main():
             expect(page.locator(".guest-table-row")).to_contain_text("2 checked in")
             expect(page.locator(".guest-metric strong")).to_have_text(["3","1","2","0"])
             ready()
-            page.locator(".guest-table-row summary").click()
+            page.locator(".guest-table-row .planner-more-button").click()
             page.get_by_role("button",name="Check in all").click()
             expect(page.locator(".guest-table-row")).to_contain_text("3 checked in")
             page.locator("[name=search]").fill("")
@@ -238,7 +238,7 @@ def main():
             page.get_by_role("button",name="Share invitation for Ayesha Khan on WhatsApp").click()
             ready()
             share=page.evaluate("window.capturedShare")
-            assert "token-legacy" in share and plans["a"]["guests"][2]["invite"] not in share
+            assert plans["a"]["guests"][0]["invite"] in share and plans["a"]["guests"][2]["invite"] not in share
             # Share UI creation and revocation use existing endpoints.
             page.get_by_role("button",name="Share list").click()
             page.get_by_role("button",name="Create view-only link").click()
@@ -282,7 +282,7 @@ def main():
             guest_count(6)
             expect(page.get_by_role("button",name="+ Add guest")).to_have_count(0)
             expect(page.get_by_role("button",name="Share list")).to_have_count(0)
-            expect(page.locator(".guest-row-menu")).to_have_count(0)
+            expect(page.locator(".guest-table-actions .planner-more-button")).to_have_count(0)
             page.goto(url+"#list=shared&key=editor-token")
             expect(page.locator("#content")).to_contain_text("Editor access")
             guest_count(6)
@@ -293,7 +293,7 @@ def main():
             page.get_by_role("button",name="Save guest").click()
             expect(page.locator(".guest-table-row").filter(has_text="Ayesha Khan").locator(".guest-note")).to_have_text("Edited by guest-list editor")
             ready()
-            page.locator(".guest-table-row").filter(has_text="Ayesha Khan").locator("summary").click()
+            page.locator(".guest-table-row").filter(has_text="Ayesha Khan").locator(".planner-more-button").click()
             page.once("dialog",lambda dialog:dialog.accept())
             page.get_by_role("button",name="Remove guest").click()
             guest_count(5)

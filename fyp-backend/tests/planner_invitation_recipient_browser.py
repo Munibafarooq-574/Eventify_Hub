@@ -42,21 +42,22 @@ def main():
             page = browser.new_page(viewport={'width':390,'height':844})
             errors = []
             page.on('pageerror',lambda e: errors.append(str(e)))
-            page.add_init_script("window.open=url=>{window.capturedShare=url;}")
+            page.add_init_script("window.open=url=>{window.capturedShare=url;return {};}")
             page.route('**/event-planner**',api)
             page.goto(origin+'/public/planner-ui/index.html')
             page.evaluate("window.startWenciaPlanner('fixture-session')")
             page.locator('.tile').filter(has_text='Guest List').click()
             row = page.locator('.guest-table-row').filter(has_text='Mama')
-            row.locator('summary').click()
-            row.get_by_role('button',name='WhatsApp invitation').click()
+            row.get_by_role('button',name='Actions for Mama').click()
+            expect(page.get_by_role('dialog',name='Mama')).to_be_visible()
+            page.get_by_role('dialog',name='Mama').get_by_role('button',name='WhatsApp invitation').click()
             page.wait_for_function("window.capturedShare")
             first = parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0]
             assert first == 'Birthday party · Mama\n'+origin+'/p/i#'+mama_key, first
             page.wait_for_function("!document.querySelector('#content').hasAttribute('inert')")
             page.evaluate("window.plannerBack(false)")
             page.locator('.tile').filter(has_text='Invitation Cards').click()
-            page.get_by_role('button',name='Send',exact=True).click()
+            page.locator('.studio-tabs').get_by_role('button',name='Send',exact=True).click()
             page.evaluate("window.capturedShare=''")
             page.get_by_role('button',name='WhatsApp invite for Mama').click()
             page.wait_for_function("window.capturedShare")
@@ -67,6 +68,34 @@ def main():
             page.get_by_role('button',name='WhatsApp invite for Ali').click()
             page.wait_for_function("window.capturedShare")
             assert parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0] == 'Birthday party · Ali\n'+origin+'/p/i#'+ali_key
+            page.wait_for_function("!document.querySelector('#content').hasAttribute('inert')")
+            page.get_by_role('button',name='Preview Mama',exact=True).click()
+            expect(page.locator('.planner-invitation-preview')).to_be_visible()
+            expect(page.get_by_role('button',name='Share invitation',exact=True)).to_have_count(1)
+            page.get_by_role('button',name='Share invitation',exact=True).click()
+            page.evaluate("""window.ReactNativeWebView={postMessage:m=>{
+                window.testShare=JSON.parse(m);
+                window.plannerInviteShareResult(window.testShare.requestId,'failed');
+            }}""")
+            page.get_by_role('button',name='Send via WhatsApp').click()
+            expect(page.get_by_label('Personalized RSVP link')).to_have_value(origin+'/p/i#'+mama_key)
+            page.get_by_role('button',name='Close menu').click()
+            page.evaluate("""window.ReactNativeWebView={postMessage:m=>{
+                window.testShare=JSON.parse(m);
+                window.plannerInviteShareResult(window.testShare.requestId,'ok');
+            }}""")
+            page.get_by_role('button',name='Share invitation',exact=True).click()
+            page.get_by_role('button',name='Copy RSVP link',exact=True).click()
+            expect(page.locator('.planner-share-feedback')).to_have_text('RSVP link copied.')
+            assert page.evaluate('window.testShare.text')==origin+'/p/i#'+mama_key
+            page.get_by_role('button',name='Back to invitations').click()
+            expect(page.locator('.planner-send-list')).to_be_visible()
+            page.get_by_role('button',name='Invitation tools').click()
+            expect(page.get_by_role('button',name='Generate all links')).to_be_visible()
+            page.get_by_role('button',name='Close menu').click()
+            page.get_by_label('Search guests',exact=True).fill('Mama')
+            expect(page.locator('.planner-send-row')).to_have_count(1)
+            page.evaluate('delete window.ReactNativeWebView')
             assert generated == [['guest-mama']]
             assert page.evaluate("""() => {
                 const R=window.plannerStudioRenderer, design=R.makeDesign('royal-wedding');

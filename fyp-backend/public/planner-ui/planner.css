@@ -204,3 +204,28 @@ html.planner-owned{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-s
 
 
 .organizer-entry{text-align:center;margin:8px auto 24px}.organizer-entry button{background:transparent;border:0;color:var(--plum);text-decoration:underline;font-size:.85rem}.organizer-signin form{text-align:left}.organizer-signin .grid{display:grid;grid-template-columns:1fr}.organizer-response .studio-guest-heading{justify-content:space-between;text-align:left}.organizer-response .studio-guest-status{white-space:normal}
+
+/* Guest and invitation actions live above scroll containers, in a viewport sheet. */
+.planner-more-button:not(.primary):not(.tile):not(.text-button){display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;border:1px solid var(--border);border-radius:12px;background:#fff;color:var(--plum);font-size:22px;line-height:1;flex:none}
+.planner-more-button .glyph{background:none;width:24px;height:24px}
+dialog.planner-action-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:480px;max-height:min(85vh,600px);overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:22px 22px 0 0;padding:12px 18px max(18px,env(safe-area-inset-bottom));background:#fff;color:#30162b;box-shadow:0 -8px 35px #32152822}
+dialog.planner-action-sheet::backdrop{background:#29142566}
+.planner-sheet-handle{width:36px;height:4px;border-radius:4px;background:#e4d7e0;margin:0 auto 12px}
+.planner-sheet-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.planner-sheet-heading h2{margin:0;overflow-wrap:anywhere;font-size:18px}
+.planner-sheet-items{display:grid;gap:2px;padding-top:8px}
+.planner-sheet-items button.planner-sheet-item:not(.primary):not(.tile):not(.text-button),.planner-sheet-link{display:flex;align-items:center;justify-content:flex-start;min-height:46px;padding:10px 12px;text-align:left;border:0;border-radius:9px;background:#fff;color:#361b30;font-size:14px;font-weight:600;text-decoration:none}
+.planner-sheet-items button.planner-sheet-item.danger{color:#a21b42!important}
+.planner-sheet-items button:active,.planner-sheet-link:active{background:#f5e7f1!important}
+.planner-sheet-items input{font-size:16px;margin-bottom:4px}
+.planner-share-feedback{position:fixed;z-index:1000;max-width:min(90vw,440px);width:max-content;bottom:16px;left:50%;transform:translateX(-50%);padding:11px 16px;background:#30162b;color:#fff;border-radius:12px;box-shadow:0 4px 14px #30162b33;font-size:13px;text-align:center;pointer-events:none;overflow-wrap:anywhere}
+.planner-share-feedback.is-error{background:#861b42}
+.planner-invitation-preview{display:grid;gap:14px;padding:13px;margin:8px 0}
+.planner-preview-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.planner-preview-guest{flex:1;min-width:70px}
+.planner-preview-guest h2{margin:2px 0 0;font-size:18px;overflow-wrap:anywhere}
+.planner-preview-heading .studio-guest-status{white-space:normal;text-align:center;font-size:11px}
+.planner-invitation-preview .studio-public-card{margin:0 auto;width:100%;max-width:360px}
+.planner-preview-share{width:100%;min-height:48px;font-size:14px}
+.planner-preview-back.text-button{min-height:44px;border:0;background:none;font-size:13px}
+@media(min-width:650px){dialog.planner-action-sheet{inset:auto 0 16px;border-radius:20px}}

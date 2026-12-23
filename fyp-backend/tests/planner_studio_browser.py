@@ -228,9 +228,10 @@ def main():
                 assert Path(download.value.path()).read_bytes().startswith(magic)
             assert row["guests"][0]["invite"]==key
             page.get_by_role("button",name="Templates",exact=True).click()
-            page.get_by_role("button",name="Send",exact=True).click()
+            page.locator(".studio-tabs").get_by_role("button",name="Send",exact=True).click()
             if os.environ.get("STUDIO_SCREENSHOT_DIR"):
                 page.screenshot(path=str(Path(os.environ["STUDIO_SCREENSHOT_DIR"])/"send.png"),full_page=True)
+            page.get_by_role("button",name="Invitation tools").click()
             with page.expect_download() as bundle:page.get_by_role("button",name="Download all personalized cards").click()
             import zipfile
             with zipfile.ZipFile(bundle.value.path()) as archive:
@@ -275,8 +276,9 @@ def main():
             expect(page.locator("#status")).to_contain_text("Invitation published")
             assert row["card"]["studio"]["published"]["id"]==uploaded["id"]
             page.get_by_role("button",name="Templates",exact=True).click()
-            page.get_by_role("button",name="Send",exact=True).click()
-            page.evaluate("window.ReactNativeWebView={postMessage:m=>window.testShare=JSON.parse(m)}")
+            page.locator(".studio-tabs").get_by_role("button",name="Send",exact=True).click()
+            page.evaluate("window.ReactNativeWebView={postMessage:m=>{window.testShare=JSON.parse(m);window.plannerInviteShareResult(window.testShare.requestId,'ok');}}")
+            page.get_by_role("button",name="More invitation actions for Sara").click()
             page.get_by_role("button",name="Share image",exact=True).click()
             page.wait_for_function("window.testShare?.type==='file'")
             payload=page.evaluate("window.testShare")

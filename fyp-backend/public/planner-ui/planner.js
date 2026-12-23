@@ -15,7 +15,7 @@
   const shared = Boolean(shareId && linkKey);
   let token = '', plan = null, tab = 'Home', busy = false, guestEdit = null, expenseEdit = null;
   let guestQuery = '', guestGroup = '', guestStatus = '', initialised = false;
-  let guestSelecting = false, guestShareOpen = false;
+  let guestSelecting = false, guestShareOpen = false, invitationQuery = '', previewState = null;
   const guestSelected = new Set();
 
   let sharePanelRole = '', eventOptions = [], creating = false, taskEdit = null, taskFilter = 'All';
@@ -47,6 +47,29 @@
     return node;
   }
   const button = (label, fn, attrs = {}) => el('button', { type:'button', onclick:fn, ...attrs }, label);
+  const menuIcon = (label, fn) => button('⋯',fn,{class:'planner-more-button','aria-label':label,'aria-haspopup':'dialog'});
+  function actionSheet(heading, items, description = '') {
+    document.querySelector('.planner-action-sheet[open]')?.close();
+    const trigger=document.activeElement;
+    const sheet=el('dialog',{class:'planner-action-sheet','aria-label':heading});
+    const close=()=>sheet.close();
+    sheet.append(el('div',{class:'planner-sheet-handle','aria-hidden':'true'}),
+      el('div',{class:'planner-sheet-heading'},el('div',{},el('h2',{},heading),description?el('small',{},description):null),
+        button('×',close,{class:'planner-more-button','aria-label':'Close menu'})),
+      el('div',{class:'planner-sheet-items'},items.filter(Boolean).map(item=>
+        button(item.label,()=>{close();item.run();},{class:'planner-sheet-item'+(item.danger?' danger':'')}))));
+    sheet.addEventListener('click',e=>{if(e.target===sheet)close();});
+    sheet.addEventListener('close',()=>{sheet.remove();if(!document.querySelector('.planner-action-sheet[open]')&&trigger?.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    document.body.append(sheet);sheet.showModal();
+    return sheet;
+  }
+  let toastTimer;
+  function shareFeedback(message, error=false, pending=false) {
+    let toast=document.querySelector('.planner-share-feedback');
+    if(!toast){toast=el('div',{class:'planner-share-feedback',role:'status','aria-live':'polite'});document.body.append(toast);}
+    toast.textContent=message;toast.classList.toggle('is-error',error);
+    clearTimeout(toastTimer);if(!pending)toastTimer=setTimeout(()=>toast.remove(),error?7000:4500);
+  }
   const panel = (...children) => el('div', { class:'panel' }, ...children);
   const toolbar = (...children) => el('div', { class:'toolbar' }, ...children);
   const section = text => el('h2', {}, text);
@@ -193,12 +216,12 @@
     catch (error) { notice(error.message || 'Could not complete the request.', true); }
     finally { busy = false; content.removeAttribute('inert'); }
   }
-  async function request(path, method = 'GET', body, key) {
+  async function request(path, method = 'GET', body, key, signal) {
     const headers = {};
     if (token && !key) headers.Authorization = 'Bearer ' + token;
     if (key) headers['X-Planner-Link'] = key;
     if (body) headers['Content-Type'] = 'application/json';
-    const response = await fetch('/event-planner' + path,{ method, headers, ...(body && { body:JSON.stringify(body) }), cache:'no-store' });
+    const response = await fetch('/event-planner' + path,{ method, headers, ...(body && { body:JSON.stringify(body) }), cache:'no-store', signal });
     let result;
     try { result = await response.json(); } catch { throw new Error('Planner service is unavailable.'); }
     if (!response.ok) { const error=new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.'); error.statusCode=response.status; throw error; }
@@ -206,7 +229,7 @@
   }
   function showPlan(next) {
     if (plan?._id !== next?._id) {
-      guestSelected.clear(); guestSelecting=false; guestShareOpen=false;
+      guestSelected.clear(); guestSelecting=false; guestShareOpen=false; invitationQuery=''; previewState=null;
     }
     plan = next;
     guestEdit = null; expenseEdit = null; taskEdit = null;
@@ -353,6 +376,7 @@
     if(busy)return true;
     const dialog=document.querySelector('dialog[open]');
     if(dialog){dialog.close();return true;}
+    if(previewState){closeInvitationPreview();return true;}
     if(tab==='Invitations'&&content.querySelector('.studio')?.plannerBack?.())return true;
     if(tab==='Guests'){
       const menu=content.querySelector('.guest-row-menu[open],.guest-more[open]');
@@ -508,16 +532,6 @@
     const canSelect=owner&&writable;
     for(const key of guestSelected) if(!plan.guests.some(g=>g.id===key))guestSelected.delete(key);
     const results=el('div',{class:'guest-table-results'});
-    // Row menus must remain above the horizontal scroll viewport, not be clipped by it.
-    function positionRowMenu(details) {
-      const popup=details.querySelector('.guest-menu-items');
-      const trigger=details.querySelector('summary').getBoundingClientRect();
-      const width=Math.min(220,window.innerWidth-24);
-      const height=popup.offsetHeight;
-      const left=Math.max(12,Math.min(trigger.right-width,window.innerWidth-width-12));
-      const top=Math.max(12,Math.min(trigger.bottom+6,window.innerHeight-height-12));
-      Object.assign(popup.style,{left:left+'px',top:top+'px',width:width+'px'});
-    }
     const selection=el('div',{class:'guest-selection'});
     function updateSelection() {
       if(!canSelect || !guestSelecting){selection.replaceChildren();return;}
@@ -551,20 +565,14 @@
           const heading=el('td',{class:'guest-table-name'},
             writable?button(g.name,()=>openGuestEditor(g),{class:'text-button guest-name','aria-label':'Edit '+g.name}):el('strong',{},g.name));
           const actions=el('td',{class:'guest-table-actions'},el('div',{class:'guest-action-buttons'},guestCallControl(g),
-            writable?el('details',{class:'guest-row-menu'},el('summary',{'aria-label':'Actions for '+g.name},'⋯'),
-            el('div',{class:'guest-menu-items'},
-              button('Edit guest',()=>openGuestEditor(g)),
-              button(guestCheckedIn(g)===guestCount(g)?'Undo check-in':'Check in all',()=>action(()=>saveGuests(
-                plan.guests.map(item=>item.id===g.id?{...item,checkedIn:guestCheckedIn(g)===guestCount(g)?0:guestCount(g)}:item)))),
-              owner?button('Preview invitation',()=>action(()=>organizerInvitationPreview(g.id))):null,
-              owner?button('WhatsApp invitation',()=>action(()=>shareGuestInvitation(g.id))):null,
-              button('Remove guest',()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));},{class:'danger'}))):null));
-          const rowMenu=actions.querySelector('.guest-row-menu');
-          rowMenu?.addEventListener('toggle',()=>{
-            if(!rowMenu.open)return;
-            results.querySelectorAll('.guest-row-menu[open]').forEach(item=>{if(item!==rowMenu)item.open=false;});
-            positionRowMenu(rowMenu);
-          });
+            writable?menuIcon('Actions for '+g.name,()=>actionSheet(g.name,[
+              {label:'Edit guest',run:()=>openGuestEditor(g)},
+              {label:guestCheckedIn(g)===guestCount(g)?'Undo check-in':'Check in all',run:()=>action(()=>saveGuests(
+                plan.guests.map(item=>item.id===g.id?{...item,checkedIn:guestCheckedIn(g)===guestCount(g)?0:guestCount(g)}:item)))},
+              owner?{label:'Preview invitation',run:()=>action(()=>organizerInvitationPreview(g.id))}:null,
+              owner?{label:'WhatsApp invitation',run:()=>action(()=>shareGuestInvitation(g.id))}:null,
+              {label:'Remove guest',danger:true,run:()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));}}
+            ],'Guest actions')):null));
           return el('tr',{class:'guest-table-row'},selecting?el('td',{},el('input',{type:'checkbox',checked:guestSelected.has(g.id),'aria-label':'Select '+g.name,
             onchange:event=>{event.target.checked?guestSelected.add(g.id):guestSelected.delete(g.id);updateSelection();}})):null,
             heading,el('td',{class:'guest-table-phone'},g.phone||'—'),el('td',{},g.group||'—'),
@@ -573,7 +581,7 @@
             el('td',{class:'guest-note'},g.notes?.trim()?g.notes:'—'),actions);
         })));
       const scroll=el('div',{class:'guest-table-scroll',tabindex:0,role:'region','aria-label':'Scrollable guest table',
-        onscroll:()=>results.querySelectorAll('.guest-row-menu[open]').forEach(item=>positionRowMenu(item))},table);
+        },table);
       results.replaceChildren(...(entries.length?[el('p',{class:'guest-scroll-hint'},'Scroll horizontally to see all columns →'),scroll]:[el('div',{class:'guest-empty'},section(plan.guests.length?'No matching guests':'Your guest list is empty'),
         info(plan.guests.length?'Try a different search or filter.':writable?'Add your first guest to start planning.':'No guests have been added yet.'))]));
       if(canSelect&&guestSelecting&&entries.length)results.prepend(button('Select visible guests',()=>{
@@ -770,137 +778,205 @@
       el('div',{class:'card-details'},copy.text.map(line=>el('p',{},line))),
     );
   }
+  async function invitationRequest(path, method='GET', body) {
+    const controller=new AbortController();
+    let timer;
+    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{
+      reject(new Error('The invitation service is taking too long. Please try again.'));
+      controller.abort();
+    },20000);});
+    try{return await Promise.race([request(path,method,body,undefined,controller.signal),deadline]);}
+    finally{clearTimeout(timer);}
+  }
   async function ensureGuestInvite(id) {
     if(shared||inviteKey||!plan)throw new Error('Only the organizer can share guest invitations.');
     const planId=plan._id;
-    // Resolve the exact selected guest from the current server version of this event.
-    const latest=await request('/owned/'+planId);
-    if(plan?._id!==planId)throw new Error('The selected event changed. Please try again.');
-    plan=latest;
+    plan=await invitationRequest('/owned/'+planId);
+    if(plan._id!==planId)throw new Error('The selected event changed. Please try again.');
     const guest=plan.guests.find(g=>g.id===id);
     if(!guest)throw new Error('Guest not found.');
-    const linked=guest.invite?guest:(await generateInvites([id])).guests.find(g=>g.id===id);
+    if(!guest.invite){
+      // Do not re-render the current screen while a share or preview is in progress.
+      plan=await invitationRequest('/owned/'+planId+'/invitations','POST',{guestIds:[id],revision:plan.revision});
+    }
+    const linked=plan.guests.find(g=>g.id===id);
     if(!linked||!validKey(linked.invite))throw new Error('Could not prepare this guest invitation.');
     return linked;
   }
   const guestInviteLabel=(event,guestName)=>event.name+' · '+guestName;
-  async function shareGuestInvitation(guestId,whatsapp=true) {
+  function whatsappAddress(text){return 'https://wa.me/?text='+encodeURIComponent(text);}
+  const shareWaiters=new Map();
+  window.plannerInviteShareResult=(requestId,result)=>{
+    const finish=shareWaiters.get(requestId);if(finish)finish(result);
+  };
+  function nativeInviteAction(message) {
+    return new Promise((resolve,reject)=>{
+      const requestId=id();
+      const timer=setTimeout(()=>finish('failed'),message.type==='whatsapp'||message.type==='copy-invitation'?12000:60000);
+      function finish(result){
+        clearTimeout(timer);shareWaiters.delete(requestId);
+        if(result==='ok'||result==='cancelled')resolve(result);
+        else reject(new Error('The sharing action could not be opened.'));
+      }
+      shareWaiters.set(requestId,finish);
+      try{send({...message,requestId});}catch{finish('failed');}
+    });
+  }
+  function linkFallback(label,address) {
+    const sheet=actionSheet('Share invitation',[
+      {label:'Copy RSVP link',run:()=>action(()=>copyInvitationLink(label,address))},
+    ],label);
+    const field=el('input',{value:address,readonly:true,'aria-label':'Personalized RSVP link',onclick:e=>e.target.select()});
+    const open=bridge()?button('Open WhatsApp',()=>{sheet.close();void action(async()=>{
+      try{await nativeInviteAction({type:'whatsapp',text:label+'\n'+address});shareFeedback('WhatsApp opened.');}
+      catch{shareFeedback('Could not open WhatsApp. Copy the link instead.',true);linkFallback(label,address);}
+    });},{class:'planner-sheet-item'}):el('a',{class:'planner-sheet-link',href:whatsappAddress(label+'\n'+address),target:'_blank',rel:'noopener noreferrer'},'Open WhatsApp');
+    sheet.querySelector('.planner-sheet-items').prepend(field,open);
+    // A normal user-tapped anchor remains available if a delayed browser popup was blocked.
+  }
+  async function copyInvitationLink(label,address) {
+    try {
+      if(bridge())await nativeInviteAction({type:'copy-invitation',text:address});
+      else if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(address);
+      else throw new Error('Clipboard unavailable');
+      shareFeedback('RSVP link copied.');
+    } catch {
+      shareFeedback('Copy the link manually.',true);
+      const sheet=actionSheet('Copy RSVP link',[],label);
+      const field=el('input',{value:address,readonly:true,'aria-label':'Personalized RSVP link'});
+      sheet.querySelector('.planner-sheet-items').append(field,info('Select and copy this link.'));
+      field.focus();field.select();
+    }
+  }
+  async function shareGuestInvitation(guestId, mode='whatsapp') {
+    shareFeedback('Preparing invitation…',false,true);
+    let guest;
+    try{
+      guest=await ensureGuestInvite(guestId);
+      const label=guestInviteLabel(plan.event,guest.name),address=invitationUrl(guest),text=label+'\n'+address;
+      if(mode==='copy'){await copyInvitationLink(label,address);return;}
+      if(bridge()){
+        shareFeedback(mode==='whatsapp'?'Opening WhatsApp…':'Opening sharing options…',false,true);
+        const result=await nativeInviteAction({type:mode==='whatsapp'?'whatsapp':'share',text});
+        shareFeedback(result==='cancelled'?'Sharing cancelled.':'Sharing options opened.');
+      }else if(mode==='whatsapp'){
+        // Async preparation may consume browser user activation. Always provide a tappable fallback.
+        const opened=window.open(whatsappAddress(text),'_blank','noopener,noreferrer');
+        if(opened){shareFeedback('WhatsApp opened.');}
+        else {shareFeedback('Use the sharing options below.');linkFallback(label,address);}
+      }else if(navigator.share){
+        try{await navigator.share({title:label,url:address});shareFeedback('Sharing options opened.');}catch(error){if(error.name!=='AbortError'){shareFeedback('Use the sharing options below.');linkFallback(label,address);}else shareFeedback('Sharing cancelled.');}
+      }else {shareFeedback('Use the sharing options below.');linkFallback(label,address);}
+    }catch(error){
+      shareFeedback(error.message||'Could not share invitation.',true);
+      if(guest?.invite)linkFallback(guestInviteLabel(plan.event,guest.name),invitationUrl(guest));
+      else throw error;
+    }
+  }
+  async function shareGuestImage(guestId) {
+    shareFeedback('Preparing invitation image…',false,true);
+    try {
     const guest=await ensureGuestInvite(guestId);
-    await shareLink(guestInviteLabel(plan.event,guest.name),invitationUrl(guest),whatsapp);
+    const image=await cardImage(plan.event,plan.card,guest.name,invitationUrl(guest));
+    shareFeedback('Opening image sharing…');
+    if(bridge()){
+      const result=await nativeInviteAction({type:'file',name:'invitation.png',mime:image.type,data:await encoded(image)});
+      shareFeedback(result==='cancelled'?'Sharing cancelled.':'Image sharing options opened.');
+    }else {await download(image,'invitation.png',true);shareFeedback('Image sharing options opened.');}
+    } catch(error){shareFeedback(error.message||'Could not share image.',true);throw error;}
+  }
+  function invitationShareMenu(guest) {
+    actionSheet('Share invitation',[
+      {label:'Send via WhatsApp',run:()=>action(()=>shareGuestInvitation(guest.id))},
+      {label:'More sharing options',run:()=>action(()=>shareGuestInvitation(guest.id,'share'))},
+      {label:'Copy RSVP link',run:()=>action(()=>shareGuestInvitation(guest.id,'copy'))},
+      {label:'Share image',run:()=>action(()=>shareGuestImage(guest.id))},
+    ],guest.name);
+  }
+  function closeInvitationPreview(){
+    if(!previewState)return;
+    const {returnTab,scroll}=previewState;previewState=null;tab=returnTab;render();window.scrollTo(0,scroll);
   }
   async function organizerInvitationPreview(guestId) {
-  if (shared || inviteKey || !plan) return;
-
-  const planId = plan._id, returnTab = tab;
-
-  await load(planId);
-
-  const guest = plan.guests.find(g => g.id === guestId);
-
-  if (!guest) {
-    throw new Error('Guest not found.');
+    if(shared||inviteKey||!plan)return;
+    const planId=plan._id;
+    const previous=previewState;
+    const next=await invitationRequest('/owned/'+planId);
+    if(plan?._id!==planId)throw new Error('The selected event changed. Please try again.');
+    const guest=next.guests.find(g=>g.id===guestId);
+    if(!guest)throw new Error('Guest not found.');
+    plan=next;
+    previewState=previous||{returnTab:tab,scroll:window.scrollY};
+    const stateLabel={Pending:'Awaiting response',Confirmed:'Confirmed',Declined:'Declined'}[guest.status]||'Awaiting response';
+    title.textContent='Invitation Preview';
+    content.replaceChildren(el('section',{class:'panel planner-invitation-preview'},
+      el('div',{class:'planner-preview-heading'},
+        el('div',{class:'planner-preview-guest'},el('small',{},'Invitation for'),el('h2',{},guest.name)),
+        el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase(),role:'status'},stateLabel),
+        button(tileIcon('M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-4l2 3M19 15a8 8 0 0 1-13 4l-2-3'),()=>action(async()=>{
+          await organizerInvitationPreview(guestId);shareFeedback('RSVP refreshed.');
+        }),{class:'planner-more-button','aria-label':'Refresh RSVP'})),
+      cardPreview(plan.event,plan.card,guest.name,guest.invite?invitationUrl(guest):''),
+      button('Share invitation',()=>invitationShareMenu(guest),{class:'primary planner-preview-share'}),
+      button(previewState.returnTab==='Guests'?'Back to guest list':'Back to invitations',closeInvitationPreview,{class:'text-button planner-preview-back'})));
+    if(!previous)window.scrollTo(0,0);
   }
-
-  const event = plan.event;
-  const card = plan.card;
-
-  const statusLabel = {
-    Pending: 'Awaiting response',
-    Confirmed: 'Attending',
-    Declined: 'Unable to attend'
-  }[guest.status] || 'Awaiting response';
-
-  title.textContent = 'Invitation Preview';
-
-  content.replaceChildren(
-    panel(
-      section('Organizer Preview'),
-
-      info('You are viewing this invitation as the organizer.'),
-
-      cardPreview(
-        event,
-        card,
-        guest.name,
-        guest.invite ? invitationUrl(guest) : ''
-      ),
-
-      el('div', {
-        class: 'studio-guest-heading'
-      },
-        el('strong', {}, guest.name),
-
-        el('span', {
-          class: 'studio-guest-status ' +
-            String(guest.status).toLowerCase()
-        }, statusLabel)
-      ),
-
-      info(
-        guest.status === 'Pending'
-          ? 'Waiting for the guest to respond.'
-          : 'The guest has submitted an RSVP response.'
-      ),
-
-      button(
-        'Share invitation',
-        () => action(() => shareGuestInvitation(guestId)),
-        { class: 'primary' }
-      ),
-
-      toolbar(
-        button('Refresh RSVP', () =>
-          action(() => organizerInvitationPreview(guestId))
-        ),
-
-        button('View Guest List', () => {
-          tab = 'Guests';
-          render();
-        })
-      ),
-
-      button(returnTab==='Guests'?'Back to guest list':'Back to invitations', () => {
-        tab = returnTab;
-        render();
-      })
-    )
-  );
-}
+  async function invitationDownload(blob,name){
+    if(!bridge())return download(blob,name);
+    shareFeedback('Opening export…',false,true);
+    try {
+      const result=await nativeInviteAction({type:'file',name,mime:blob.type,data:await encoded(blob)});
+      shareFeedback(result==='cancelled'?'Export cancelled.':'Export sharing options opened.');
+    } catch(error){shareFeedback(error.message||'Could not export invitations.',true);throw error;}
+  }
   function inviteView() {
     const card=plan.card, event=plan.event, planId=plan._id;
-    const invites=plan.guests.filter(g=>g.invite);
     const needsQr=card.studio?.published?.layers.some(l=>l.kind==='qr');
-    async function shareImage(guest) {
-      const updated=needsQr?await ensureGuestInvite(guest.id):guest;
-      await download(await cardImage(event,card,guest.name,updated.invite?invitationUrl(updated):''),'invitation.png',true);
+    const results=el('div',{class:'planner-send-list'});
+    async function allCards(){
+      if(plan.guests.length>100)throw new Error('Bulk image export supports up to 100 guests per event.');
+      if(needsQr&&plan.guests.some(g=>!g.invite))await generateInvites(plan.guests.filter(g=>!g.invite).map(g=>g.id));
+      const cards={};let total=0;
+      for(const [i,guest] of plan.guests.entries()){
+        const png=await cardImage(plan.event,plan.card,guest.name,guest.invite?invitationUrl(guest):'');
+        total+=png.size;if(total>14_500_000)throw new Error('Bulk export is too large; download individual cards.');
+        cards['invitation-'+(i+1)+'.png']=new Uint8Array(await png.arrayBuffer());
+      }
+      await invitationDownload(plannerWorkbook.zip(cards,'application/zip'),'personalized-invitations.zip');
     }
-    const sharing=el('section',{class:'studio-sharing','aria-label':'Personalized invitations'},
-      el('div',{class:'studio-section-title'},section('Personalized invitations'),el('small',{},plan.guests.length+' guests')),
-      info(card.studio?.published?'Share your published invitation with a private RSVP link.':'Publish a Studio design to share it, or continue using your existing invitation.'),
-      plan.guests.length?el('div',{class:'studio-bulk-actions'},
-        button('Generate all links',()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))),
-        button('Download all personalized cards',()=>action(async()=>{
-          if(plan.guests.length>100)throw new Error('Bulk image export supports up to 100 guests per event.');
-          if(needsQr&&plan.guests.some(g=>!g.invite))await generateInvites(plan.guests.filter(g=>!g.invite).map(g=>g.id));
-          const cards={};let total=0;
-          for(const [i,guest] of plan.guests.entries()){
-            const png=await cardImage(event,card,guest.name,guest.invite?invitationUrl(guest):'');
-            total+=png.size;if(total>14_500_000)throw new Error('Bulk export is too large; download individual cards.');
-            cards['invitation-'+(i+1)+'.png']=new Uint8Array(await png.arrayBuffer());
-          }
-          await download(plannerWorkbook.zip(cards,'application/zip'),'personalized-invitations.zip');
-        })),
-        invites.length?button('Export invitation links',()=>action(()=>download(plannerWorkbook.excel([['Name','Invitation link'],...invites.map(g=>[g.name,invitationUrl(g)])]),'invitations.xlsx'))):null):info('Add guests to generate personalized invitations.'),
-      plan.guests.map(guest=>el('article',{class:'studio-guest'},el('div',{class:'studio-guest-heading'},
-        el('span',{class:'studio-guest-avatar','aria-hidden':'true'},String(guest.name||'?').trim().split(/\s+/).map(v=>v[0]).slice(0,2).join('').toUpperCase()),
-        el('strong',{},guest.name),el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase()},guest.status)),
-        el('div',{class:'studio-guest-actions'},
-          button('Preview', () =>
-          action(() => organizerInvitationPreview(guest.id))
-        ),
-          button('WhatsApp invite',()=>action(()=>shareGuestInvitation(guest.id)),{class:'primary','aria-label':'WhatsApp invite for '+guest.name}),
-          button('RSVP link',()=>action(()=>shareGuestInvitation(guest.id,false)),{'aria-label':'RSVP link for '+guest.name}),
-          button('Share image',()=>action(()=>shareImage(guest)))))));
+    function bulkMenu(){
+      actionSheet('Invitation tools',[
+        {label:'Generate all links',run:()=>action(()=>generateInvites(plan.guests.map(g=>g.id)))},
+        {label:'Download all personalized cards',run:()=>action(allCards)},
+        {label:'Export invitation links',run:()=>action(async()=>{
+          const missing=plan.guests.filter(g=>!g.invite);if(missing.length)await generateInvites(missing.map(g=>g.id));
+          await invitationDownload(plannerWorkbook.excel([['Name','Invitation link'],...plan.guests.map(g=>[g.name,invitationUrl(g)])]),'invitations.xlsx');
+        })},
+      ]);
+    }
+    function filterInvitations(){
+      const query=invitationQuery.trim().toLocaleLowerCase();
+      const guests=plan.guests.filter(g=>[g.name,g.phone,g.group].some(v=>String(v||'').toLocaleLowerCase().includes(query)));
+      results.replaceChildren(...(guests.length?guests.map(guest=>el('article',{class:'planner-send-row'},
+        button([el('span',{class:'studio-guest-avatar','aria-hidden':'true'},String(guest.name||'?').trim().split(/\s+/).map(v=>v[0]).slice(0,2).join('').toUpperCase()),
+          el('span',{class:'planner-send-person'},el('strong',{},guest.name),
+          el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase()},guest.status))],
+          ()=>action(()=>organizerInvitationPreview(guest.id)),{class:'planner-send-name','aria-label':'Preview '+guest.name}),
+        button('Send',()=>action(()=>shareGuestInvitation(guest.id)),{class:'planner-send-whatsapp','aria-label':'WhatsApp invite for '+guest.name}),
+        menuIcon('More invitation actions for '+guest.name,()=>actionSheet(guest.name,[
+          {label:'Preview invitation',run:()=>action(()=>organizerInvitationPreview(guest.id))},
+          {label:'Copy RSVP link',run:()=>action(()=>shareGuestInvitation(guest.id,'copy'))},
+          {label:'Share image',run:()=>action(()=>shareGuestImage(guest.id))},
+          {label:'More sharing options',run:()=>action(()=>shareGuestInvitation(guest.id,'share'))},
+        ],'Invitation actions')))):[info(plan.guests.length?'No matching guests.':'Add guests to send invitations.')]));
+    }
+    filterInvitations();
+    const sharing=el('section',{class:'studio-sharing planner-send-view','aria-label':'Personalized invitations'},
+      el('div',{class:'planner-send-heading'},el('div',{},section('Send invitations'),el('small',{},plan.guests.length+' guests · Personalized RSVP links')),
+        plan.guests.length?menuIcon('Invitation tools',bulkMenu):null),
+      plan.guests.length?input('invitation-search','Search guests',{type:'search',value:invitationQuery,placeholder:'Name, phone or group',oninput:e=>{invitationQuery=e.target.value;filterInvitations();}}):null,
+      !card.studio?.published?info('Using your existing invitation. Publish a Studio design to update it.'):null,
+      results);
     const studio=plannerStudioEditor.mount({
       event,card,guests:plan.guests,planId,latest:()=>plan,run:action,
       save:(value,message)=>save({card:{...plan.card,studio:value}},message),
@@ -910,8 +986,8 @@
       el('details',{class:'panel studio-event-details'},el('summary',{},'Event details'),eventDetailsForm()));
   }
   async function generateInvites(guestIds) {
-    plan=await request('/owned/'+plan._id+'/invitations','POST',{guestIds,revision:plan.revision});
-    render();notice('Invitation links are ready.');
+    plan=await invitationRequest('/owned/'+plan._id+'/invitations','POST',{guestIds,revision:plan.revision});
+    render();notice('Invitation links are ready.');shareFeedback('Invitation links are ready.');
     return plan;
   }
   function checklistView() {
