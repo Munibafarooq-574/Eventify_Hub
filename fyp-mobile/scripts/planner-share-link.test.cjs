@@ -40,3 +40,31 @@ test('WhatsApp opens its native scheme and falls back to HTTPS if unavailable',a
   assert.deepEqual(calls,['whatsapp://send?text='+encodeURIComponent(text),'https://wa.me/?text='+encodeURIComponent(text)]);
   await assert.rejects(api.openPlannerWhatsApp(text,async()=>{throw Error('No handler')}));
 });
+
+test('invitation validation works even when native URL parsing is unavailable',()=>{
+  const native={};
+  vm.runInNewContext(result.outputText,{exports:native,URL:class {constructor(){throw Error('URL unavailable')}},URLSearchParams:class {constructor(){throw Error('URLSearchParams unavailable')}}});
+  assert.equal(native.isPlannerInvitationShareText('Invitation\n'+origin+'/p/i#'+key,origin),true);
+  assert.equal(native.isPlannerInvitationLink(origin+'/public/planner-ui/index.html#invite='+key,origin),true);
+  for(const addr of [origin+'/p/i#'+key+'\n',origin+'/p/i#'+key+'?other=1',origin+'/p/i#'+key+'%00',
+    origin+'.evil.invalid/p/i#'+key,origin+'/p/i?x=1#'+key,'https://example.invalid@evil.invalid/p/i#'+key]){
+    assert.equal(native.isPlannerInvitationLink(addr,origin),false);
+  }
+});
+test('selected guest phone is included in both WhatsApp routes',async()=>{
+  const text='Birthday · Guest\n'+origin+'/p/i#'+key;
+  for(const phone of ['+923005551235','+14155550123']){
+    const calls=[];
+    await api.openPlannerWhatsApp(text,async url=>{calls.push(url);if(calls.length===1)throw Error('No native app')},phone);
+    const digits=phone.slice(1);
+    assert.deepEqual(calls,[
+      'whatsapp://send?phone='+digits+'&text='+encodeURIComponent(text),
+      'https://wa.me/'+digits+'?text='+encodeURIComponent(text)
+    ]);
+  }
+  for(const phone of ['+923005551235&text=wrong','+923005551235\n','03005551235','+447700900123',null]){
+    let opened=false;
+    await assert.rejects(api.openPlannerWhatsApp(text,async()=>{opened=true},phone),/Invalid guest contact/);
+    assert.equal(opened,false);
+  }
+});

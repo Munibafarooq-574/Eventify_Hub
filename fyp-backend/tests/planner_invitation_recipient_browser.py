@@ -53,6 +53,7 @@ def main():
             page.get_by_role('dialog',name='Mama').get_by_role('button',name='WhatsApp invitation').click()
             page.wait_for_function("window.capturedShare")
             first = parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0]
+            assert urlparse(page.evaluate("window.capturedShare")).path=='/923005551235'
             assert first == 'Birthday party · Mama\n'+origin+'/p/i#'+mama_key, first
             page.wait_for_function("!document.querySelector('#content').hasAttribute('inert')")
             page.evaluate("window.plannerBack(false)")
@@ -63,10 +64,12 @@ def main():
             page.wait_for_function("window.capturedShare")
             second = parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0]
             assert first == second
+            assert urlparse(page.evaluate("window.capturedShare")).path=='/923005551235'
             page.wait_for_function("!document.querySelector('#content').hasAttribute('inert')")
             page.evaluate("window.capturedShare=''")
             page.get_by_role('button',name='WhatsApp invite for Ali').click()
             page.wait_for_function("window.capturedShare")
+            assert urlparse(page.evaluate("window.capturedShare")).path=='/923005551234'
             assert parse_qs(urlparse(page.evaluate("window.capturedShare")).query)['text'][0] == 'Birthday party · Ali\n'+origin+'/p/i#'+ali_key
             page.wait_for_function("!document.querySelector('#content').hasAttribute('inert')")
             page.get_by_role('button',name='Preview Mama',exact=True).click()
@@ -79,11 +82,15 @@ def main():
             }}""")
             page.get_by_role('button',name='Send via WhatsApp').click()
             expect(page.get_by_label('Personalized RSVP link')).to_have_value(origin+'/p/i#'+mama_key)
-            page.get_by_role('button',name='Close menu').click()
+            assert page.evaluate('window.testShare.phone')=='+923005551235'
             page.evaluate("""window.ReactNativeWebView={postMessage:m=>{
                 window.testShare=JSON.parse(m);
                 window.plannerInviteShareResult(window.testShare.requestId,'ok');
             }}""")
+            page.get_by_role('button',name='More sharing options').click()
+            expect(page.locator('.planner-share-feedback')).to_have_text('Sharing options opened.')
+            assert page.evaluate('window.testShare.type')=='share'
+            assert page.evaluate('window.testShare.text')==first
             page.get_by_role('button',name='Share invitation',exact=True).click()
             page.get_by_role('button',name='Copy RSVP link',exact=True).click()
             expect(page.locator('.planner-share-feedback')).to_have_text('RSVP link copied.')

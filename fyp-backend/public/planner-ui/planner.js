@@ -804,7 +804,7 @@
     return linked;
   }
   const guestInviteLabel=(event,guestName)=>event.name+' · '+guestName;
-  function whatsappAddress(text){return 'https://wa.me/?text='+encodeURIComponent(text);}
+  function whatsappAddress(text,phone){return 'https://wa.me/'+(phone?phone.slice(1):'')+'?text='+encodeURIComponent(text);}
   const shareWaiters=new Map();
   window.plannerInviteShareResult=(requestId,result)=>{
     const finish=shareWaiters.get(requestId);if(finish)finish(result);
@@ -812,27 +812,42 @@
   function nativeInviteAction(message) {
     return new Promise((resolve,reject)=>{
       const requestId=id();
-      const timer=setTimeout(()=>finish('failed'),message.type==='whatsapp'||message.type==='copy-invitation'?12000:60000);
+      const timer=setTimeout(()=>finish('timeout'),message.type==='whatsapp'||message.type==='copy-invitation'?12000:60000);
       function finish(result){
         clearTimeout(timer);shareWaiters.delete(requestId);
         if(result==='ok'||result==='cancelled')resolve(result);
-        else reject(new Error('The sharing action could not be opened.'));
+        else reject(new Error(result==='timeout'?'App did not respond. Update or restart WEncia, or copy the link.':result==='invalid'?'App could not verify this invitation link. Refresh Planner and try again.':'The sharing action could not be opened.'));
       }
       shareWaiters.set(requestId,finish);
       try{send({...message,requestId});}catch{finish('failed');}
     });
   }
-  function linkFallback(label,address) {
-    const sheet=actionSheet('Share invitation',[
+  function linkFallback(label,address,phone,reason) {
+    const text=label+'\n'+address;
+    const items=[
       {label:'Copy RSVP link',run:()=>action(()=>copyInvitationLink(label,address))},
-    ],label);
+    ];
+    if(bridge()||navigator.share)items.unshift({label:'More sharing options',run:()=>action(async()=>{
+      try{
+        if(bridge()){
+          const result=await nativeInviteAction({type:'share',text});
+          shareFeedback(result==='cancelled'?'Sharing cancelled.':'Sharing options opened.');
+        }else await navigator.share({title:label,url:address});
+      }catch(error){
+        if(error.name!=='AbortError'){
+          shareFeedback('Could not open sharing options. Copy the link instead.',true);
+          linkFallback(label,address,phone);
+        }
+      }
+    })});
+    const sheet=actionSheet('Share invitation',items,label);
     const field=el('input',{value:address,readonly:true,'aria-label':'Personalized RSVP link',onclick:e=>e.target.select()});
-    const open=bridge()?button('Open WhatsApp',()=>{sheet.close();void action(async()=>{
-      try{await nativeInviteAction({type:'whatsapp',text:label+'\n'+address});shareFeedback('WhatsApp opened.');}
-      catch{shareFeedback('Could not open WhatsApp. Copy the link instead.',true);linkFallback(label,address);}
-    });},{class:'planner-sheet-item'}):el('a',{class:'planner-sheet-link',href:whatsappAddress(label+'\n'+address),target:'_blank',rel:'noopener noreferrer'},'Open WhatsApp');
+    const open=bridge()?button('Retry WhatsApp',()=>{sheet.close();void action(async()=>{
+      try{await nativeInviteAction({type:'whatsapp',text,...(phone?{phone}:{})});shareFeedback('WhatsApp link opened.');}
+      catch(error){shareFeedback(error.message||'Could not open WhatsApp.',true);linkFallback(label,address,phone,error.message);}
+    });},{class:'planner-sheet-item'}):el('a',{class:'planner-sheet-link',href:whatsappAddress(text,phone),target:'_blank',rel:'noopener noreferrer'},'Open WhatsApp');
     sheet.querySelector('.planner-sheet-items').prepend(field,open);
-    // A normal user-tapped anchor remains available if a delayed browser popup was blocked.
+    if(reason)sheet.querySelector('.planner-sheet-items').prepend(info(reason));
   }
   async function copyInvitationLink(label,address) {
     try {
@@ -853,23 +868,23 @@
     let guest;
     try{
       guest=await ensureGuestInvite(guestId);
-      const label=guestInviteLabel(plan.event,guest.name),address=invitationUrl(guest),text=label+'\n'+address;
+      const label=guestInviteLabel(plan.event,guest.name),address=invitationUrl(guest),text=label+'\n'+address,phone=guestDialNumber(guest.phone);
       if(mode==='copy'){await copyInvitationLink(label,address);return;}
       if(bridge()){
         shareFeedback(mode==='whatsapp'?'Opening WhatsApp…':'Opening sharing options…',false,true);
-        const result=await nativeInviteAction({type:mode==='whatsapp'?'whatsapp':'share',text});
-        shareFeedback(result==='cancelled'?'Sharing cancelled.':'Sharing options opened.');
+        const result=await nativeInviteAction({type:mode==='whatsapp'?'whatsapp':'share',text,...(mode==='whatsapp'&&phone?{phone}:{})});
+        shareFeedback(result==='cancelled'?'Sharing cancelled.':mode==='whatsapp'?'WhatsApp link opened.':'Sharing options opened.');
       }else if(mode==='whatsapp'){
         // Async preparation may consume browser user activation. Always provide a tappable fallback.
-        const opened=window.open(whatsappAddress(text),'_blank','noopener,noreferrer');
+        const opened=window.open(whatsappAddress(text,phone),'_blank','noopener,noreferrer');
         if(opened){shareFeedback('WhatsApp opened.');}
-        else {shareFeedback('Use the sharing options below.');linkFallback(label,address);}
+        else {shareFeedback('Use the sharing options below.');linkFallback(label,address,phone);}
       }else if(navigator.share){
-        try{await navigator.share({title:label,url:address});shareFeedback('Sharing options opened.');}catch(error){if(error.name!=='AbortError'){shareFeedback('Use the sharing options below.');linkFallback(label,address);}else shareFeedback('Sharing cancelled.');}
-      }else {shareFeedback('Use the sharing options below.');linkFallback(label,address);}
+        try{await navigator.share({title:label,url:address});shareFeedback('Sharing options opened.');}catch(error){if(error.name!=='AbortError'){shareFeedback('Use the sharing options below.');linkFallback(label,address,phone);}else shareFeedback('Sharing cancelled.');}
+      }else {shareFeedback('Use the sharing options below.');linkFallback(label,address,phone);}
     }catch(error){
       shareFeedback(error.message||'Could not share invitation.',true);
-      if(guest?.invite)linkFallback(guestInviteLabel(plan.event,guest.name),invitationUrl(guest));
+      if(guest?.invite)linkFallback(guestInviteLabel(plan.event,guest.name),invitationUrl(guest),guestDialNumber(guest.phone),error.message);
       else throw error;
     }
   }
