@@ -55,7 +55,7 @@
       const undo=root.querySelector('[data-studio-undo]');if(undo)undo.disabled=false;
       const redo=root.querySelector('[data-studio-redo]');if(redo)redo.disabled=true;preview();
     }}
-    function open(design){s.design=R.clone(design);s.mode='editor';s.canvasZoom=1;s.canvasScroll={left:0,top:0};s.tool=design.aspect&&design.background.kind==='image'?'Background':'Text';s.past=[];s.future=[];s.selected=null;s.toolsCollapsed=true;s.propertyTab=null;s.dirty=!current().designs.some(d=>d.id===design.id);draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
+    function open(design){const repaired=R.normalizeGuestDesign(design);s.design=R.clone(repaired);s.mode='editor';s.canvasZoom=1;s.canvasScroll={left:0,top:0};s.tool=design.aspect&&design.background.kind==='image'?'Background':'Text';s.past=[];s.future=[];s.selected=null;s.toolsCollapsed=true;s.propertyTab=null;s.dirty=repaired!==design||!current().designs.some(d=>d.id===design.id);draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
     function add(l){if(l.kind==='text'&&l.binding==='guest'){const existing=s.design.layers.find(item=>item.kind==='text'&&item.binding==='guest');if(existing){s.selected=existing.id;s.toolsCollapsed=false;s.tool='Selected';draw();return;}}if(s.design.layers.length>=30){api.run(()=>{throw Error('A design supports up to 30 layers.');});return;}change(d=>{d.layers.push(l);s.selected=l.id;s.toolsCollapsed=false;s.tool='Selected';});}
     function setLayer(values,refresh=true){if(layer())change(d=>{const selected=layer();if(values.binding==='guest')d.layers=d.layers.filter(item=>item===selected||item.kind!=='text'||item.binding!=='guest');Object.assign(selected,values);},refresh);}
     function preview(){
@@ -333,7 +333,7 @@
       replace(root,n('div',{class:'studio-heading'},n('h2',{},'Invitation Studio')),tabs,body);
     }
     async function persist(publish){
-      const design=R.clone(s.design),previous=current();
+      const design=R.clone(R.normalizeGuestDesign(s.design)),previous=current();
       design.name=design.name.trim();if(!design.name)throw Error('Enter a design name.');
       const designs=previous.designs.filter(d=>d.id!==design.id);designs.push(design);
       if(designs.length>8)throw Error('Save up to eight designs per event. Delete an unused draft first.');

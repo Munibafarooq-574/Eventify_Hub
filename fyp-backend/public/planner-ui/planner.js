@@ -1170,16 +1170,18 @@
       await publicInvite();
     });
     const statusLabel=accepted?'Attending':locked?'Unable to attend':'Awaiting response';
-    const organizerResponse=()=>el('section',{class:'public-rsvp organizer-response'},
-      tileIcon('M3 5h18v14H3zM3 6l9 7 9-7'),
-      section('Organizer preview'),
-      info('Invitation for '+current.guest),
-      el('div',{class:'studio-guest-heading'},el('strong',{},'Guest RSVP'),
+    const organizerResponse=()=>el('section',{class:'public-rsvp organizer-response','aria-label':'Organizer preview'},
+      el('div',{class:'organizer-preview-header'},
+        section('Organizer preview'),
+        button(tileIcon('M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-4l2 3M19 15a8 8 0 0 1-13 4l-2-3'),()=>action(async()=>{
+          await publicInvite();shareFeedback('RSVP refreshed.');
+        }),{class:'organizer-refresh','aria-label':'Refresh RSVP',title:'Refresh RSVP'})),
+      el('div',{class:'organizer-preview-guest'},
+        el('div',{},el('small',{},'Guest'),el('strong',{},current.guest)),
         el('span',{class:'studio-guest-status '+current.status.toLowerCase(),role:'status'},statusLabel)),
       info(locked?'Your guest has responded.':'Waiting for the guest to respond.'),
-      button('Refresh RSVP',()=>action(()=>publicInvite()),{class:'primary'}),
-      button('Share invitation',()=>action(()=>shareLink(guestInviteLabel(current.event,current.guest),invitationUrl({invite:inviteKey}),true))),
-      button('Sign out of organizer view',()=>action(async()=>{await organizerSession(false);await publicInvite();})));
+      button('Share invitation',()=>action(()=>shareLink(guestInviteLabel(current.event,current.guest),invitationUrl({invite:inviteKey}),true)),{class:'primary'}),
+      button('Sign out of organizer view',()=>action(async()=>{await organizerSession(false);await publicInvite();}),{class:'organizer-signout'}));
     const response=current.organizer?organizerResponse():locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
       tileIcon(accepted?'M5 12l4 4L19 6':'M6 6l12 12M18 6L6 18'),
       el('h2',{},accepted?(ur?'دعوت قبول کر لی گئی':'Invitation accepted!'):(ur?'دعوت سے معذرت':'Invitation declined')),
@@ -1194,8 +1196,8 @@
         info(ur?'آپ صرف ایک بار جواب دے سکتے ہیں۔':'You can respond only once.'));
     content.replaceChildren(el('div',{},cardPreview(current.event,current.card,current.guest,location.href),
       current.event.venue?el('a',{class:'studio-venue-link',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(current.event.venue),target:'_blank',rel:'noopener noreferrer'},'View venue on map'):null,
-      el('div',{class:'organizer-entry'},info((ur?'دعوت برائے: ':'Invitation for: ')+current.guest),
-        current.organizer?null:button('Event organizer? Sign in',()=>organizerSignIn())),
+      current.organizer?null:el('div',{class:'organizer-entry'},info((ur?'دعوت برائے: ':'Invitation for: ')+current.guest),
+        button('Event organizer? Sign in',()=>organizerSignIn())),
       response));
   }
 

@@ -229,3 +229,17 @@ dialog.planner-action-sheet::backdrop{background:#29142566}
 .planner-preview-share{width:100%;min-height:48px;font-size:14px}
 .planner-preview-back.text-button{min-height:44px;border:0;background:none;font-size:13px}
 @media(min-width:650px){dialog.planner-action-sheet{inset:auto 0 16px;border-radius:20px}}
+
+
+/* Compact public organizer view. Guest response cards keep their existing layout. */
+.organizer-response{padding:16px;gap:14px;text-align:left}
+.organizer-preview-header,.organizer-preview-guest{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.organizer-response .organizer-preview-header h2{font-size:1.1rem;overflow-wrap:anywhere}
+.organizer-response button.organizer-refresh{width:44px;min-width:44px;min-height:44px;display:grid;place-items:center;padding:0;background:transparent;border:1px solid var(--border);border-radius:12px;color:var(--plum)}
+.organizer-refresh .glyph{width:22px;height:22px;background:none}
+.organizer-refresh .glyph svg{width:22px;height:22px}
+.organizer-preview-guest>div{display:grid;gap:3px;min-width:0}
+.organizer-preview-guest strong{overflow-wrap:anywhere}
+.organizer-preview-guest .studio-guest-status{max-width:48%;text-align:center;flex-shrink:0}
+.organizer-response>.muted{border-top:1px solid var(--border);padding-top:12px;font-size:.9rem}
+.organizer-response button.organizer-signout{min-height:44px;background:none;border:0;color:var(--plum);font-size:.85rem;text-decoration:underline}

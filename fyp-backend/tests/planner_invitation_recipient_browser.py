@@ -19,6 +19,12 @@ def main():
         dict(id='guest-mama', name='Mama', phone='03005551235', group='Family', status='Pending', notes=''),
     ]
     generated = []
+    organizer = False
+    def auth(route):
+        nonlocal organizer
+        assert route.request.method == 'POST'
+        organizer = route.request.url.endswith('session')
+        return route.fulfill(json={'ok':True})
     def api(route):
         req = route.request
         path = req.url.split('/event-planner',1)[1]
@@ -34,7 +40,7 @@ def main():
             return route.fulfill(json=plan)
         if path == '/invitation':
             guest = next(g for g in plan['guests'] if g.get('invite') == req.headers.get('x-planner-link'))
-            return route.fulfill(json={'guest':guest['name'],'status':guest['status'],'event':plan['event'],'card':plan['card']})
+            return route.fulfill(json={'guest':guest['name'],'status':guest['status'],'event':plan['event'],'card':plan['card'],'organizer':organizer})
         return route.fulfill(status=404,json={'message':'Unexpected path'})
     try:
         with sync_playwright() as p:
@@ -44,6 +50,7 @@ def main():
             page.on('pageerror',lambda e: errors.append(str(e)))
             page.add_init_script("window.open=url=>{window.capturedShare=url;return {};}")
             page.route('**/event-planner**',api)
+            page.route('**/auth/planner-organizer-*',auth)
             page.goto(origin+'/public/planner-ui/index.html')
             page.evaluate("window.startWenciaPlanner('fixture-session')")
             page.locator('.tile').filter(has_text='Guest List').click()
@@ -111,6 +118,20 @@ def main():
             }""")
             page.goto(origin+'/p/i#'+mama_key)
             expect(page.get_by_text('Invitation for: Mama')).to_be_visible()
+            expect(page.get_by_role('button',name='Accept invitation')).to_be_visible()
+            page.get_by_role('button',name='Event organizer? Sign in').click()
+            page.get_by_label('WEncia email').fill('organizer@example.test')
+            page.get_by_label('Password',exact=True).fill('fixture-password')
+            page.get_by_role('button',name='Sign in',exact=True).click()
+            panel = page.get_by_role('region',name='Organizer preview')
+            expect(panel).to_be_visible()
+            expect(panel.get_by_text('Mama',exact=True)).to_be_visible()
+            expect(panel.get_by_text('Awaiting response')).to_be_visible()
+            expect(page.get_by_role('button',name='Accept invitation')).to_have_count(0)
+            expect(page.get_by_role('button',name='Decline invitation')).to_have_count(0)
+            panel.get_by_role('button',name='Refresh RSVP').click()
+            expect(page.locator('.planner-share-feedback')).to_have_text('RSVP refreshed.')
+            panel.get_by_role('button',name='Sign out of organizer view').click()
             expect(page.get_by_role('button',name='Accept invitation')).to_be_visible()
             page.goto(origin+'/p/i#'+ali_key)
             expect(page.get_by_text('Invitation for: Ali')).to_be_visible()

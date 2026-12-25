@@ -124,6 +124,33 @@
     const m=/^(\d{1,2}):(\d{2})$/.exec(event.time||'');
     return m ? (Number(m[1])%12||12)+':'+m[2]+' '+(Number(m[1])>=12?'PM':'AM') : event.time||'';
   };
+  // Earlier editor versions let a manually styled "For Ali" layer coexist
+  // with the default dynamic guest slot. Recover only a clear legacy duplicate:
+  // one standalone, name-like label added below the dynamic slot. Never infer
+  // guest names from arbitrary messages, uploaded photos or unrelated headings.
+  function normalizeGuestDesign(design) {
+    const bound=design.layers.filter(l=>l.kind==='text'&&l.binding==='guest');
+    if(!bound.length)return design;
+    const last=bound[bound.length-1];
+    let primary=last;
+    if(bound.length===1){
+      const idx=design.layers.indexOf(last);
+      const candidates=design.layers.filter((l,i)=>{
+        if(i<=idx||l.kind!=='text'||l.binding!=='custom'||l.y<.55||l.y<last.y+.03||typeof l.text!=='string')return false;
+        const value=l.text.trim();
+        // Avoid common instructions and headings, even if title-cased.
+        if(/^For (?:More|Details|Information|RSVP|Everyone|Guests|All|Your|Our|The)\b/i.test(value))return false;
+        return /^[Ff]or \p{Lu}[\p{L}\p{M}'’.-]*(?: +\p{Lu}[\p{L}\p{M}'’.-]*){0,3}$/u.test(value);
+      });
+      if(candidates.length===1)primary=candidates[0];
+    }
+    if(bound.length===1&&primary===last)return design;
+    return {...design,layers:design.layers.flatMap(l=>{
+      if(l===primary)return [{...l,binding:'guest',text:''}];
+      if(l.kind==='text'&&l.binding==='guest')return [];
+      return [l];
+    })};
+  }
   function layerText(layer,design,event,guest) {
     const ur=design.language==='ur', both=design.language==='both';
     const pair=(en,urdu)=>ur?urdu:both?en+'\n'+urdu:en;
@@ -442,6 +469,7 @@
   }
   async function render(canvas,design,event,guest='',url='',opts={}){
     await readyFonts();
+    if(!opts.editing)design=normalizeGuestDesign(design);
     const [w,h]=ratioSize(design), scale=opts.scale||1;
     canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
     const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
@@ -496,5 +524,5 @@
     push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
     return new Blob(parts,{type:'application/pdf'});
   }
-  window.plannerStudioRenderer={clone,id,templates,backgrounds,ratioSize,makeDesign,makeUploadedDesign,textLayer,elementLayer,photoLayer,qrLayer,layerText,render,readImage,imageBlob,pdfBlob};
+  window.plannerStudioRenderer={clone,id,templates,backgrounds,ratioSize,makeDesign,makeUploadedDesign,textLayer,elementLayer,photoLayer,qrLayer,layerText,normalizeGuestDesign,render,readImage,imageBlob,pdfBlob};
 })();
