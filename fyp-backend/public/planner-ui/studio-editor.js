@@ -85,12 +85,12 @@
     }
     function savedTile(d,saved){
       return n('article',{class:'studio-tile'},btn(thumb(d),()=>open(d),{'aria-label':'Edit '+d.name,class:'studio-preview-button'}),
-        n('div',{class:'studio-tile-info'},n('strong',{},d.name),n('small',{class:saved.published?.id===d.id?'studio-published':''},saved.published?.id===d.id?'Published':'Draft')),
+        n('div',{class:'studio-tile-info'},n('strong',{},d.name),n('small',{class:saved.published?.id===d.id?'studio-published':''},saved.published?.id===d.id?'Event default':'Saved design')),
         n('div',{class:'studio-tile-actions studio-icon-actions'},
           btn(savedActionIcon('edit'),()=>open(d),{'aria-label':'Edit '+d.name,title:'Edit'}),
           btn(savedActionIcon('copy'),()=>duplicate(d),{'aria-label':'Duplicate '+d.name,title:'Duplicate'}),
           btn(savedActionIcon('delete'),()=>api.run(async()=>{const fresh=current(),published=fresh.published?.id===d.id;
-            if(!confirm(published?'Delete published design? Existing invitation links will show the basic event invitation instead.':'Delete this draft?'))return;
+            if(!confirm(published?'Delete published design? Existing guest links will retain their assigned cards. New links will use the basic invitation unless another design is selected.':'Delete this draft?'))return;
             const next={...fresh,designs:fresh.designs.filter(item=>item.id!==d.id)};
             if(published)delete next.published;
             await api.save(next,'Design deleted.');
@@ -326,7 +326,7 @@
       if(active==='send')body=api.sharing;
       else if(active==='saved')body=n('div',{class:'studio-view'},n('h3',{},'My designs'),saved.designs.length?n('div',{class:'studio-gallery studio-saved-grid'},saved.designs.map(d=>savedTile(d,saved))):n('div',{class:'studio-empty'},n('p',{},'No saved designs yet.'),btn('Explore templates',()=>{s.view='templates';draw();},{class:'primary'}),btn('Edit existing invitation',()=>api.run(editExisting))),actions);
       else body=n('div',{class:'studio-view'},actions,
-        selected?n('div',{class:'studio-recent'},btn(thumb(selected),()=>open(selected),{class:'studio-preview-button','aria-label':'Edit '+selected.name}),n('div',{},n('strong',{},selected.name),n('small',{},saved.published?.id===selected.id?'Published':'Saved draft')),btn('My designs',()=>{s.view='saved';draw();})):null,
+        selected?n('div',{class:'studio-recent'},btn(thumb(selected),()=>open(selected),{class:'studio-preview-button','aria-label':'Edit '+selected.name}),n('div',{},n('strong',{},selected.name),n('small',{},saved.published?.id===selected.id?'Event default':'Saved design')),btn('My designs',()=>{s.view='saved';draw();})):null,
         n('div',{class:'studio-section-title'},n('h3',{},'Explore templates'),n('small',{},R.templates.length+' editable designs')),
         n('div',{class:'studio-filters',role:'group','aria-label':'Template category'},categories.map(c=>btn(c,()=>{s.category=c;s.deckTemplate=null;draw();},{'aria-pressed':String(s.category===c)}))),
         templateDeck());
@@ -344,7 +344,12 @@
     }
     async function exportCard(format,share=false){
       const design=R.clone(s.design),g=guest();
-      const linked=g&&design.layers.some(l=>l.kind==='qr')?await api.ensure(g.id):g;
+      let linked=g;
+      if(g&&design.layers.some(l=>l.kind==='qr')){
+        if(s.dirty||!current().designs.some(d=>d.id===design.id))throw Error('Save the design before exporting an RSVP QR.');
+        if(g.invite&&!confirm('Use this design on the guest’s existing RSVP link? Their response will stay unchanged.'))return;
+        linked=await api.ensure(g.id,design.id);
+      }
       const url=linked?.invite?api.link(linked):'';
       const blob=format==='pdf'?await R.pdfBlob(design,event,g?.name,url):await R.imageBlob(design,event,g?.name,url,format==='jpg'?'image/jpeg':'image/png');
       await api.download(blob,'invitation.'+format,share);
@@ -467,7 +472,7 @@
         n('div',{class:'studio-compact-stage'},workspace,n('small',{},'Tap any text or image to edit')),
         !s.toolsCollapsed?n('div',{class:'studio-compact-panel'},s.tool==='Selected'?properties():n('div',{},n('div',{class:'studio-editor-heading'},n('strong',{},s.tool),btn('×',()=>{s.toolsCollapsed=true;draw();},{'aria-label':'Close tools'})),s.tool==='Download'?group(btn('PNG',()=>api.run(()=>exportCard('png'))),btn('JPG',()=>api.run(()=>exportCard('jpg'))),btn('PDF',()=>api.run(()=>exportCard('pdf'))),btn('Share image',()=>api.run(()=>exportCard('png',true)))):toolsPanel())):null,
         n('div',{class:'studio-iconbar studio-main-tools'},tool('T','Text','Text'),tool('▧','Photo','Photos'),tool('◈','Background','Background'),tool('◇','Elements','Elements'),tool('▤','Layers','Layers')),
-        n('div',{class:'studio-compact-footer'},btn('↓ Download',()=>{s.tool='Download';s.toolsCollapsed=false;draw();}),btn('↗ Share Link',()=>api.run(async()=>{await persist(true);s.mode='gallery';s.view='send';draw();}),{class:'primary'})),
+        n('div',{class:'studio-compact-footer'},btn('↓ Download',()=>{s.tool='Download';s.toolsCollapsed=false;draw();}),btn('↗ Share Link',()=>api.run(async()=>{await persist(true);s.mode='gallery';s.view='send';api.showPublishedSend();}),{class:'primary'})),
         n('details',{class:'studio-extra'},n('summary',{},'Design settings'),input('Design name',d.name,v=>change(d=>d.name=v,false),{maxlength:80}),select('Preview for',[['','General invitation'],...guests.map(g=>[g.id,g.name])],s.guest,v=>{s.guest=v;draw();}),group(tool('↔','Card size','Resize'),tool('◉','Colors','Colors')))));
       preview();
     }

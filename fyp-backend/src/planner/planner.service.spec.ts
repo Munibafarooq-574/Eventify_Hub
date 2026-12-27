@@ -357,3 +357,50 @@ describe('Invitation Studio public privacy', () => {
     expect(model.findOneAndUpdate).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({$set:expect.objectContaining({card:expect.objectContaining({studio,host:'Changed'})})}),expect.anything());
   });
 });
+
+describe('Guest-specific invitation designs',()=>{
+  const a={id:'design-aaa',name:'Ivory',template:'custom',ratio:'portrait',language:'en',background:{kind:'solid',color:'#ffffff',color2:'#ffffff',pattern:'none',image:''},layers:[]};
+  const b={...a,id:'design-bbb',name:'Emerald',background:{...a.background,color:'#114433'}};
+  const baseCard={host:'Ahmed',template:'Birthday',language:'en',font:'serif',color:'#780c60',photo:'',message:''};
+  const card={...baseCard,studio:{version:1,designs:[a,b],published:a}};
+  const second={...guest,id:'guest-2222',name:'Mama',phone:'03009998888',invite:undefined};
+  function stateful(initial:any){
+    let state=initial;
+    const model={
+      findOne:jest.fn(()=>({lean:async()=>state})),
+      findOneAndUpdate:jest.fn((filter:any,update:any)=>({lean:async()=>{
+        if(filter.revision!==state.revision)return null;
+        state={...state,...update.$set,revision:state.revision+1};
+        return state;
+      }})),
+    };
+    return {service:new PlannerService(model as never,{} as never,{} as never),state:()=>state};
+  }
+  it('assigns distinct designs and retains the card after changing or deleting the default',async()=>{
+    const {service,state}=stateful({...plan,card,guests:[{...guest,status:'Confirmed'},second]});
+    await service.invite(owner,plannerId.toString(),{revision:3,guestIds:[guest.id],designId:a.id});
+    await service.invite(owner,plannerId.toString(),{revision:4,guestIds:[second.id],designId:b.id});
+    const secondKey=state().guests[1].invite;
+    await service.save(owner,plannerId.toString(),{revision:5,card:{...baseCard,studio:{version:1,designs:[b],published:b}}});
+    expect((await service.rsvp(invite)).card.studio?.published?.id).toBe(a.id);
+    expect((await service.rsvp(secondKey)).card.studio?.published?.id).toBe(b.id);
+    expect((await service.rsvp(invite)).card.studio?.designs).toEqual([]);
+    expect((await service.rsvp(invite)).status).toBe('Confirmed');
+    expect(await service.shared(plannerId.toString(),viewer)).not.toHaveProperty('invitationDesigns');
+    expect((await service.shared(plannerId.toString(),viewer)).guests[0]).not.toHaveProperty('invitationDesign');
+    await service.invite(owner,plannerId.toString(),{revision:6,guestIds:[guest.id]});
+    expect((await service.rsvp(invite)).card.studio?.published?.id).toBe(a.id);
+    await service.invite(owner,plannerId.toString(),{revision:7,guestIds:[guest.id],designId:b.id});
+    expect(state().guests[0].invite).toBe(invite);
+    expect((await service.rsvp(invite)).status).toBe('Confirmed');
+    expect((await service.rsvp(invite)).card.studio?.published?.id).toBe(b.id);
+    expect(Object.keys(state().invitationDesigns)).toHaveLength(1);
+  });
+  it('freezes existing legacy links on a default change and rejects a non-event design',async()=>{
+    const {service,state}=stateful({...plan,card});
+    await service.save(owner,plannerId.toString(),{revision:3,card:{...card,studio:{...card.studio,published:b}}});
+    expect((await service.rsvp(invite)).card.studio?.published?.id).toBe(a.id);
+    await expect(service.invite(owner,plannerId.toString(),{revision:4,guestIds:[guest.id],designId:'foreign-design'})).rejects.toBeInstanceOf(BadRequestException);
+    expect(state().revision).toBe(4);
+  });
+});

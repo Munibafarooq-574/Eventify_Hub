@@ -2,7 +2,7 @@ import { normalizeMarketplacePhone } from '../common/utils/marketplace-phone';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Cron } from '@nestjs/schedule';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import { NotificationService } from '../notifications/notifications.service';
 import { Order } from '../schemas/order.schema';
@@ -17,7 +17,7 @@ type Category = typeof categories[number];
 type Template = typeof templates[number];
 type User = { id: string; role: string };
 type Guest = { id: string; name: string; phone: string; group: string; status: Status; notes: string;
-  attendees?: number; checkedIn?: number; invite?: string; email?: string /* legacy stored value only */ };
+  attendees?: number; checkedIn?: number; invite?: string; invitationDesign?: string; email?: string /* legacy stored value only */ };
 const MAX_GUEST_PARTY = 1000;
 const normalizedGuestPhone = (phone: string) =>
   normalizeMarketplacePhone(phone, 'PK') ?? normalizeMarketplacePhone(phone, 'US');
@@ -46,7 +46,29 @@ type Planner = {
   event: Event; card: Card; guests: Guest[]; expenses: Expense[];
   budget: number; limits: Partial<Record<Category, number>>; tasks: Task[];
   share: { viewer?: string; editor?: string };
+  invitationDesigns?: Record<string, Card>;
 };
+// Only a single rendered design is kept per snapshot, deduplicated across guests.
+function invitationCard(card: Card, names: string[], designId?: string): Card {
+  const { studio, ...legacy } = card;
+  const design = designId ? studio?.designs.find(item => item.id === designId) : studio?.published;
+  if (designId && !design) throw new BadRequestException('Choose a saved design for this event.');
+  return design ? { ...legacy, photo: '', studio: { version: 1, designs: [], published: personalizeRecipientDesign(design, names) } } : legacy;
+}
+function assignInvitationCard(snapshots: Record<string, Card>, card: Card): string {
+  const key = createHash('sha256').update(JSON.stringify(card)).digest('hex');
+  snapshots[key] = card;
+  return key;
+}
+function retainedInvitationCards(snapshots: Record<string, Card>, guests: Guest[]) {
+  const retained = Object.fromEntries(guests.flatMap(guest =>
+    guest.invite && guest.invitationDesign && snapshots[guest.invitationDesign]
+      ? [[guest.invitationDesign, snapshots[guest.invitationDesign]]] : []));
+  if (Buffer.byteLength(JSON.stringify(retained), 'utf8') > 4_000_000) {
+    throw new BadRequestException('Too many invitation photo versions for this event. Reduce image sizes or remove unused guest invitations.');
+  }
+  return retained;
+}
 type Row = Record<string, unknown>;
 const token = () => randomBytes(24).toString('base64url');
 const text = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) : '';
@@ -216,7 +238,7 @@ export class PlannerService {
       }
       return { id: key, name: required(row.name, 100, 'Guest name'), phone: phone ?? rawPhone,
         group: groupNames.get(groupKey)!, status: oldGuest?.invite && oldGuest.status !== 'Pending' ? oldGuest.status : choice(row.status, statuses), notes: text(row.notes, 500),
-        attendees, checkedIn, ...(oldGuest?.invite && { invite: oldGuest.invite }) };
+        attendees, checkedIn, ...(oldGuest?.invite && { invite: oldGuest.invite, ...(oldGuest.invitationDesign && { invitationDesign: oldGuest.invitationDesign }) }) };
     });
     const seen = new Map<string, Guest[]>();
     for (const guest of next) {
@@ -277,6 +299,16 @@ export class PlannerService {
         color, photo, message: text(card.message, 400),
         ...('studio' in card ? { studio: validateInvitationStudio(card.studio) } : planner.card.studio ? { studio: planner.card.studio } : {}) };
     }
+    // Freeze old, unassigned links before the default card is changed or deleted.
+    if (updates.card || updates.guests) {
+      const snapshots = { ...planner.invitationDesigns };
+      const guests = updates.guests ?? planner.guests;
+      if (updates.card && guests.some(guest => guest.invite && !guest.invitationDesign)) {
+        const key = assignInvitationCard(snapshots, invitationCard(planner.card, planner.guests.map(guest => guest.name)));
+        updates.guests = guests.map(guest => guest.invite && !guest.invitationDesign ? { ...guest, invitationDesign: key } : guest);
+      }
+      if (Object.keys(snapshots).length) updates.invitationDesigns = retainedInvitationCards(snapshots, updates.guests ?? guests);
+    }
     if (!Object.keys(updates).length) throw new BadRequestException('No planner changes supplied');
     return this.update(planner, input.revision, updates);
   }
@@ -305,8 +337,16 @@ export class PlannerService {
     if (!Array.isArray(input.guestIds) || !input.guestIds.length || input.guestIds.length > 1000) throw new BadRequestException('Select guests');
     const keys = new Set(input.guestIds.map(id));
     if ([...keys].some(key => !planner.guests.some(guest => guest.id === key))) throw new NotFoundException('Guest not found');
-    const guests = planner.guests.map(guest => keys.has(guest.id) ? { ...guest, invite: guest.invite ?? token() } : guest);
-    return this.update(planner, input.revision, { guests });
+    const explicit = 'designId' in input;
+    const designId = input.designId === null ? undefined : explicit ? id(input.designId) : undefined;
+    const snapshots = { ...planner.invitationDesigns };
+    const card = invitationCard(planner.card, planner.guests.map(guest => guest.name), designId);
+    const guests = planner.guests.map(guest => {
+      if (!keys.has(guest.id)) return guest;
+      if (!explicit && guest.invite && guest.invitationDesign && snapshots[guest.invitationDesign]) return guest;
+      return { ...guest, invite: guest.invite ?? token(), invitationDesign: assignInvitationCard(snapshots, card) };
+    });
+    return this.update(planner, input.revision, { guests, invitationDesigns: retainedInvitationCards(snapshots, guests) });
   }
 
   async shared(plannerId: string, key: string, body?: unknown) {
@@ -320,7 +360,7 @@ export class PlannerService {
       const input = record(body);
       planner = await this.update(planner, input.revision, { guests: this.guests(input.guests, planner.guests) }, { 'share.editor': key });
     }
-    return { role, revision: planner.revision, name: planner.event.name, guests: planner.guests.map(guestForResponse).map(({ invite, ...guest }) => guest) };
+    return { role, revision: planner.revision, name: planner.event.name, guests: planner.guests.map(guestForResponse).map(({ invite, invitationDesign, ...guest }) => guest) };
   }
 
   async rsvp(key: string, body?: unknown, user?: User) {
@@ -342,9 +382,9 @@ export class PlannerService {
     const guest = planner?.guests.find(row => row.invite === key);
     if (!guest || !planner) throw new NotFoundException('Invitation not found');
     const { name, date, time, venue, currency } = planner.event;
-    const { studio, ...legacyCard } = planner.card;
-    // Guest links never expose unpublished drafts or unrelated photos.
-    const card = studio?.published ? { ...legacyCard, photo: '', studio: { version: 1, designs: [], published: personalizeRecipientDesign(studio.published, planner.guests.map(row => row.name)) } } : legacyCard;
+    // The link resolves its assigned snapshot, not the latest event default.
+    const snapshot = guest.invitationDesign && planner.invitationDesigns?.[guest.invitationDesign];
+    const card = invitationCard(snapshot || planner.card, planner.guests.map(row => row.name));
     return { event: { name, date, time, venue, currency }, card, guest: guest.name, status: guest.status,
       ...(user && String(planner.owner) === user.id ? { organizer: true } : {}) };
   }

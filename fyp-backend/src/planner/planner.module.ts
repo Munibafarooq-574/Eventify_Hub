@@ -19,6 +19,7 @@ const plannerSchema = new Schema({
   budget: { type: Number, default: 0 },
   tasks: { type: [Schema.Types.Mixed], default: [] },
   card: { type: Schema.Types.Mixed, required: true },
+  invitationDesigns: { type: Schema.Types.Mixed, default: {} },
   share: { type: Schema.Types.Mixed, default: {} },
 }, { timestamps: true, minimize: false });
 plannerSchema.index({ owner: 1, orderId: 1 }, { unique: true, partialFilterExpression: { orderId: { $type: 'string' } } });

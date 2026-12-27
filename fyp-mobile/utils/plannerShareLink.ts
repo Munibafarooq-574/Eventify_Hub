@@ -52,3 +52,9 @@ export async function openPlannerWhatsApp(text: string, open: (url: string) => P
     try { await open(native); }
     catch { await open(web); }
 }
+
+// Newer Android WebView's WebMessageListener reports sourceOrigin, not the
+// document URL. Only accept that origin after the exact Planner page loaded.
+export function isPlannerMessageSource(source: unknown, page: string, origin: string, android: boolean, ready: boolean): boolean {
+    return source === page || (android && ready && (source === origin || source === origin + '/'));
+}

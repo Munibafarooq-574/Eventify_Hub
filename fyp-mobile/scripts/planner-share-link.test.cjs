@@ -68,3 +68,16 @@ test('selected guest phone is included in both WhatsApp routes',async()=>{
     assert.equal(opened,false);
   }
 });
+
+test('Android source-origin messages are accepted only after the trusted Planner page loads',()=>{
+  const page=origin+'/public/planner-ui/index.html';
+  assert.equal(api.isPlannerMessageSource(page,page,origin,false,false),true);
+  for(const source of [origin,origin+'/']){
+    assert.equal(api.isPlannerMessageSource(source,page,origin,true,true),true);
+    assert.equal(api.isPlannerMessageSource(source,page,origin,true,false),false);
+    assert.equal(api.isPlannerMessageSource(source,page,origin,false,true),false);
+  }
+  for(const source of [undefined,'https://evil.invalid',origin+'.evil.invalid',origin+'/p/i',page+'?x=1']){
+    assert.equal(api.isPlannerMessageSource(source,page,origin,true,true),false);
+  }
+});

@@ -11,7 +11,7 @@ import BottomNavigationFinal from '@/components/dashboard/BottomNavigationFinal'
 import { API_BASE_URL } from '@/services/apiConfig';
 import { getSecureData } from '@/store';
 import { openPlannerGuestDialer } from '@/utils/plannerGuestCall';
-import { isPlannerGuestShareLink, isPlannerInvitationLink, isPlannerInvitationShareText, openPlannerWhatsApp, plannerWhatsAppUrls } from '@/utils/plannerShareLink';
+import { isPlannerGuestShareLink, isPlannerMessageSource, isPlannerInvitationLink, isPlannerInvitationShareText, openPlannerWhatsApp, plannerWhatsAppUrls } from '@/utils/plannerShareLink';
 import { handlePlannerHardwareBack } from '@/utils/plannerBack';
 
 const plannerUrl = API_BASE_URL + '/public/planner-ui/index.html';
@@ -205,7 +205,7 @@ export default function PlannerScreen() {
                                 if (event.nativeEvent.url === plannerUrl) dispatch({ type: 'ready' });
                             }}
                             onMessage={event => {
-                                if (event.nativeEvent.url !== plannerUrl) return;
+                                if (!isPlannerMessageSource(event.nativeEvent.url, plannerUrl, plannerOrigin, Platform.OS === 'android', pageReady.current)) return;
                                 try { dispatch(JSON.parse(event.nativeEvent.data)); } catch { /* Ignore unrelated messages. */ }
                             }}
                             onError={() => setFailed(true)}
