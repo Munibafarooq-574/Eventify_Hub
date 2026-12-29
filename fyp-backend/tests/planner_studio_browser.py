@@ -144,13 +144,32 @@ def main():
             # Open legacy invitation even if no Studio design exists.
             page.get_by_role("button",name="Edit existing invitation").click()
             expect(page.get_by_label("Design name")).to_have_value("Existing invitation")
-            # Unsaved editor navigation: declining back keeps the draft open.
-            page.once("dialog",lambda dialog:dialog.dismiss())
-            assert page.evaluate("window.plannerBack()")
+            # Back uses the themed in-page confirmation, never a native JS dialog.
+            native_dialogs=[]
+            def unexpected_dialog(dialog):
+                native_dialogs.append(dialog.message)
+                dialog.dismiss()
+            page.on("dialog",unexpected_dialog)
+            popup=page.get_by_role("dialog",name="Unsaved changes")
+            page.get_by_role("button",name="Back to templates").click()
+            expect(popup).to_be_visible()
+            expect(popup.get_by_role("button",name="Keep editing")).to_be_focused()
+            expect(popup).not_to_contain_text(origin)
+            popup.get_by_role("button",name="Keep editing").click()
+            expect(popup).to_have_count(0)
             expect(page.get_by_label("Design name")).to_have_value("Existing invitation")
-            page.once("dialog",lambda dialog:dialog.accept())
             assert page.evaluate("window.plannerBack()")
+            expect(popup).to_be_visible()
+            # A second Android-style back dismisses the popup, not the editor.
+            assert page.evaluate("window.plannerBack()")
+            expect(popup).to_have_count(0)
+            expect(page.get_by_label("Design name")).to_have_value("Existing invitation")
+            assert page.evaluate("window.plannerBack()")
+            expect(popup).to_be_visible()
+            popup.get_by_role("button",name="Discard changes").click()
             expect(deck).to_be_visible()
+            assert not native_dialogs
+            page.remove_listener("dialog",unexpected_dialog)
             page.get_by_role("button",name="Next card").click()
             expect(counter).to_have_text("02 / 24")
             page.get_by_role("button",name="Next card").click()

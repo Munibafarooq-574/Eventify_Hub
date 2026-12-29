@@ -66,7 +66,42 @@
         target.width=temp.width;target.height=temp.height;target.getContext('2d').drawImage(temp,0,0);target.setAttribute('aria-label',temp.getAttribute('aria-label'));
       }).catch(error=>{if(version===frame)api.run(()=>{throw error;});});
     }
-    function goGallery(){if(s.dirty&&!confirm('Leave this unsaved design?'))return;s.mode='gallery';s.dirty=false;draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
+    function finishGallery(){s.mode='gallery';s.dirty=false;draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
+    function goGallery(){
+      if(!s.dirty){finishGallery();return;}
+      // Use an in-page modal, not the WebView's URL-bearing JavaScript confirm.
+      const existing=root.querySelector('.studio-discard-dialog');
+      if(existing?.open)return;
+      existing?.remove();
+      const previous=document.activeElement;
+      let discarded=false;
+      const keep=btn('Keep editing',()=>dialog.close(),{class:'studio-discard-keep',autofocus:true});
+      const discard=btn('Discard changes',()=>{
+        discarded=true;
+        dialog.close();
+        dialog.remove();
+        finishGallery();
+      },{class:'primary studio-discard-confirm'});
+      const warning=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      for(const [attr,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))warning.setAttribute(attr,value);
+      for(const shape of ['M10.3 3.9 2.1 18.2A2 2 0 0 0 3.8 21h16.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z','M12 9v4','M12 17h.01']){
+        const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',shape);warning.append(path);
+      }
+      const dialog=n('dialog',{class:'studio-discard-dialog','aria-labelledby':'studio-discard-title','aria-describedby':'studio-discard-description'},
+        n('div',{class:'studio-discard-mark','aria-hidden':'true'},warning),
+        n('h2',{id:'studio-discard-title'},'Unsaved changes'),
+        n('p',{id:'studio-discard-description'},'You have unsaved changes. Are you sure you want to leave this design?'),
+        n('div',{class:'studio-discard-actions'},keep,discard));
+      dialog.addEventListener('close',()=>{
+        dialog.remove();
+        if(discarded||!root.isConnected||root.querySelector('.studio-discard-dialog[open]'))return;
+        const restore=previous instanceof HTMLElement&&root.contains(previous)?previous:root.querySelector('[aria-label="Back to templates"]');
+        restore?.focus({preventScroll:true});
+      },{once:true});
+      root.append(dialog);
+      dialog.showModal();
+      keep.focus({preventScroll:true});
+    }
     root.plannerBack=()=>{if(s.mode==='editor'){const focused=document.activeElement;if(root.contains(focused)&&focused instanceof HTMLElement)focused.blur();goGallery();return true;}if(s.view!=='templates'){s.view='templates';draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));return true;}return false;};
     function thumb(design,previewEvent=event){const c=n('canvas',{class:'studio-thumb','aria-hidden':'true'});R.render(c,design,previewEvent,'','',{scale:.5}).catch(()=>{c.classList.add('studio-thumb-error');});return c;}
     function duplicate(d){const copy=R.clone(d);copy.id=R.id();copy.name=d.name.slice(0,65)+' copy';copy.layers.forEach(l=>l.id=R.id());open(copy);}
