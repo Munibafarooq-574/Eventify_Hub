@@ -375,17 +375,24 @@
       const active=s.view||'templates';
       const tabs=n('div',{class:'studio-tabs',role:'group','aria-label':'Invitation Studio views'},
         [['templates','Templates'],['saved','My designs'],['send','Send']].map(([id,label])=>btn(label,()=>{s.view=id;draw();},{'aria-pressed':String(active===id)})));
-      const file=n('input',{type:'file',accept:'image/jpeg,image/png,image/webp','aria-label':'Upload invitation image',onchange:e=>{const f=e.target.files[0];if(f)api.run(async()=>{const data=await R.readImage(f);open(await R.makeUploadedDesign(data));});}});
-      const actions=n('div',{class:'studio-entry-actions'},
-        btn(n('span',{},icon('plus'),n('strong',{},'Create from scratch')),()=>open(R.makeDesign('custom')),{class:'studio-entry'}),
-        n('label',{class:'studio-entry studio-upload-entry'},icon('upload'),n('strong',{},'Upload card'),file),
-        btn(n('span',{},icon('edit'),n('strong',{},'Edit existing invitation')),()=>api.run(editExisting),{class:'studio-entry'}));
-      const selected=saved.designs.find(d=>d.id===saved.published?.id)||saved.designs[saved.designs.length-1];
       let body;
       if(active==='send')body=api.sharing;
-      else if(active==='saved')body=n('div',{class:'studio-view'},n('h3',{},'My designs'),saved.designs.length?n('div',{class:'studio-gallery studio-saved-grid'},saved.designs.map(d=>savedTile(d,saved))):n('div',{class:'studio-empty'},n('p',{},'No saved designs yet.'),btn('Explore templates',()=>{s.view='templates';draw();},{class:'primary'}),btn('Edit existing invitation',()=>api.run(editExisting))),actions);
-      else body=n('div',{class:'studio-view'},actions,
-        selected?n('div',{class:'studio-recent'},btn(thumb(selected),()=>open(selected),{class:'studio-preview-button','aria-label':'Edit '+selected.name}),n('div',{},n('strong',{},selected.name),n('small',{},saved.published?.id===selected.id?'Event default':'Saved design')),btn('My designs',()=>{s.view='saved';draw();})):null,
+      else if(active==='saved'){
+        const file=n('input',{type:'file',accept:'image/jpeg,image/png,image/webp','aria-label':'Upload invitation image',onchange:e=>{const f=e.target.files[0];if(f)api.run(async()=>{const data=await R.readImage(f);open(await R.makeUploadedDesign(data));});}});
+        const actions=n('div',{class:'studio-create-actions'},
+          btn(labeledIcon('plus','Create design','studio-footer-label'),()=>open(R.makeDesign('custom')),{class:'primary studio-create-design'}),
+          n('label',{class:'studio-upload-entry studio-create-upload'},labeledIcon('upload','Upload card','studio-footer-label'),file));
+        // Older event cards predate Studio drafts. Keep that card accessible
+        // as a regular tile only until the user saves a Studio design.
+        const legacy=!saved.designs.length?R.makeDesign('legacy',api.latest().card||{}):null;
+        const legacyTile=legacy?n('article',{class:'studio-tile studio-legacy-tile'},
+          btn(thumb(legacy),()=>api.run(editExisting),{'aria-label':'Edit existing invitation',class:'studio-preview-button'}),
+          n('div',{class:'studio-tile-info'},n('strong',{},'Existing invitation'),n('small',{},'Event card')),
+          n('div',{class:'studio-tile-actions studio-icon-actions'},btn(outlineIcon('edit'),()=>api.run(editExisting),{'aria-label':'Edit event card',title:'Edit'}))):null;
+        body=n('div',{class:'studio-view'},actions,
+          n('div',{class:'studio-section-title'},n('h3',{},'My designs'),n('small',{},saved.designs.length?saved.designs.length+' saved':'No saved designs')),
+          n('div',{class:'studio-gallery studio-saved-grid'},saved.designs.length?saved.designs.map(d=>savedTile(d,saved)):legacyTile));
+      }else body=n('div',{class:'studio-view'},
         n('div',{class:'studio-section-title'},n('h3',{},'Explore templates'),n('small',{},R.templates.length+' editable designs')),
         n('div',{class:'studio-filters',role:'group','aria-label':'Template category'},categories.map(c=>btn(c,()=>{s.category=c;s.deckTemplate=null;draw();},{'aria-pressed':String(s.category===c)}))),
         templateDeck());

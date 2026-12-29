@@ -28,6 +28,35 @@
     ['corporate-elite','Corporate Elite','Milestones','#181d24','#bb995d','#f3e6d1','corporate-elite','Leadership Forum','Black and brass'],
     ['evening-soiree','Evening Soirée','Celebrations','#f7eee4','#ad785a','#55413a','evening-soiree','An evening together','Warm artful elegance'],
   ].map(([id,name,category,color,color2,ink,art,sample,style])=>({id,name,category,color,color2,ink,pattern:'art-'+art,sample,style}));
+  // Original premium artwork, drawn locally on canvas (no network assets).
+  const premiumCatalog=[
+    ["silk-ivory","Ivory Silk","Wedding","#fbf7ef","#a58957","#463a30","#dfd2bb","Ayesha & Ahmed","Engraved ivory stationery","engraving","center","calligraphy"],
+    ["olive-vellum","Olive Vellum","Wedding","#f3f3e8","#747e59","#394b38","#d0d5b9","Maryam & Ali","Olive botanical engraving","engraving","left","serif"],
+    ["rose-champagne","Rose Champagne","Wedding","#f9efea","#bd8b82","#693c47","#e2c3b6","Sana & Hamza","Fine rose and champagne","floral","center","calligraphy"],
+    ["orchid-noir","Orchid Noir","Wedding","#312338","#d8adab","#fff0e7","#79516f","Zoya & Bilal","Moody orchid bouquet","floral","center","serif"],
+    ["midnight-gatsby","Midnight Gatsby","Wedding","#172128","#c9a260","#f9e7c5","#34444a","Hina & Omar","Gilded fan and steps","deco","center","serif"],
+    ["champagne-deco","Champagne Deco","Celebrations","#fff6e5","#ac8b56","#4a4035","#e9d8b5","An evening together","Champagne art deco","deco","left","serif"],
+    ["mughal-jade","Mughal Jade","Wedding","#183e39","#d5b16c","#fff2d5","#315c52","Fatima & Hassan","Jade jali and pointed arch","mughal","center","calligraphy"],
+    ["sapphire-nikah","Sapphire Nikah","Wedding","#182c4e","#d8c298","#f9f0da","#405776","Zainab & Usman","Sapphire architectural arch","mughal","center","serif"],
+    ["saffron-paisley","Saffron Paisley","Wedding","#fff1d3","#a8582d","#594328","#dcb56c","Sana’s Mehndi","Hand-printed paisley","paisley","center","serif"],
+    ["indigo-blockprint","Indigo Blockprint","Wedding","#e9eef0","#315c80","#233c52","#a7bac8","Ayesha’s Dholki","Indigo textile border","paisley","left","serif"],
+    ["modern-monogram","Modern Monogram","Wedding","#f8f7f4","#81766b","#342f2f","#e5e0d9","Areeba & Bilal","Minimal editorial rulework","editorial","left","serif"],
+    ["linen-celebration","Linen Celebration","Celebrations","#f4eee5","#8f8275","#473c35","#ded4c6","A special celebration","Warm contemporary editorial","editorial","left","sans"],
+    ["satin-rose","Satin Rose","Celebrations","#fff4f2","#b77b88","#683f51","#e6c1c9","Happy Anniversary","Layered satin ribbon","ribbon","center","calligraphy"],
+    ["emerald-satin","Emerald Satin","Celebrations","#183a33","#b9c8a7","#f4f7ec","#496b5e","An anniversary dinner","Emerald folded satin","ribbon","center","serif"],
+    ["lunar-pearl","Lunar Pearl","Celebrations","#f5f0e8","#bba577","#55506b","#d9cee3","Welcome baby","Pearl moon and orbit","celestial","center","serif"],
+    ["midnight-orbit","Midnight Orbit","Celebrations","#222a46","#d6b879","#f4ebd7","#4f587c","Birthday under the stars","Midnight constellation","celestial","center","sans"],
+    ["terracotta-birthday","Terracotta Birthday","Celebrations","#f9efe4","#ae694e","#513a36","#dcb6a4","A birthday gathering","Architectural color blocks","abstract","aside","serif"],
+    ["coastal-brunch","Coastal Brunch","Celebrations","#e8f0ef","#527e82","#314d54","#b2c9c6","Sunday brunch","Coastal modern forms","abstract","aside","sans"],
+    ["laurel-honours","Laurel Honours","Milestones","#f7f3e6","#947344","#3a4740","#d6c9a7","Class of 2027","Engraved laurel crest","laurel","center","serif"],
+    ["navy-commencement","Navy Commencement","Milestones","#172c45","#c8b27f","#fff0d3","#405975","Graduation ceremony","Formal commencement crest","laurel","center","serif"],
+    ["graphite-forum","Graphite Forum","Milestones","#21272b","#c3a36b","#f7efdc","#465158","Leadership Forum","Graphic grid and foil lines","grid","left","sans"],
+    ["white-studio","White Studio","Milestones","#f7f7f4","#546d68","#273e3b","#c6d9d3","Design Summit","Swiss-inspired typography","grid","left","sans"],
+    ["bistro-evening","Bistro Evening","Celebrations","#f8e9db","#967053","#4e3832","#dec0a7","An evening of celebration","Editorial dinner stationery","dinner","center","serif"],
+    ["burgundy-reserve","Burgundy Reserve","Celebrations","#4c2231","#d6b19a","#f9e9d6","#835165","Anniversary dinner","Fine dining ornamental border","dinner","center","calligraphy"]
+  ].map(([id,name,category,color,color2,ink,soft,sample,style,family,layout,font])=>({id,name,category,color,color2,ink,soft,sample,style,family,layout,font,pattern:'art-'+id}));
+  const premiumById=new Map(premiumCatalog.map(t=>[t.id,t]));
+  templates.push(...premiumCatalog);
   const backgrounds = [
     ['Ivory','#fff9ee','#e5d2ad','solid','none'],['Rose','#fff0f3','#f0c4d2','gradient','none'],
     ['Emerald','#103f36','#2e7560','gradient','none'],['Midnight','#112136','#3a577d','gradient','none'],
@@ -57,6 +86,20 @@
       language:card.language==='ur'?'ur':'en',background:{kind:t?'pattern':'solid',color,color2:t?.color2||color,pattern:t?.pattern||'none',image:''},layers:[]};
     if (key==='custom') return design;
     const isLegacy=key==='legacy';
+    const premium=premiumById.get(key);
+    if(premium){
+      const side=premium.layout==='aside',left=premium.layout==='left'||side;
+      const x=side?.24:.14,width=side?.65:.72,align=left?'left':'center';
+      const item=(binding,y,h,size,font='sans')=>({...textLayer(binding,'',x,y,width,h,size,ink,font),align});
+      const title=item('event',.315,.19,premium.font==='sans'?74:82,premium.font);
+      title.bold=premium.font==='sans';
+      design.layers=[item('heading',.23,.06,30),title,item('date',.535,.065,35,'serif'),item('time',.605,.055,26),item('venue',.67,.065,28),item('guest',.75,.06,27)];
+      // Host and message, when present, have dedicated space in new layouts.
+      if(card.host)design.layers.push({...item('host',.815,.045,23,'serif'),text:card.host});
+      if(card.message)design.layers.push({...item('message',.865,.055,23,'serif'),text:card.message});
+      if(card.photo)design.layers.push({...photoLayer(card.photo),x:.43,y:.105,w:.14,h:.105});
+      return design;
+    }
     if(isLegacy){
       design.background.color='#fff9ef';
       design.layers=[
@@ -276,6 +319,122 @@
     }
     function dots(color,x,y,rx,ry,count=25){
       for(let i=0;i<count;i++){const a=i*2.39996;ellipse(x+Math.cos(a)*rx*(.4+(i%7)/11),y+Math.sin(a)*ry*(.25+(i%5)/8),2+i%3,2+i%3,color);}
+    }
+    const premium=premiumById.get(kind);
+    if(premium){
+      const soft=premium.soft,ink=premium.ink,base=premium.color;
+      const line=(x1,y1,x2,y2,color=accent,width=1.2)=>path(c=>{c.moveTo(x1,y1);c.lineTo(x2,y2);},null,color,width);
+      const frame=(inset=32,color=accent,width=1.5)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.strokeRect(inset,inset,W-inset*2,H-inset*2);};
+      const gleam=ctx.createLinearGradient(0,0,W,H);
+      gleam.addColorStop(0,accent);gleam.addColorStop(.24,soft);gleam.addColorStop(.50,accent);gleam.addColorStop(.76,soft);gleam.addColorStop(1,accent);
+      const lozenge=(x,y,r)=>path(c=>{c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath();},null,accent,1.4);
+      const ornament=(y)=>{line(271,y,345,y,accent,1);line(375,y,449,y,accent,1);lozenge(360,y,7);};
+      // Fine paper shading is intentionally subdued, preserving text contrast.
+      const paper=ctx.createRadialGradient(350,430,80,350,430,640);
+      paper.addColorStop(0,base+'00');paper.addColorStop(1,soft+'38');ctx.fillStyle=paper;ctx.fillRect(0,0,W,H);
+      function engravedBranch(x,y,angle,len){
+        ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+        path(c=>{c.moveTo(0,0);c.bezierCurveTo(-26,-len*.30,24,-len*.68,0,-len);},null,accent,1.75);
+        for(let i=0;i<7;i++){
+          const yy=-len*(.18+i*.1);
+          for(const side of [-1,1]){
+            const ex=side*(28+Math.sin(i)*8);
+            path(c=>{c.moveTo(0,yy);c.quadraticCurveTo(ex,yy+5,ex*1.33,yy-33);c.quadraticCurveTo(ex*.25,yy-30,0,yy);},soft+'66',accent,.9);
+            line(0,yy,ex*1.33,yy-33,accent,.55);
+          }
+        }
+        ctx.restore();
+      }
+      function fan(x,y,angle,r){
+        ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+        for(let i=0;i<13;i++){const a=Math.PI+i*Math.PI/12,c=Math.cos(a),v=Math.sin(a);line(c*22,v*22,c*r,v*r,gleam,1.5);}
+        for(const rr of [r,r-9,23])path(c=>c.arc(0,0,rr,Math.PI,2*Math.PI),null,accent,1.2);
+        ctx.restore();
+      }
+      switch(premium.family){
+        case 'engraving':
+          frame(35,gleam,2);frame(44,soft,.8);
+          for(const [x,y,a,l] of [[65,190,-.75,155],[655,180,.75,132],[65,925,-2.2,122],[655,925,2.2,160]])engravedBranch(x,y,a,l);
+          engravedBranch(360,158,-.67,72);engravedBranch(360,158,.67,72);ornament(191);
+          break;
+        case 'floral':{
+          frame(38,gleam,1.8);frame(48,soft,.7);
+          const palette=[soft,accent,ink, premium.color==='#312338'?'#738574':'#819785'];
+          bouquet(39,119,-.65,palette,1.05);bouquet(681,122,.73,palette,.76);
+          bouquet(45,925,2.3,palette,.68);bouquet(682,922,-2.32,palette,1.15);
+          ornament(174);
+          break;
+        }
+        case 'deco':
+          frame(28,gleam,3);frame(40,accent,.9);
+          for(const [x,y,dx,dy] of [[40,40,1,1],[680,40,-1,1],[40,920,1,-1],[680,920,-1,-1]]) {
+            for(let i=0;i<5;i++){const d=14+i*10;path(c=>{c.moveTo(x,y+dy*(96+d));c.lineTo(x+dx*d,y+dy*(96+d));c.lineTo(x+dx*d,y+dy*d);c.lineTo(x+dx*(96+d),y+dy*d);c.lineTo(x+dx*(96+d),y);},null,gleam,1.15);}
+          }
+          fan(360,156,0,78);fan(360,921,Math.PI,44);
+          line(95,192,625,192,accent,.8);break;
+        case 'mughal':
+          frame(24,gleam,2);arch(54,105,612,920,gleam,2.5);arch(70,120,580,906,accent,1);
+          for(const x of [35,685])for(let y=82;y<920;y+=30){lozenge(x,y,9);ellipse(x,y,2,2,accent);}
+          for(let i=0;i<7;i++){const x=216+i*48;path(c=>{c.moveTo(x-20,145);c.quadraticCurveTo(x-19,122,x,105);c.quadraticCurveTo(x+19,122,x+20,145);c.closePath();},soft+'55',accent,1.1);}
+          ornament(180);break;
+        case 'paisley':
+          ctx.fillStyle=soft+'77';ctx.fillRect(0,0,W,68);ctx.fillRect(0,892,W,68);
+          for(const y of [39,923])for(let x=22;x<W;x+=45){
+            ctx.save();ctx.translate(x,y);ctx.rotate((x%2?1:-1)*.3);
+            path(c=>{c.moveTo(0,18);c.bezierCurveTo(-20,0,-9,-22,8,-19);c.bezierCurveTo(-1,-3,23,-1,12,13);c.quadraticCurveTo(7,20,0,18);},accent+'99',ink,1);
+            ellipse(1,4,3,4,soft);ctx.restore();
+          }
+          for(const x of [24,696]){line(x,69,x,892,accent,2);for(let y=90;y<892;y+=25)lozenge(x,y,6);}
+          frame(54,accent,.8);ornament(150);break;
+        case 'editorial':
+          frame(44,accent,.8);line(74,176,646,176,accent,1.25);line(74,902,646,902,accent,1.25);
+          ctx.fillStyle=soft+'77';ctx.fillRect(75,76,84,72);
+          line(82,85,151,139,accent,.8);line(151,85,82,139,accent,.8);
+          line(180,99,646,99,soft,1.1);line(180,121,496,121,soft,1.1);
+          for(const x of [78,642])ellipse(x,191,3,3,accent);
+          break;
+        case 'ribbon':{
+          frame(35,gleam,1.3);
+          const silk=ctx.createLinearGradient(0,0,720,145);silk.addColorStop(0,soft);silk.addColorStop(.32,accent);silk.addColorStop(.58,soft);silk.addColorStop(1,accent);
+          for(const y of [24,927])path(c=>{c.moveTo(0,y);c.bezierCurveTo(250,y+80,470,y-65,720,y+8);c.lineTo(720,y+24);c.bezierCurveTo(470,y-42,250,y+105,0,y+16);c.closePath();},silk);
+          path(c=>{c.moveTo(360,124);c.bezierCurveTo(260,50,246,143,360,124);c.bezierCurveTo(474,143,460,50,360,124);},null,gleam,3);
+          path(c=>{c.moveTo(360,125);c.bezierCurveTo(337,142,327,157,318,181);c.moveTo(360,125);c.bezierCurveTo(384,142,397,162,406,181);},null,accent,2);
+          break;}
+        case 'celestial':{
+          frame(32,soft,.9);const moon=ctx.createRadialGradient(350,106,2,360,123,47);moon.addColorStop(0,soft);moon.addColorStop(1,accent);
+          ellipse(360,124,43,43,moon);ellipse(377,108,40,40,base);
+          for(const a of [-.28,.28]){ctx.save();ctx.translate(360,124);ctx.rotate(a);ctx.strokeStyle=gleam;ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(0,0,99,36,0,0,2*Math.PI);ctx.stroke();ctx.restore();}
+          for(let i=0;i<35;i++){const x=38+(i*137)%644,y=35+(i*131)%890;if(x>105&&x<615&&y>195&&y<900)continue;star(ctx,x,y,2.5+i%4,i%2?soft:accent);}
+          break;}
+        case 'abstract':
+          path(c=>{c.moveTo(0,0);c.lineTo(153,0);c.lineTo(153,590);c.bezierCurveTo(153,736,69,851,0,934);c.closePath();},soft);
+          path(c=>{c.moveTo(0,0);c.lineTo(115,0);c.lineTo(115,348);c.bezierCurveTo(115,470,38,519,0,525);c.closePath();},accent+'b3');
+          path(c=>{c.moveTo(525,0);c.lineTo(720,0);c.lineTo(720,177);c.bezierCurveTo(623,173,525,100,525,0);c.closePath();},soft);
+          path(c=>{c.moveTo(550,960);c.bezierCurveTo(559,911,627,882,720,874);c.lineTo(720,960);c.closePath();},accent+'99');
+          line(178,191,657,191,accent,.9);line(178,902,516,902,accent,.9);break;
+        case 'laurel':
+          frame(30,gleam,2);frame(42,accent,.8);
+          engravedBranch(353,168,-.95,82);engravedBranch(367,168,.95,82);lozenge(360,107,15);
+          line(338,147,382,147,accent,1.5);for(const [x,a] of [[64,-.65],[656,.65]])engravedBranch(x,920,a,148);
+          ornament(192);break;
+        case 'grid':
+          frame(34,accent,1);
+          ctx.fillStyle=soft+'77';ctx.fillRect(35,35,650,147);
+          for(let i=0;i<=12;i++){const x=35+i*54.16;line(x,35,x,182,accent,.65);}
+          for(let i=1;i<4;i++)line(35,35+i*36.75,685,35+i*36.75,accent,.65);
+          ctx.fillStyle=accent;ctx.fillRect(90,88,12,51);ctx.fillRect(108,72,12,67);ctx.fillRect(126,101,12,38);
+          line(35,900,685,900,gleam,2);break;
+        case 'dinner':
+          frame(36,gleam,1.7);frame(45,accent,.8);
+          for(const [x,y,dx,dy] of [[48,48,1,1],[672,48,-1,1],[48,912,1,-1],[672,912,-1,-1]]){
+            ctx.save();ctx.translate(x,y);ctx.scale(dx,dy);
+            path(c=>{c.moveTo(0,86);c.bezierCurveTo(18,37,37,30,86,0);c.moveTo(0,66);c.bezierCurveTo(24,20,35,14,64,0);},null,gleam,1.5);
+            ellipse(20,20,7,7,accent);ctx.restore();
+          }
+          for(let i=0;i<5;i++)lozenge(304+i*28,124,i===2?10:5);
+          ornament(180);break;
+      }
+      ctx.restore();return;
     }
     if(kind==='royal-emerald'){
       // Layered pointed arches and small gilded botanical details.

@@ -38,6 +38,11 @@ describe('Invitation Studio validation', () => {
     const saved=validateInvitationStudio({version:1,designs:[draft],published:draft});
     expect(saved.designs[0]).toEqual(draft);expect(saved.published).toEqual(draft);
   });
+  it.each(['silk-ivory','olive-vellum','rose-champagne','orchid-noir','midnight-gatsby','champagne-deco','mughal-jade','sapphire-nikah','saffron-paisley','indigo-blockprint','modern-monogram','linen-celebration','satin-rose','emerald-satin','lunar-pearl','midnight-orbit','terracotta-birthday','coastal-brunch','laurel-honours','navy-commencement','graphite-forum','white-studio','bistro-evening','burgundy-reserve'])('validates premium template %s in drafts and published snapshots', template=>{
+    const draft={...design,template,background:{...design.background,kind:'pattern',pattern:'art-'+template}};
+    const result=validateInvitationStudio({version:1,designs:[draft],published:draft});
+    expect(result.designs[0]).toEqual(draft);expect(result.published).toEqual(draft);
+  });
   it.each([
     { ...design, ratio: 'invalid' },
     { ...design, aspect: 0.1 },

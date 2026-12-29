@@ -178,3 +178,11 @@
 .studio-recipient-preview .studio-field{display:flex;align-items:center;gap:8px;margin:0}
 .studio-recipient-preview .studio-field>span{flex:none;font-size:11px}
 .studio-recipient-preview select{flex:1;min-width:0;min-height:36px;font-size:12px}
+
+/* Personal design actions belong to My designs only. Keep the deck's
+   geometry, stacking, swipe thresholds and animation styles unchanged. */
+.studio-create-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0 14px}
+.studio .studio-create-actions .studio-create-design,.studio .studio-create-actions .studio-create-upload{min-height:48px;min-width:0;padding:9px 6px;border-radius:10px;display:flex;flex-direction:row;align-items:center;justify-content:center;font-size:13px;font-weight:650;line-height:1.25;text-align:center}
+.studio .studio-create-actions .studio-create-upload{background:#f4e8f0;border:1px solid #eadde6;color:#780c60;margin:0;cursor:pointer}
+.studio-create-actions .studio-footer-label{gap:5px}
+.studio-legacy-tile .studio-icon-actions{grid-template-columns:1fr}
