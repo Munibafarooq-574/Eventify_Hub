@@ -79,7 +79,7 @@
       const undo=root.querySelector('[data-studio-undo]');if(undo)undo.disabled=false;
       const redo=root.querySelector('[data-studio-redo]');if(redo)redo.disabled=true;preview();
     }}
-    function open(design){const repaired=R.normalizeGuestDesign(design);s.design=R.clone(repaired);s.mode='editor';s.canvasZoom=1;s.canvasScroll={left:0,top:0};s.tool=design.aspect&&design.background.kind==='image'?'Background':'Text';s.past=[];s.future=[];s.selected=null;s.toolsCollapsed=true;s.propertyTab=null;s.dirty=repaired!==design||!current().designs.some(d=>d.id===design.id);draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
+    function open(design){const repaired=R.normalizeGuestDesign(design);s.design=R.clone(repaired);s.mode='editor';s.canvasZoom=1;s.canvasScroll={left:0,top:0};s.tool=design.aspect&&design.background.kind==='image'?'Background':'Text';s.past=[];s.future=[];s.selected=null;s.toolsCollapsed=true;s.propertyTab=null;s.textDraft='';s.textStyle='38';s.textBinding='';s.dirty=repaired!==design||!current().designs.some(d=>d.id===design.id);draw();requestAnimationFrame(()=>root.scrollIntoView({block:'start'}));}
     function add(l){if(l.kind==='text'&&l.binding==='guest'){const existing=s.design.layers.find(item=>item.kind==='text'&&item.binding==='guest');if(existing){s.selected=existing.id;s.toolsCollapsed=false;s.tool='Selected';draw();return;}}if(s.design.layers.length>=30){api.run(()=>{throw Error('A design supports up to 30 layers.');});return;}change(d=>{d.layers.push(l);s.selected=l.id;s.toolsCollapsed=false;s.tool='Selected';});}
     function setLayer(values,refresh=true){if(layer())change(d=>{const selected=layer();if(values.binding==='guest')d.layers=d.layers.filter(item=>item===selected||item.kind!=='text'||item.binding!=='guest');Object.assign(selected,values);},refresh);}
     function preview(){
@@ -403,6 +403,10 @@
     }
     async function exportCard(format,share=false){
       const design=R.clone(s.design),g=guest();
+      if(share&&g){
+        const check=await R.guestLayoutCheck(design,event,g.name);
+        if(check.overlap||check.clipped)throw Error('Guest name may overlap or be cut off. Adjust its position or size before sharing the image.');
+      }
       let linked=g;
       if(g&&design.layers.some(l=>l.kind==='qr')){
         if(s.dirty||!current().designs.some(d=>d.id===design.id))throw Error('Save the design before exporting an RSVP QR.');
@@ -413,9 +417,39 @@
       const blob=format==='pdf'?await R.pdfBlob(design,event,g?.name,url):await R.imageBlob(design,event,g?.name,url,format==='jpg'?'image/jpeg':'image/png');
       await api.download(blob,'invitation.'+format,share);
     }
+    function insertText(binding,text,size=38){
+      const l=R.textLayer(binding,text,.12,.4,.76,binding==='guest'?.075:.14,size,'#780c60',s.design.language==='ur'?'urdu':'serif');
+      // Start new text in a free horizontal band when one exists, then let
+      // the designer drag/resize it. Decorative backgrounds are not obstacles.
+      const occupied=s.design.layers.filter(item=>['text','qr'].includes(item.kind));
+      const candidates=binding==='guest'?[.76,.68,.84,.6,.52,.44,.36,.28,.2,.12]:[.4,.55,.7,.18,.8,.26,.08];
+      const clear=y=>occupied.every(item=>item.x+item.w<=l.x||l.x+l.w<=item.x||item.y+item.h+.015<=y||y+l.h+.015<=item.y);
+      l.y=candidates.find(y=>y+l.h<=.94&&clear(y))??(binding==='guest'?.76:.4);
+      add(l);
+    }
+    function textPanel(){
+      const draft=n('textarea',{class:'studio-direct-text studio-new-text',maxlength:500,dir:'auto',placeholder:'Type anything here…','aria-label':'New text'},s.textDraft||'');
+      const addText=btn(labeledIcon('plus','Add text','studio-footer-label'),()=>{
+        const value=draft.value.trim();if(!value)return;
+        s.textDraft='';insertText('custom',value,Number(s.textStyle)||38);
+      },{class:'primary studio-add-text',disabled:!draft.value.trim()});
+      draft.addEventListener('input',()=>{s.textDraft=draft.value;addText.disabled=!draft.value.trim();});
+      const hasGuest=s.design.layers.some(l=>l.kind==='text'&&l.binding==='guest');
+      if(hasGuest&&s.textBinding==='guest')s.textBinding='';
+      const addField=btn('Add field',()=>{
+        const key=s.textBinding;if(!key)return;
+        s.textBinding='';insertText(key,key==='host'?'Host name':'',key==='guest'?25:38);
+      },{disabled:!s.textBinding});
+      return n('div',{class:'studio-text-panel'},draft,
+        select('Text style',[['38','Regular text'],['64','Heading'],['44','Subheading'],['30','Paragraph']],s.textStyle||'38',v=>s.textStyle=v),
+        addText,
+        n('details',{class:'studio-linked-fields',open:!!s.textBinding},n('summary',{},'Automatic event details'),
+          select('Event field',[['','Select event detail'],...bindings.filter(([key])=>key!=='custom'&&(!hasGuest||key!=='guest'))],s.textBinding||'',v=>{s.textBinding=v;addField.disabled=!v;}),
+          addField));
+    }
     function toolsPanel(){
       const d=s.design,l=layer(), ink='#780c60';
-      if(s.tool==='Text')return n('div',{},group([['Heading',64],['Subheading',44],['Paragraph',30],['Custom text',38]].map(([label,size])=>btn('+ '+label,()=>add(R.textLayer('custom',d.language==='ur'?'اپنا متن لکھیں':label,.12,.40,.76,.14,size,ink,d.language==='ur'?'urdu':'serif'))))),group(bindings.filter(([key])=>key!=='custom').map(([key,label])=>btn('+ '+label,()=>add(R.textLayer(key,key==='custom'?'Your text':key==='host'?'Host name':'',.12,.40,.76,.14,38,ink))))));
+      if(s.tool==='Text')return textPanel();
       if(s.tool==='Background')return n('div',{},n('div',{class:'studio-swatches'},R.backgrounds.map(bg=>btn(n('span',{class:'studio-swatch',style:'background:linear-gradient(145deg,'+bg.color+','+bg.color2+')'},bg.name),()=>change(d=>{d.background={...bg};delete d.background.name;}),{'aria-label':bg.name}))),upload(d.aspect&&d.background.kind==='image'?'Replace invitation image':'Upload background',async image=>{if(d.aspect&&d.background.kind==='image'){const replacement=await R.makeUploadedDesign(image);change(d=>{d.background=replacement.background;d.aspect=replacement.aspect;d.ratio=replacement.ratio;});}else change(d=>{d.background={...d.background,kind:'image',image,fit:'cover',zoom:1,offsetX:0,offsetY:0};});},api.run),
         select('Background type',[['solid','Solid'],['gradient','Gradient'],['pattern','Pattern'],...(d.background.image?[['image','Photo']]:[])],d.background.kind,v=>change(d=>d.background.kind=v)),
         select('Pattern',[...['none','floral','arch','ornate','confetti','geometry','stars','dots','waves','leaves'].map(v=>[v,v]),...R.templates.map(t=>[t.pattern,t.name])],d.background.pattern,v=>change(d=>{d.background.pattern=v;d.background.kind='pattern';})),d.background.kind==='image'?n('div',{},select('Image fit',[['contain','Show entire image'],['cover','Crop to fill']],d.background.fit||'cover',v=>change(d=>d.background.fit=v)),
@@ -528,11 +562,12 @@
       const tool=(mark,label,key)=>action(mark,label,()=>{s.tool=key;s.toolsCollapsed=false;s.propertyTab=null;draw();});
       replace(root,n('div',{class:'studio-compact-editor'},
         n('div',{class:'studio-compact-header'},btn(outlineIcon('back'),goGallery,{'aria-label':'Back to templates'}),n('strong',{},'Invitation Editor'),n('span',{class:'studio-edit-status','aria-live':'polite'},s.dirty?'Unsaved':'Saved'),btn(outlineIcon('undo'),()=>{if(s.past.length){s.future.push(R.clone(d));s.design=s.past.pop();s.dirty=true;draw();}},{disabled:!s.past.length,'data-studio-undo':'','aria-label':'Undo'}),btn(outlineIcon('redo'),()=>{if(s.future.length){s.past.push(R.clone(d));s.design=s.future.pop();s.dirty=true;draw();}},{disabled:!s.future.length,'data-studio-redo':'','aria-label':'Redo'}),btn(outlineIcon('check'),()=>api.run(()=>persist(false)),{'aria-label':'Save draft'})),
-        n('div',{class:'studio-compact-stage'},workspace,n('small',{},'Tap any text or image to edit')),
+        n('div',{class:'studio-compact-stage'},workspace,n('small',{},'Tap any text or image to edit'),
+          d.layers.some(l=>l.kind==='text'&&l.binding==='guest')?n('div',{class:'studio-recipient-preview'},select('Preview for',[['','Guest name placeholder'],...guests.map(g=>[g.id,g.name])],s.guest,v=>{s.guest=v;preview();})):null),
         !s.toolsCollapsed?n('div',{class:'studio-compact-panel'},s.tool==='Selected'?properties():n('div',{},n('div',{class:'studio-editor-heading'},n('strong',{},s.tool),btn(outlineIcon('close'),()=>{s.toolsCollapsed=true;draw();},{'aria-label':'Close tools'})),s.tool==='Download'?group(btn('PNG',()=>api.run(()=>exportCard('png'))),btn('JPG',()=>api.run(()=>exportCard('jpg'))),btn('PDF',()=>api.run(()=>exportCard('pdf'))),btn('Share image',()=>api.run(()=>exportCard('png',true)))):toolsPanel())):null,
         n('div',{class:'studio-iconbar studio-main-tools'},tool('text','Text','Text'),tool('photo','Photo','Photos'),tool('background','Background','Background'),tool('elements','Elements','Elements'),tool('layers','Layers','Layers')),
         n('div',{class:'studio-compact-footer'},btn(labeledIcon('download','Download','studio-footer-label'),()=>{s.tool='Download';s.toolsCollapsed=false;draw();}),btn(labeledIcon('share','Share Link','studio-footer-label'),()=>api.run(async()=>{await persist(true);s.mode='gallery';s.view='send';api.showPublishedSend();}),{class:'primary'})),
-        n('details',{class:'studio-extra'},n('summary',{},'Design settings'),input('Design name',d.name,v=>change(d=>d.name=v,false),{maxlength:80}),select('Preview for',[['','General invitation'],...guests.map(g=>[g.id,g.name])],s.guest,v=>{s.guest=v;draw();}),group(tool('resize','Card size','Resize'),tool('color','Colors','Colors')))));
+        n('details',{class:'studio-extra'},n('summary',{},'Design settings'),input('Design name',d.name,v=>change(d=>d.name=v,false),{maxlength:80}),group(tool('resize','Card size','Resize'),tool('color','Colors','Colors')))));
       preview();
     }
     function draw(){if(s.mode==='editor'&&s.design)editor();else gallery();}

@@ -836,18 +836,41 @@
     const body=sheet.querySelector('.planner-sheet-items');
     const preview=el('div',{class:'planner-design-preview'});
     const message=info('');
+    const warning=el('div',{class:'planner-guest-layout-warning',role:'status','aria-live':'polite',hidden:true});
+    const override=el('input',{type:'checkbox','aria-label':'Continue despite layout warning'});
+    const overrideLabel=el('label',{class:'planner-layout-override',hidden:true},override,'Continue despite layout warning');
+    let generation=0,layoutRequiresOverride=false,checking=false;
     const changesExisting=()=>guest.invite&&choice!=='assigned'&&JSON.stringify(designCard(choice,guest).studio?.published||designCard(choice,guest))!==JSON.stringify(assignedCard(guest).studio?.published||assignedCard(guest));
-    const draw=()=>{
-      preview.replaceChildren(cardPreview(plan.event,designCard(choice,guest),guest.name,guest.invite?invitationUrl(guest):''));
-      message.textContent=changesExisting()?'This will update the existing guest link. Their RSVP stays unchanged.':'';
-    };
-    const choices=select('invitation-design','Card design',options,choice,e=>{choice=e.target.value;draw();});
+    const syncConfirm=()=>{confirmSend.disabled=checking||(layoutRequiresOverride&&!override.checked);};
     const labels={whatsapp:'Send via WhatsApp',share:'Share invitation',copy:'Copy RSVP link',image:'Share image'};
-    body.append(choices,preview,message,button(labels[mode]||labels.whatsapp,()=>{
+    const confirmSend=button(labels[mode]||labels.whatsapp,()=>{
+      if(checking||(layoutRequiresOverride&&!override.checked))return;
       if(changesExisting()&&!confirm('Update this guest’s existing invitation to the selected design? Their RSVP will stay unchanged.'))return;
       sheet.close();
       void action(()=>mode==='image'?performShareGuestImage(guest.id,chosenId(choice)):performShareGuestInvitation(guest.id,mode,chosenId(choice)));
-    },{class:'primary planner-design-confirm'}));
+    },{class:'primary planner-design-confirm'});
+    override.addEventListener('change',syncConfirm);
+    const draw=()=>{
+      const version=++generation,card=designCard(choice,guest);
+      preview.replaceChildren(cardPreview(plan.event,card,guest.name,guest.invite?invitationUrl(guest):''));
+      message.textContent=changesExisting()?'This will update the existing guest link. Their RSVP stays unchanged.':'';
+      warning.hidden=true;overrideLabel.hidden=true;override.checked=false;layoutRequiresOverride=false;checking=!!card.studio?.published;syncConfirm();
+      if(!checking)return;
+      const finish=(text,needsOverride=false)=>{
+        if(version!==generation||!sheet.isConnected||!sheet.open)return;
+        checking=false;layoutRequiresOverride=needsOverride;warning.textContent=text;warning.hidden=!text;
+        warning.classList.toggle('is-warning',needsOverride);overrideLabel.hidden=!needsOverride;syncConfirm();
+      };
+      plannerStudioRenderer.guestLayoutCheck(card.studio.published,plan.event,guest.name).then(result=>{
+        if(!result.hasSlot){finish(mode==='image'?'This card has no guest-name field. The image will remain unchanged.':'This card has no guest-name field. The recipient’s name will appear below the card on the invitation page.');return;}
+        const issues=[];
+        if(result.overlap)issues.push('Guest name may overlap another text or QR code.');
+        if(result.clipped)issues.push('Guest name may be cut off.');
+        finish(issues.length?issues.join(' ')+' Choose another design or edit the guest-name position.':'',issues.length>0);
+      }).catch(()=>finish('Guest-name layout could not be checked. Review the preview before continuing.',true));
+    };
+    const choices=select('invitation-design','Card design',options,choice,e=>{choice=e.target.value;draw();});
+    body.append(choices,preview,message,warning,overrideLabel,confirmSend);
     draw();
   }
   function shareGuestInvitation(guestId,mode='whatsapp'){

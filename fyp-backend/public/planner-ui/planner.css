@@ -259,3 +259,9 @@ dialog.planner-action-sheet::backdrop{background:#29142566}
 .planner-design-confirm{width:100%;margin-top:8px}
 .planner-assigned-design{display:block;color:var(--muted,#72646c);font-size:11px;overflow-wrap:anywhere}
 .planner-design-preview .studio-public-canvas,.planner-send-design-thumb .studio-public-canvas{box-shadow:none}
+
+.planner-guest-layout-warning{padding:10px 12px;border-radius:10px;background:#f4e8f0;color:#54344b;font-size:13px;line-height:1.45}
+.planner-guest-layout-warning.is-warning{background:#fff3d6;color:#92400e;border:1px solid #f3d7a0}
+.planner-layout-override{display:flex;align-items:center;gap:9px;font-size:13px;line-height:1.4}
+.planner-layout-override input{width:20px;height:20px;min-height:0;flex:none}
+.planner-layout-override[hidden],.planner-guest-layout-warning[hidden]{display:none}

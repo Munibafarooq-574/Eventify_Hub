@@ -73,6 +73,10 @@ def main():
             # Every new template has a unique design/pattern and real full-resolution render.
             templates=page.evaluate("""async()=>{const R=window.plannerStudioRenderer,out=[];for(const t of R.templates){const d=R.makeDesign(t.id),c=document.createElement('canvas');await R.render(c,d,{name:t.sample,date:'2027-02-14',time:'18:00',venue:'Islamabad'});const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(c.toDataURL()));out.push({id:t.id,pattern:d.background.pattern,layers:d.layers.length,width:c.width,height:c.height,hash:Array.from(new Uint8Array(b)).join(',')});}return out;}""")
             assert len(templates)==24 and len({t["hash"] for t in templates})==24
+            layout=page.evaluate("""async()=>{const R=window.plannerStudioRenderer,d=R.makeDesign('custom'),event={name:'Birthday',date:'2027-02-14'},g=R.textLayer('guest','',.1,.7,.8,.1,30,'#780c60');d.layers=[g];const before=JSON.stringify(d),safe=await R.guestLayoutCheck(d,event,'Mama');const blank=R.displayText(g,d,event,'',true),publicText=R.displayText(g,d,event,'',false);d.layers.push(R.textLayer('custom','Hosted by Ahmed',.1,.7,.8,.1,30,'#780c60'));const overlap=await R.guestLayoutCheck(d,event,'Mama');const original=JSON.parse(before);const long=await R.guestLayoutCheck({...original,layers:[{...g,w:.03,h:.03}]},event,'A very long guest name repeated several times');return {safe,blank,publicText,overlap,long,missing:await R.guestLayoutCheck(R.makeDesign('custom'),event,'Mama')};}""")
+            assert layout["safe"]=={"hasSlot":True,"overlap":False,"clipped":False}
+            assert layout["blank"]=="For [Guest Name]" and layout["publicText"]==""
+            assert layout["overlap"]["overlap"] and layout["long"]["clipped"] and not layout["missing"]["hasSlot"]
             assert len({t["id"] for t in templates})==24 and all(t["layers"]>=6 and t["width"]==720 and t["height"]==960 for t in templates)
             # Throw Deck: one interactive card, three stacked previews, indexed navigation.
             deck=page.locator(".studio-deck")
@@ -327,10 +331,15 @@ def main():
             expect(page.locator("#status")).to_contain_text("Invitation published")
             page.get_by_role("button",name="Templates",exact=True).click()
             page.get_by_role("button",name="Create from scratch").click()
-            page.get_by_role("button",name="+ Custom text").click()
-            expect(page.get_by_label("Text",exact=True)).to_have_value("Your text")
-            page.get_by_label("Text",exact=True).fill("مرحبا")
-            page.get_by_label("Text",exact=True).press("Tab")
+            page.get_by_role("button",name="Text",exact=True).click()
+            composer=page.get_by_label("New text",exact=True)
+            expect(composer).to_be_visible()
+            expect(page.get_by_role("button",name="Add guest name",exact=True)).to_have_count(0)
+            expect(page.get_by_label("Event field").locator('option[value="guest"]')).to_have_count(1)
+            expect(page.get_by_role("button",name="Add text",exact=True)).to_be_disabled()
+            composer.fill("مرحبا")
+            page.get_by_role("button",name="Add text",exact=True).click()
+            expect(page.get_by_label("Edit selected text",exact=True)).to_have_value("مرحبا")
             page.get_by_role("button",name="Save draft").click()
             expect(page.locator("#status")).to_contain_text("Draft saved")
             saved=row["card"]["studio"]["designs"][-1]

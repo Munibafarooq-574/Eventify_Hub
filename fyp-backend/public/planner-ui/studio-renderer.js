@@ -433,19 +433,67 @@
     }
     return lines;
   }
-  function drawText(ctx,layer,design,event,guest,w,h){
-    const value=layerText(layer,design,event,guest);
-    if(!value)return;
-    const rtl=/[\u0600-\u06ff]/.test(value), font=layer.font==='urdu'||rtl?'urdu':layer.font;
+  // The editor alone displays a sample when no recipient is selected.
+  // Published cards and exports never contain a placeholder.
+  function displayText(layer,design,event,guest,editing=false){
+    return layerText(layer,design,event,guest||(editing&&layer.binding==='guest'?'[Guest Name]':''));
+  }
+  function fitText(ctx,layer,value,w,h){
+    const rtl=/[\u0600-\u06ff]/.test(value),font=layer.font==='urdu'||rtl?'urdu':layer.font;
     let size=layer.size,lines=[],lh=0;
-    const setFont=()=>{ctx.font=(layer.bold?'bold ':'')+size+'px '+fonts[font];};
-    do{setFont();lines=wrap(ctx,value,w-8);lh=size*(font==='urdu'?1.75:1.18);if(lines.length*lh<=h||size<=12)break;size-=2;}while(size>0);
+    do{
+      ctx.font=(layer.bold?'bold ':'')+size+'px '+fonts[font];
+      lines=wrap(ctx,value,Math.max(1,w-8));lh=size*(font==='urdu'?1.75:1.18);
+      if(lines.length*lh<=h||size<=12)break;
+      size=Math.max(12,size-2);
+    }while(size>0);
+    return {lines,lh,size,clipped:lines.length*lh>h+.5};
+  }
+  function drawText(ctx,layer,design,event,guest,w,h,editing=false){
+    const value=displayText(layer,design,event,guest,editing);
+    if(!value)return;
+    const {lines,lh}=fitText(ctx,layer,value,w,h);
     ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
     ctx.fillStyle=layer.color;ctx.textAlign=layer.align;ctx.textBaseline='middle';
     const x=layer.align==='left'?4:layer.align==='right'?w-4:w/2;
     let y=(h-lines.length*lh)/2+lh/2;
     for(const line of lines){ctx.direction=/[\u0600-\u06ff]/.test(line)?'rtl':'ltr';ctx.fillText(line,x,y,w-8);y+=lh;}
     ctx.restore();
+  }
+  // Conservative bounds for visible text, after the same wrapping and font fitting
+  // used by the renderer. Rotated bounds may flag intentional close placement.
+  async function guestLayoutCheck(design,event,guest){
+    await readyFonts();
+    design=normalizeGuestDesign(design);
+    const selected=design.layers.find(l=>l.kind==='text'&&l.binding==='guest');
+    if(!selected)return {hasSlot:false,overlap:false,clipped:false};
+    const [w,h]=ratioSize(design),ctx=document.createElement('canvas').getContext('2d');
+    function bounds(layer){
+      const lw=layer.w*w,lh=layer.h*h,angle=layer.rotation*Math.PI/180;
+      let left=0,right=lw,top=0,bottom=lh,clipped=false;
+      if(layer.kind==='text'){
+        const value=layerText(layer,design,event,guest);
+        if(!value)return null;
+        const fit=fitText(ctx,layer,value,lw,lh);
+        const width=Math.min(Math.max(1,lw-8),Math.max(...fit.lines.map(line=>ctx.measureText(line).width)));
+        left=layer.align==='left'?4:layer.align==='right'?lw-4-width:(lw-width)/2;
+        right=left+width;top=Math.max(0,(lh-fit.lines.length*fit.lh)/2);bottom=Math.min(lh,top+fit.lines.length*fit.lh);
+        clipped=fit.clipped;
+      }
+      const points=[[left,top],[right,top],[right,bottom],[left,bottom]].map(([x,y])=>{
+        const dx=x-lw/2,dy=y-lh/2;
+        return [layer.x*w+lw/2+dx*Math.cos(angle)-dy*Math.sin(angle),layer.y*h+lh/2+dx*Math.sin(angle)+dy*Math.cos(angle)];
+      });
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+      return {l:Math.min(...xs),r:Math.max(...xs),t:Math.min(...ys),b:Math.max(...ys),clipped};
+    }
+    const name=bounds(selected);
+    if(!name)return {hasSlot:true,overlap:false,clipped:false};
+    const overlap=design.layers.some(l=>{
+      if(l===selected||!['text','qr'].includes(l.kind))return false;
+      const b=bounds(l);return b&&Math.min(name.r,b.r)-Math.max(name.l,b.l)>1&&Math.min(name.b,b.b)-Math.max(name.t,b.t)>1;
+    });
+    return {hasSlot:true,overlap,clipped:name.clipped||name.l<0||name.r>w||name.t<0||name.b>h};
   }
   function drawElement(ctx,layer,w,h){
     const c=layer.color;ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=Math.max(2,Math.min(w,h)*.025);
@@ -481,7 +529,7 @@
     for(const layer of design.layers){
       const x=layer.x*w,y=layer.y*h,lw=layer.w*w,lh=layer.h*h;
       ctx.save();ctx.translate(x+lw/2,y+lh/2);ctx.rotate(layer.rotation*Math.PI/180);ctx.translate(-lw/2,-lh/2);
-      if(layer.kind==='text')drawText(ctx,layer,design,event,guest,lw,lh);
+      if(layer.kind==='text')drawText(ctx,layer,design,event,guest,lw,lh,opts.editing);
       else if(layer.kind==='image'){const img=await image(layer.image);if(img){ctx.save();ctx.globalAlpha=layer.opacity??1;if(layer.fit==='contain'){const k=Math.min(lw/img.width,lh/img.height);ctx.drawImage(img,(lw-img.width*k)/2,(lh-img.height*k)/2,img.width*k,img.height*k);}else cover(ctx,img,0,0,lw,lh);ctx.restore();}}
       else if(layer.kind==='element')drawElement(ctx,layer,lw,lh);
       else if(layer.kind==='qr')drawQR(ctx,url,lw,lh,opts.editing);
@@ -524,5 +572,5 @@
     push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
     return new Blob(parts,{type:'application/pdf'});
   }
-  window.plannerStudioRenderer={clone,id,templates,backgrounds,ratioSize,makeDesign,makeUploadedDesign,textLayer,elementLayer,photoLayer,qrLayer,layerText,normalizeGuestDesign,render,readImage,imageBlob,pdfBlob};
+  window.plannerStudioRenderer={clone,id,templates,backgrounds,ratioSize,makeDesign,makeUploadedDesign,textLayer,elementLayer,photoLayer,qrLayer,layerText,displayText,normalizeGuestDesign,guestLayoutCheck,render,readImage,imageBlob,pdfBlob};
 })();

@@ -165,3 +165,16 @@
 .studio .studio-compact-header button,.studio .studio-editor-heading button,.studio .studio-deck-arrow{display:inline-flex;align-items:center;justify-content:center}
 .studio-footer-label{display:inline-flex;justify-content:center;align-items:center;gap:7px}
 .studio-footer-label>.studio-outline-icon{width:18px;height:18px}
+
+/* A single text composer and optional linked fields. */
+.studio-text-panel{display:grid;gap:8px;min-width:0}
+.studio-text-panel .studio-new-text{min-height:58px;max-height:110px;resize:vertical}
+.studio .studio-text-panel .studio-add-text{width:100%;min-height:44px}
+.studio-linked-fields{border-top:1px solid #e7dce4;padding-top:8px;color:#705868;font-size:12px}
+.studio-linked-fields summary{cursor:pointer;font-weight:600}
+.studio-linked-fields[open]>label{margin:8px 0}
+.studio-linked-fields button{width:100%}
+.studio-recipient-preview{width:100%;max-width:360px}
+.studio-recipient-preview .studio-field{display:flex;align-items:center;gap:8px;margin:0}
+.studio-recipient-preview .studio-field>span{flex:none;font-size:11px}
+.studio-recipient-preview select{flex:1;min-width:0;min-height:36px;font-size:12px}
