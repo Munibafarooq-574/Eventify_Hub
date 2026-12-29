@@ -237,43 +237,70 @@ export async function deleteUserData() {
 }
 
 
-type StartupSession = 'onboarding' | 'login' | 'organizer' | 'vendor' | 'retry' | 'cancelled';
+export type StartupFailure = 'offline' | 'unreachable' | 'timeout' | 'server' | 'service' | 'storage';
+export type StartupSession = 'onboarding' | 'login' | 'organizer' | 'vendor' | 'cancelled' | StartupFailure;
 
-// A sleeping backend can take longer than one request. Retry only the
-// read-only verification, never a login or a session-changing operation.
-export const STARTUP_SESSION_DEADLINE_MS = 85_000;
-const STARTUP_REQUEST_TIMEOUT_MS = 25_000;
-const STARTUP_RETRY_DELAYS_MS = [1000, 2000];
+// Verification starts with the splash, not after the artwork. Bound the
+// entire startup (including native storage and stalled response bodies).
+export const STARTUP_SESSION_DEADLINE_MS = 35_000;
+export const STARTUP_SLOW_HINT_MS = 10_000;
+const STARTUP_REQUEST_TIMEOUT_MS = 18_000;
+const STARTUP_RETRY_DELAYS_MS = [600, 1200];
 
-type Verification = { status: number; verified?: { id?: unknown; role?: unknown } };
+type Verification =
+  | { kind: 'verified'; id: string; role: string }
+  | { kind: 'invalid' }
+  | { kind: 'failure'; reason: StartupFailure; retryable: boolean }
+  | { kind: 'cancelled' };
 
-async function requestStartupVerification(token: string, signal: AbortSignal): Promise<Verification | null> {
-  if (signal.aborted) return null;
+const failure = (reason: StartupFailure, retryable = true): Verification =>
+  ({ kind: 'failure', reason, retryable });
+
+// Browser connectivity can definitively report offline; native fetch alone
+// cannot distinguish a broken Internet connection from DNS/TLS/server issues.
+function knownOffline() {
+  return Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+async function requestStartupVerification(token: string, signal: AbortSignal): Promise<Verification> {
+  if (signal.aborted) return { kind: 'cancelled' };
+  if (knownOffline()) return failure('offline', false);
   const controller = new AbortController();
-  let finish: (value: null) => void = () => {};
-  const interrupted = new Promise<null>(resolve => { finish = resolve; });
-  const stop = () => { finish(null); controller.abort(); };
-  signal.addEventListener('abort', stop, { once: true });
-  const timeout = setTimeout(stop, STARTUP_REQUEST_TIMEOUT_MS);
+  let finish: (value: Verification) => void = () => {};
+  const interrupted = new Promise<Verification>(resolve => { finish = resolve; });
+  const stop = (value: Verification) => { finish(value); controller.abort(); };
+  const cancel = () => stop({ kind: 'cancelled' });
+  signal.addEventListener('abort', cancel, { once: true });
+  const timeout = setTimeout(() => stop(failure('timeout')), STARTUP_REQUEST_TIMEOUT_MS);
   try {
-    const request = (async (): Promise<Verification | null> => {
+    const request = (async (): Promise<Verification> => {
       try {
         const response = await fetch(`${API_BASE_URL}/auth/session`, {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
-        if (!response.ok) return { status: response.status };
-        return { status: response.status, verified: await response.json() };
+        if (response.status === 401 || response.status === 403) return { kind: 'invalid' };
+        if (!response.ok) {
+          if (response.status === 408) return failure('timeout');
+          if (response.status === 429 || response.status >= 500) return failure('server');
+          return failure('service', false);
+        }
+        // A proxy can return a successful HTTP status with an HTML error page.
+        // Never interpret that response as a verified account.
+        const verified = await response.json().catch(() => null);
+        if (typeof verified?.id !== 'string' || typeof verified.role !== 'string') {
+          return failure('service');
+        }
+        return { kind: 'verified', id: verified.id, role: verified.role };
       } catch {
-        return null;
+        return signal.aborted ? { kind: 'cancelled' } :
+          knownOffline() ? failure('offline', false) : failure('unreachable');
       }
     })();
-    // Race the entire response, including the body, even on platforms where
-    // the native fetch does not settle immediately after abort.
     return await Promise.race([request, interrupted]);
   } finally {
     clearTimeout(timeout);
-    signal.removeEventListener('abort', stop);
+    signal.removeEventListener('abort', cancel);
   }
 }
 
@@ -290,35 +317,24 @@ function waitForStartupRetry(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function verifyStartupWithRetry(token: string, signal: AbortSignal, isCurrent: () => boolean) {
-  for (let attempt = 0; attempt <= STARTUP_RETRY_DELAYS_MS.length; attempt++) {
-    if (!isCurrent()) return null;
+async function verifyStartupWithRetry(token: string, signal: AbortSignal, isCurrent: () => boolean): Promise<Verification> {
+  for (let attempt = 0; ; attempt++) {
+    if (!isCurrent()) return { kind: 'cancelled' };
     const result = await requestStartupVerification(token, signal);
-    if (!isCurrent()) return null;
-    if (result) {
-      const { status, verified } = result;
-      const valid = status >= 200 && status < 300 &&
-        typeof verified?.id === 'string' && typeof verified.role === 'string';
-      const transient = status === 408 || status === 429 || status >= 500 ||
-        (status >= 200 && status < 300 && !valid);
-      if (valid || !transient) return result;
-    }
-    if (attempt < STARTUP_RETRY_DELAYS_MS.length) {
-      await waitForStartupRetry(STARTUP_RETRY_DELAYS_MS[attempt], signal);
-    }
+    if (!isCurrent()) return { kind: 'cancelled' };
+    if (result.kind !== 'failure' || !result.retryable || attempt >= STARTUP_RETRY_DELAYS_MS.length) return result;
+    await waitForStartupRetry(STARTUP_RETRY_DELAYS_MS[attempt], signal);
   }
-  return null;
 }
 
 export async function restoreStartupSession(signal: AbortSignal): Promise<StartupSession> {
   const version = sessionVersion;
   const isCurrent = () => sessionAvailable && version === sessionVersion && !signal.aborted;
-  const resultIfInactive = (): StartupSession => signal.aborted && version === sessionVersion ? 'retry' : 'cancelled';
   try {
     const [token, rawUser, hasSignedIn] = await Promise.all([
       read('token'), AsyncStorage.getItem('user'), AsyncStorage.getItem('hasSignedIn'),
     ]);
-    if (!isCurrent()) return resultIfInactive();
+    if (!isCurrent()) return 'cancelled';
     if (!token && !rawUser) return hasSignedIn ? 'login' : 'onboarding';
 
     let user: { _id?: unknown; role?: unknown } | null = null;
@@ -333,26 +349,25 @@ export async function restoreStartupSession(signal: AbortSignal): Promise<Startu
     }
 
     const response = await verifyStartupWithRetry(token, signal, isCurrent);
-    if (!isCurrent()) return resultIfInactive();
-    if (!response) return 'retry';
-    if (response.status === 401 || response.status === 403) {
+    if (!isCurrent() || response.kind === 'cancelled') return 'cancelled';
+    if (response.kind === 'failure') return response.reason;
+    if (response.kind === 'invalid') {
       await deleteUserData().catch(() => {});
       return sessionVersion === version + 1 && !signal.aborted ? 'login' : 'cancelled';
     }
-    const verified = response.verified;
-    if (response.status < 200 || response.status >= 300 ||
-        typeof verified?.id !== 'string' || typeof verified.role !== 'string') return 'retry';
 
-    const role = verified.role.trim().toLowerCase();
-    if (verified.id !== user._id || role !== user.role.trim().toLowerCase() ||
+    const role = response.role.trim().toLowerCase();
+    if (response.id !== user._id || role !== user.role.trim().toLowerCase() ||
         !['vendor', 'organizer', 'client'].includes(role)) {
       await deleteUserData().catch(() => {});
       return sessionVersion === version + 1 && !signal.aborted ? 'login' : 'cancelled';
     }
-    await AsyncStorage.setItem('hasSignedIn', 'true');
-    if (!isCurrent()) return resultIfInactive();
+    // Normal restarts already have this marker; avoid an extra disk write
+    // on the critical path when there is nothing to change.
+    if (hasSignedIn !== 'true') await AsyncStorage.setItem('hasSignedIn', 'true').catch(() => {});
+    if (!isCurrent()) return 'cancelled';
     return role === 'vendor' ? 'vendor' : 'organizer';
   } catch {
-    return version !== sessionVersion ? 'cancelled' : 'retry';
+    return !isCurrent() ? 'cancelled' : 'storage';
   }
 }

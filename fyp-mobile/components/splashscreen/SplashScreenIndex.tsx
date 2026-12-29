@@ -2,12 +2,21 @@ import { createElement, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { WebView } from 'react-native-webview';
-import { restoreStartupSession, STARTUP_SESSION_DEADLINE_MS } from '@/store';
+import { restoreStartupSession, STARTUP_SESSION_DEADLINE_MS, STARTUP_SLOW_HINT_MS, type StartupFailure } from '@/store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { weventSplashDocument } from './weventSplashDocument';
 
 const routes = { onboarding: '/sandwich1', login: '/login', organizer: '/dashboard', vendor: '/vendordashboard' } as const;
 const splashSource = { html: weventSplashDocument };
+const failureMessages: Record<StartupFailure | 'cancelled', string> = {
+    offline: 'No internet connection. Reconnect and try again.',
+    unreachable: 'Can’t reach WEncia. Check your connection or try again.',
+    timeout: 'The server is taking too long to respond. Try again.',
+    server: 'WEncia’s server is temporarily unavailable. Try again.',
+    service: 'Could not verify your session. Try again shortly.',
+    storage: 'Could not read your saved session. Try again.',
+    cancelled: 'Session verification was interrupted. Try again.',
+};
 
 export default function SplashScreen() {
     const router = useRouter();
@@ -15,7 +24,8 @@ export default function SplashScreen() {
     const opacity = useRef(new Animated.Value(1)).current;
     const webFrame = useRef<HTMLIFrameElement>(null);
     const [attempt, setAttempt] = useState(0);
-    const [showRetry, setShowRetry] = useState(false);
+    const [failure, setFailure] = useState<StartupFailure | 'cancelled' | null>(null);
+    const [waitingTooLong, setWaitingTooLong] = useState(false);
     const [animationFinished, setAnimationFinished] = useState(false);
     const [artworkFailed, setArtworkFailed] = useState(false);
     const [destination, setDestination] = useState<(typeof routes)[keyof typeof routes] | null>(null);
@@ -24,29 +34,31 @@ export default function SplashScreen() {
         let active = true;
         const controller = new AbortController();
         let timeout: ReturnType<typeof setTimeout> | undefined;
-        const deadline = new Promise<'retry'>(resolve => {
+        const slowHint = setTimeout(() => { if (active) setWaitingTooLong(true); }, STARTUP_SLOW_HINT_MS);
+        const deadline = new Promise<'timeout'>(resolve => {
             timeout = setTimeout(() => {
-                resolve('retry');
+                resolve('timeout');
                 controller.abort();
             }, STARTUP_SESSION_DEADLINE_MS);
         });
         const session = Promise.race([restoreStartupSession(controller.signal), deadline])
-            .finally(() => clearTimeout(timeout));
+            .finally(() => { clearTimeout(timeout); clearTimeout(slowHint); });
 
         void session.then(result => {
             if (!active) return;
-            if (result === 'retry' || result === 'cancelled') {
-                setShowRetry(true);
-                return;
+            if (result === 'onboarding' || result === 'login' || result === 'organizer' || result === 'vendor') {
+                setDestination(routes[result]);
+            } else {
+                setFailure(result);
             }
-            setDestination(routes[result]);
         }).catch(() => {
-            if (active) setShowRetry(true);
+            if (active) setFailure('storage');
         });
 
         return () => {
             active = false;
             clearTimeout(timeout);
+            clearTimeout(slowHint);
             controller.abort();
         };
     }, [attempt]);
@@ -114,13 +126,14 @@ export default function SplashScreen() {
                 )}
                 {animationFinished && !destination && (
                     <View style={[styles.sessionStatus, { bottom: Math.max(24, bottom + 16) }]}>
-                        {showRetry ? (
+                        {failure ? (
                             <>
                                 <Text style={styles.sessionText} accessibilityLiveRegion="polite">
-                                    Unable to connect. Check your internet and try again.
+                                    {failureMessages[failure]}
                                 </Text>
                                 <Pressable accessibilityRole="button" style={styles.retry} onPress={() => {
-                                    setShowRetry(false);
+                                    setFailure(null);
+                                    setWaitingTooLong(false);
                                     setAttempt(value => value + 1);
                                 }}>
                                     <Text style={styles.retryText}>Try again</Text>
@@ -129,7 +142,7 @@ export default function SplashScreen() {
                         ) : (
                             <>
                                 <ActivityIndicator color="#fff" size="small" />
-                                <Text style={styles.sessionText} accessibilityLiveRegion="polite">Getting things ready…</Text>
+                                <Text style={styles.sessionText} accessibilityLiveRegion="polite">{waitingTooLong ? 'Still connecting to WEncia…' : 'Connecting to WEncia…'}</Text>
                             </>
                         )}
                     </View>
