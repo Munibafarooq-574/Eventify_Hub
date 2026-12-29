@@ -18,17 +18,41 @@
   const btn=(label,fn,attrs={})=>n('button',{type:'button',onclick:fn,...attrs},label);
   // replaceChildren() coerces raw null to text on WebKit and Chromium.
   const replace=(target,...children)=>target.replaceChildren(...children.flat(Infinity).filter(v=>v!=null&&v!==false));
-  const icon=(mark)=>n('span',{class:'studio-icon','aria-hidden':'true'},mark);
-  // SVG action icons render consistently across Android and iOS WebViews.
-  function savedActionIcon(kind){
+  // Use one monochrome SVG icon set instead of platform-dependent emoji glyphs.
+  const outlinePaths={
+    edit:['M12 20H4v-4L16 4l4 4-12 12','M14 6l4 4'],
+    copy:['M8 8h12v12H8z','M16 8V4H4v12h4'],
+    delete:['M3 6h18','M9 6V3h6v3','M5 6l1 15h12l1-15','M10 10v7','M14 10v7'],
+    text:['M4 6h16','M12 6v14','M8 20h8','M4 6v3','M20 6v3'],
+    photo:['M3 3h18v18H3z','M3 18l6-6 4 4 3-3 5 5','M16 8a2 2 0 1 0-4 0 2 2 0 0 0 4 0'],
+    background:['M3 3h18v18H3z','M3 15 15 3','M9 21 21 9'],
+    elements:['M12 3l9 9-9 9-9-9z','M12 8v8','M8 12h8'],
+    layers:['m12 3 9 5-9 5-9-5z','m3 12 9 5 9-5','m3 16 9 5 9-5'],
+    download:['M12 3v12','m7 10 5 5 5-5','M4 16v5h16v-5'],
+    share:['M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6','M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6','M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6','m8.6 10.5 6.8-4','m8.6 13.5 6.8 4'],
+    back:['m15 18-6-6 6-6'],
+    next:['m9 18 6-6-6-6'],
+    undo:['M4 11V5','M4 11h6','M4 11c3-5 9-6 13-3 3 2 4 5 3 9'],
+    redo:['M20 11V5','M20 11h-6','M20 11c-3-5-9-6-13-3-3 2-4 5-3 9'],
+    check:['m4 12 5 5L20 6'],
+    close:['m6 6 12 12','M18 6 6 18'],
+    plus:['M12 5v14','M5 12h14'],
+    minus:['M5 12h14'],
+    upload:['M12 16V4','m7 9 5-5 5 5','M4 16v5h16v-5'],
+    color:['M12 3c-3 4-7 8-7 12a7 7 0 0 0 14 0c0-4-4-8-7-12Z'],
+    resize:['M4 4h6','M4 4v6','M20 20h-6','M20 20v-6','M4 4l6 6','m14 14 6 6'],
+    rotate:['M3 11a9 9 0 1 1 3 8','M3 4v7h7'],
+    fit:['M3 3h18v18H3z','M7 7h10v10H7z']
+  };
+  function outlineIcon(kind){
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
-    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
-    svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');
-    svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
-    const paths={edit:['M12 20H4v-4L16 4l4 4-12 12','M14 6l4 4'],copy:['M8 8h12v12H8z','M16 8V4H4v12h4'],delete:['M3 6h18','M9 6V3h6v3','M5 6l1 15h12l1-15','M10 10v7','M14 10v7']};
-    for(const d of paths[kind]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);svg.append(path);}
+    const attrs={class:'studio-outline-icon',viewBox:'0 0 24 24','aria-hidden':'true',focusable:'false',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'};
+    for(const [key,value] of Object.entries(attrs))svg.setAttribute(key,value);
+    for(const d of outlinePaths[kind]){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);svg.append(path);}
     return svg;
   }
+  const icon=(kind)=>n('span',{class:'studio-icon','aria-hidden':'true'},outlineIcon(kind));
+  const labeledIcon=(kind,label,style)=>n('span',{class:style},outlineIcon(kind),label);
   const group=(...children)=>n('div',{class:'studio-controls'},children);
   const field=(label,control)=>{control.setAttribute('aria-label',label);return n('label',{class:'studio-field'},n('span',{},label),control);};
   const select=(label,options,value,fn)=>{
@@ -122,9 +146,9 @@
       return n('article',{class:'studio-tile'},btn(thumb(d),()=>open(d),{'aria-label':'Edit '+d.name,class:'studio-preview-button'}),
         n('div',{class:'studio-tile-info'},n('strong',{},d.name),n('small',{class:saved.published?.id===d.id?'studio-published':''},saved.published?.id===d.id?'Event default':'Saved design')),
         n('div',{class:'studio-tile-actions studio-icon-actions'},
-          btn(savedActionIcon('edit'),()=>open(d),{'aria-label':'Edit '+d.name,title:'Edit'}),
-          btn(savedActionIcon('copy'),()=>duplicate(d),{'aria-label':'Duplicate '+d.name,title:'Duplicate'}),
-          btn(savedActionIcon('delete'),()=>api.run(async()=>{const fresh=current(),published=fresh.published?.id===d.id;
+          btn(outlineIcon('edit'),()=>open(d),{'aria-label':'Edit '+d.name,title:'Edit'}),
+          btn(outlineIcon('copy'),()=>duplicate(d),{'aria-label':'Duplicate '+d.name,title:'Duplicate'}),
+          btn(outlineIcon('delete'),()=>api.run(async()=>{const fresh=current(),published=fresh.published?.id===d.id;
             if(!confirm(published?'Delete published design? Existing guest links will retain their assigned cards. New links will use the basic invitation unless another design is selected.':'Delete this draft?'))return;
             const next={...fresh,designs:fresh.designs.filter(item=>item.id!==d.id)};
             if(published)delete next.published;
@@ -335,8 +359,8 @@
         if(direction===1)launch(false,1.3,-.35,1,0,focus);
         else launch(true,0,0,-.97,-.24,focus);
       }
-      const prev=btn('‹',()=>cycle(-1),{'aria-label':'Previous card',class:'studio-deck-arrow',disabled:count<2});
-      const next=btn('›',()=>cycle(1),{'aria-label':'Next card',class:'studio-deck-arrow',disabled:count<2});
+      const prev=btn(outlineIcon('back'),()=>cycle(-1),{'aria-label':'Previous card',class:'studio-deck-arrow',disabled:count<2});
+      const next=btn(outlineIcon('next'),()=>cycle(1),{'aria-label':'Next card',class:'studio-deck-arrow',disabled:count<2});
       deck.addEventListener('keydown',e=>{
         suppressClick=false;
         if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
@@ -353,9 +377,9 @@
         [['templates','Templates'],['saved','My designs'],['send','Send']].map(([id,label])=>btn(label,()=>{s.view=id;draw();},{'aria-pressed':String(active===id)})));
       const file=n('input',{type:'file',accept:'image/jpeg,image/png,image/webp','aria-label':'Upload invitation image',onchange:e=>{const f=e.target.files[0];if(f)api.run(async()=>{const data=await R.readImage(f);open(await R.makeUploadedDesign(data));});}});
       const actions=n('div',{class:'studio-entry-actions'},
-        btn(n('span',{},icon('+'),n('strong',{},'Create from scratch')),()=>open(R.makeDesign('custom')),{class:'studio-entry'}),
-        n('label',{class:'studio-entry studio-upload-entry'},icon('↑'),n('strong',{},'Upload card'),file),
-        btn(n('span',{},icon('✎'),n('strong',{},'Edit existing invitation')),()=>api.run(editExisting),{class:'studio-entry'}));
+        btn(n('span',{},icon('plus'),n('strong',{},'Create from scratch')),()=>open(R.makeDesign('custom')),{class:'studio-entry'}),
+        n('label',{class:'studio-entry studio-upload-entry'},icon('upload'),n('strong',{},'Upload card'),file),
+        btn(n('span',{},icon('edit'),n('strong',{},'Edit existing invitation')),()=>api.run(editExisting),{class:'studio-entry'}));
       const selected=saved.designs.find(d=>d.id===saved.published?.id)||saved.designs[saved.designs.length-1];
       let body;
       if(active==='send')body=api.sharing;
@@ -409,7 +433,7 @@
       const number=(name,key,min,max)=>input(name,l[key],v=>setLayer({[key]:clamp(Number(v)||0,min,max)},false),{type:'number',min,max});
       const reorder=direction=>change(d=>{const i=d.layers.indexOf(l),j=clamp(i+direction,0,d.layers.length-1);[d.layers[i],d.layers[j]]=[d.layers[j],d.layers[i]];});
       const remove=()=>change(d=>{d.layers=d.layers.filter(item=>item.id!==l.id);s.selected=null;s.toolsCollapsed=true;});
-      const action=(mark,label,fn)=>btn(n('span',{class:'studio-action-label'},n('span',{'aria-hidden':'true'},mark),label),fn,{'aria-label':label});
+      const action=(kind,label,fn)=>btn(labeledIcon(kind,label,'studio-action-label'),fn,{'aria-label':label});
       const tab=(mark,label)=>action(mark,label,()=>{s.propertyTab=s.propertyTab===label?null:label;draw();});
       let detail=null;
       if(s.propertyTab==='Font')detail=group(select('Font',[['serif','Elegant serif'],['sans','Modern'],['calligraphy','Calligraphy'],['urdu','Urdu Nastaliq']],l.font,v=>setLayer({font:v})),select('Alignment',[['left','Left'],['center','Center'],['right','Right']],l.align,v=>setLayer({align:v})),btn(l.bold?'Regular':'Bold',()=>setLayer({bold:!l.bold})));
@@ -418,13 +442,13 @@
       if(s.propertyTab==='Rotate')detail=number('Rotation','rotation',-180,180);
       if(s.propertyTab==='Fit')detail=group(select('Image fit',[['cover','Fill / crop'],['contain','Fit entire image']],l.fit||'cover',v=>setLayer({fit:v})),input('Opacity (%)',Math.round((l.opacity??1)*100),v=>setLayer({opacity:clamp(Number(v)||0,0,100)/100},false),{type:'range',min:0,max:100}));
       if(s.propertyTab==='Layers')detail=group(btn('Backward',()=>reorder(-1)),btn('Forward',()=>reorder(1)),btn(l.locked?'Unlock':'Lock',()=>setLayer({locked:!l.locked})),btn('Duplicate',()=>add({...R.clone(l),id:R.id()})));
-      return n('div',{class:'studio-properties'},n('div',{class:'studio-editor-heading'},n('strong',{},l.kind==='text'?'Edit selected text':'Edit selected '+l.kind),btn('×',()=>{s.selected=null;s.toolsCollapsed=true;draw();},{'aria-label':'Close editing'})),
+      return n('div',{class:'studio-properties'},n('div',{class:'studio-editor-heading'},n('strong',{},l.kind==='text'?'Edit selected text':'Edit selected '+l.kind),btn(outlineIcon('close'),()=>{s.selected=null;s.toolsCollapsed=true;draw();},{'aria-label':'Close editing'})),
         l.kind==='text'?(l.binding==='guest'?n('div',{},n('p',{class:'muted'},'Guest name updates automatically for each recipient.'),
           select('Preview guest',[['','General invitation'],...api.latest().guests.map(g=>[g.id,g.name])],s.guest,v=>{s.guest=v;draw();}),
           btn('Use custom text instead',()=>setLayer({binding:'custom',text:'Your text'}))):
           n('div',{},n('textarea',{class:'studio-direct-text',maxlength:500,dir:'auto','aria-label':'Edit selected text',oninput:e=>{setLayer({binding:'custom',text:e.target.value},false);}},R.layerText(l,s.design,event,guest()?.name||'')),
             l.binding==='custom'?btn('Use guest name',()=>setLayer({binding:'guest',text:''})):null)):null,
-        n('div',{class:'studio-iconbar'},l.kind==='text'?tab('T','Font'):null,l.color?tab('◉','Color'):null,l.kind==='image'?tab('▧','Fit'):null,tab('↗','Size'),tab('↻','Rotate'),tab('▤','Layers'),action('⌫','Delete',remove)),detail);
+        n('div',{class:'studio-iconbar'},l.kind==='text'?tab('text','Font'):null,l.color?tab('color','Color'):null,l.kind==='image'?tab('fit','Fit'):null,tab('resize','Size'),tab('rotate','Rotate'),tab('layers','Layers'),action('delete','Delete',remove)),detail);
     }
     // Canvas zoom is editor-only view state: never change design coordinates or export size.
     function canvasWorkspace(c){
@@ -433,8 +457,8 @@
       const meter=n('output',{class:'studio-zoom-value','aria-live':'polite'});
       let zoom=clamp(s.canvasZoom||1,1,3),drag=null,pinch=null,ignoreUntilRelease=false;
       const pointers=new Map();
-      const minus=btn('−',()=>setZoom(zoom-.25),{'aria-label':'Zoom out canvas'});
-      const plus=btn('+',()=>setZoom(zoom+.25),{'aria-label':'Zoom in canvas'});
+      const minus=btn(outlineIcon('minus'),()=>setZoom(zoom-.25),{'aria-label':'Zoom out canvas'});
+      const plus=btn(outlineIcon('plus'),()=>setZoom(zoom+.25),{'aria-label':'Zoom in canvas'});
       const reset=btn('Fit',()=>setZoom(1),{'aria-label':'Fit canvas'});
       const remember=()=>{if(view.isConnected)s.canvasScroll={left:view.scrollLeft,top:view.scrollTop};};
       function update(){
@@ -500,15 +524,15 @@
     }
     function editor(){
       const d=s.design;canvas=n('canvas',{class:'studio-canvas',role:'img','aria-label':'Invitation editing canvas'});const workspace=canvasWorkspace(canvas);
-      const action=(mark,label,fn)=>btn(n('span',{class:'studio-action-label'},n('span',{'aria-hidden':'true'},mark),label),fn,{'aria-label':label});
+      const action=(kind,label,fn)=>btn(labeledIcon(kind,label,'studio-action-label'),fn,{'aria-label':label});
       const tool=(mark,label,key)=>action(mark,label,()=>{s.tool=key;s.toolsCollapsed=false;s.propertyTab=null;draw();});
       replace(root,n('div',{class:'studio-compact-editor'},
-        n('div',{class:'studio-compact-header'},btn('‹',goGallery,{'aria-label':'Back to templates'}),n('strong',{},'Invitation Editor'),n('span',{class:'studio-edit-status','aria-live':'polite'},s.dirty?'Unsaved':'Saved'),btn('↶',()=>{if(s.past.length){s.future.push(R.clone(d));s.design=s.past.pop();s.dirty=true;draw();}},{disabled:!s.past.length,'data-studio-undo':'','aria-label':'Undo'}),btn('↷',()=>{if(s.future.length){s.past.push(R.clone(d));s.design=s.future.pop();s.dirty=true;draw();}},{disabled:!s.future.length,'data-studio-redo':'','aria-label':'Redo'}),btn('✓',()=>api.run(()=>persist(false)),{'aria-label':'Save draft'})),
+        n('div',{class:'studio-compact-header'},btn(outlineIcon('back'),goGallery,{'aria-label':'Back to templates'}),n('strong',{},'Invitation Editor'),n('span',{class:'studio-edit-status','aria-live':'polite'},s.dirty?'Unsaved':'Saved'),btn(outlineIcon('undo'),()=>{if(s.past.length){s.future.push(R.clone(d));s.design=s.past.pop();s.dirty=true;draw();}},{disabled:!s.past.length,'data-studio-undo':'','aria-label':'Undo'}),btn(outlineIcon('redo'),()=>{if(s.future.length){s.past.push(R.clone(d));s.design=s.future.pop();s.dirty=true;draw();}},{disabled:!s.future.length,'data-studio-redo':'','aria-label':'Redo'}),btn(outlineIcon('check'),()=>api.run(()=>persist(false)),{'aria-label':'Save draft'})),
         n('div',{class:'studio-compact-stage'},workspace,n('small',{},'Tap any text or image to edit')),
-        !s.toolsCollapsed?n('div',{class:'studio-compact-panel'},s.tool==='Selected'?properties():n('div',{},n('div',{class:'studio-editor-heading'},n('strong',{},s.tool),btn('×',()=>{s.toolsCollapsed=true;draw();},{'aria-label':'Close tools'})),s.tool==='Download'?group(btn('PNG',()=>api.run(()=>exportCard('png'))),btn('JPG',()=>api.run(()=>exportCard('jpg'))),btn('PDF',()=>api.run(()=>exportCard('pdf'))),btn('Share image',()=>api.run(()=>exportCard('png',true)))):toolsPanel())):null,
-        n('div',{class:'studio-iconbar studio-main-tools'},tool('T','Text','Text'),tool('▧','Photo','Photos'),tool('◈','Background','Background'),tool('◇','Elements','Elements'),tool('▤','Layers','Layers')),
-        n('div',{class:'studio-compact-footer'},btn('↓ Download',()=>{s.tool='Download';s.toolsCollapsed=false;draw();}),btn('↗ Share Link',()=>api.run(async()=>{await persist(true);s.mode='gallery';s.view='send';api.showPublishedSend();}),{class:'primary'})),
-        n('details',{class:'studio-extra'},n('summary',{},'Design settings'),input('Design name',d.name,v=>change(d=>d.name=v,false),{maxlength:80}),select('Preview for',[['','General invitation'],...guests.map(g=>[g.id,g.name])],s.guest,v=>{s.guest=v;draw();}),group(tool('↔','Card size','Resize'),tool('◉','Colors','Colors')))));
+        !s.toolsCollapsed?n('div',{class:'studio-compact-panel'},s.tool==='Selected'?properties():n('div',{},n('div',{class:'studio-editor-heading'},n('strong',{},s.tool),btn(outlineIcon('close'),()=>{s.toolsCollapsed=true;draw();},{'aria-label':'Close tools'})),s.tool==='Download'?group(btn('PNG',()=>api.run(()=>exportCard('png'))),btn('JPG',()=>api.run(()=>exportCard('jpg'))),btn('PDF',()=>api.run(()=>exportCard('pdf'))),btn('Share image',()=>api.run(()=>exportCard('png',true)))):toolsPanel())):null,
+        n('div',{class:'studio-iconbar studio-main-tools'},tool('text','Text','Text'),tool('photo','Photo','Photos'),tool('background','Background','Background'),tool('elements','Elements','Elements'),tool('layers','Layers','Layers')),
+        n('div',{class:'studio-compact-footer'},btn(labeledIcon('download','Download','studio-footer-label'),()=>{s.tool='Download';s.toolsCollapsed=false;draw();}),btn(labeledIcon('share','Share Link','studio-footer-label'),()=>api.run(async()=>{await persist(true);s.mode='gallery';s.view='send';api.showPublishedSend();}),{class:'primary'})),
+        n('details',{class:'studio-extra'},n('summary',{},'Design settings'),input('Design name',d.name,v=>change(d=>d.name=v,false),{maxlength:80}),select('Preview for',[['','General invitation'],...guests.map(g=>[g.id,g.name])],s.guest,v=>{s.guest=v;draw();}),group(tool('resize','Card size','Resize'),tool('color','Colors','Colors')))));
       preview();
     }
     function draw(){if(s.mode==='editor'&&s.design)editor();else gallery();}

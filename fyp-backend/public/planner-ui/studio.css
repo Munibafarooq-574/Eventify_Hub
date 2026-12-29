@@ -157,3 +157,11 @@
 .studio .studio-discard-dialog button.studio-discard-keep:not(.primary){background:#f4e8f0;border:1px solid #eadde6;color:#780c60}
 .studio .studio-discard-dialog button.studio-discard-confirm.primary{background:#780c60;border:1px solid #780c60;color:#fff}
 .studio .studio-discard-dialog button:focus-visible{outline:2px solid #780c60;outline-offset:3px}
+
+/* Platform-independent Invitation Studio controls; no emoji font fallback. */
+.studio-outline-icon{display:block;width:20px;height:20px;flex:none;pointer-events:none}
+.studio-icon .studio-outline-icon{width:17px;height:17px}
+.studio-action-label>.studio-outline-icon{width:23px;height:23px}
+.studio .studio-compact-header button,.studio .studio-editor-heading button,.studio .studio-deck-arrow{display:inline-flex;align-items:center;justify-content:center}
+.studio-footer-label{display:inline-flex;justify-content:center;align-items:center;gap:7px}
+.studio-footer-label>.studio-outline-icon{width:18px;height:18px}

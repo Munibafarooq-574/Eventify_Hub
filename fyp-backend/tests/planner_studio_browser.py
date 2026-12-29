@@ -177,6 +177,13 @@ def main():
             expect(deck).to_have_attribute("data-busy","false")
             page.get_by_role("button",name="Use Elegant Nikah").click()
             expect(page.locator(".studio-canvas")).to_be_visible()
+            # Editor controls use SVGs instead of platform-colored emoji glyphs.
+            for label in ["Download","Share Link"]:
+                control=page.get_by_role("button",name=label,exact=True)
+                expect(control).to_have_text(label)
+                expect(control.locator("svg.studio-outline-icon[aria-hidden=true]")).to_have_count(1)
+            for label in ["Text","Photo","Background","Elements","Layers","Back to templates","Undo","Redo","Save draft"]:
+                expect(page.get_by_role("button",name=label,exact=True).locator("svg.studio-outline-icon")).to_have_count(1)
             expect(page.get_by_label("Design name")).to_have_css("font-size","16px")
             zoom=page.locator(".studio-zoom-value")
             viewport=page.locator(".studio-canvas-viewport")
