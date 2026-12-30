@@ -226,10 +226,10 @@
     if (token && !key) headers.Authorization = 'Bearer ' + token;
     if (key) headers['X-Planner-Link'] = key;
     if (body) headers['Content-Type'] = 'application/json';
-    const response = await fetch('/event-planner' + path,{ method, headers, ...(body && { body:JSON.stringify(body) }), cache:'no-store', signal });
+    const response = await fetch('/event-planner' + path,{ method, headers, ...(body && { body:JSON.stringify(body) }), cache:'no-store', credentials:'omit', signal });
     let result;
     try { result = await response.json(); } catch { throw new Error('Planner service is unavailable.'); }
-    if (!response.ok) { const error=new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.'); error.statusCode=response.status; error.code=result.code||result.message?.code; throw error; }
+    if (!response.ok) { const error=new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.'); error.statusCode=response.status; throw error; }
     return result;
   }
   function showPlan(next) {
@@ -898,11 +898,11 @@
   function nativeInviteAction(message) {
     return new Promise((resolve,reject)=>{
       const requestId=id();
-      const timer=setTimeout(()=>finish('timeout'),message.type==='connect-browser'?90000:message.type==='whatsapp'||message.type==='copy-invitation'?12000:60000);
+      const timer=setTimeout(()=>finish('timeout'),message.type==='whatsapp'||message.type==='copy-invitation'?12000:60000);
       function finish(result){
         clearTimeout(timer);shareWaiters.delete(requestId);
         if(result==='ok'||result==='cancelled')resolve(result);
-        else reject(new Error(message.type==='connect-browser'?'Could not open browser connection. Try again from WEncia.':result==='timeout'?'App did not respond. Update or restart WEncia, or copy the link.':result==='invalid'?'App could not verify this invitation link. Refresh Planner and try again.':'The sharing action could not be opened.'));
+        else reject(new Error(result==='timeout'?'App did not respond. Update or restart WEncia, or copy the link.':result==='invalid'?'App could not verify this invitation link. Refresh Planner and try again.':'The sharing action could not be opened.'));
       }
       shareWaiters.set(requestId,finish);
       try{send({...message,requestId});}catch{finish('failed');}
@@ -1024,9 +1024,9 @@
       {label:'Share image',run:()=>action(()=>shareGuestImage(guest.id))},
     ],guest.name);
   }
-  let statusRefreshInFlight=false,lastStatusRefresh=0;
+  let statusRefreshInFlight=false,lastStatusRefresh=0,plannerScreenActive=true;
   function refreshableStatusView(){
-    if(!initialised||shared||inviteKey||!plan||busy||document.hidden||guestEdit||guestSelecting||guestShareOpen||
+    if(!initialised||!plannerScreenActive||shared||inviteKey||!plan||busy||document.hidden||guestEdit||guestSelecting||guestShareOpen||
       document.querySelector('dialog[open]')||document.activeElement?.matches('input,select,textarea'))return false;
     return Boolean(previewState||tab==='Guests'||(tab==='Invitations'&&content.querySelector('.planner-send-view')?.getClientRects().length));
   }
@@ -1048,6 +1048,11 @@
     }catch{/* Existing UI remains usable; Refresh RSVP is available on demand. */}
     finally{statusRefreshInFlight=false;}
   }
+  // Native foreground/focus is separate from browser document visibility.
+  window.setPlannerScreenActive = active => {
+    plannerScreenActive=active===true;
+    if(plannerScreenActive)void refreshVisibleStatus();
+  };
   window.addEventListener('focus',()=>void refreshVisibleStatus());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshVisibleStatus();});
   function closeInvitationPreview(){
@@ -1081,13 +1086,6 @@
       cardPreview(plan.event,guest.invite?assignedCard(guest):designCard(studioChoice(),guest),guest.name,guest.invite?invitationUrl(guest):''),
       info(stateLabel==='Pending'?'Invitation not yet marked as sent.':stateLabel==='Sent'?'Awaiting guest response.':stateLabel==='Confirmed'?'Guest accepted the invitation.':'Guest declined the invitation.'),
       button(stateLabel==='Sent'?'Resend invitation':'Share invitation',()=>invitationShareMenu(guest),{class:'primary planner-preview-share'}),
-      bridge()&&validKey(guest.invite)?button('Connect browser',()=>action(async()=>{
-        shareFeedback('Preparing secure connection…',false,true);
-        try {
-          const result=await nativeInviteAction({type:'connect-browser',key:guest.invite});
-          shareFeedback(result==='cancelled'?'Connection cancelled.':'Enter the code in your browser.');
-        }catch(error){shareFeedback(error.message||'Could not connect browser.',true);}
-      }),{class:'text-button'}):null,
       canMarkSent(guest)?button('Mark as sent',()=>sentConfirmation(guest.id),{class:'text-button'}):null,
       button(previewState.returnTab==='Guests'?'Back to guest list':'Back to invitations',closeInvitationPreview,{class:'text-button planner-preview-back'})));
   }
@@ -1313,58 +1311,20 @@
     content.prepend(panel(input('link','Share link',{value:address,readonly:true})));
     notice('Copy the link from the field above.');
   }
-  async function clearLegacyOrganizerSession() {
-    const response=await fetch('/auth/planner-organizer-signout',{method:'POST',credentials:'same-origin',cache:'no-store'});
-    if(!response.ok)throw new Error('Could not clear the old session. Please try again.');
-  }
-  async function disconnectBrowserSession() {
-    const response=await fetch('/event-planner/invitation/browser-session/disconnect',{
-      method:'POST',credentials:'same-origin',cache:'no-store',
-      headers:{'Content-Type':'application/json'},body:'{}'
-    });
-    if(!response.ok)throw new Error('Could not disconnect browser. Please try again.');
-  }
-  function disconnectedView(expired) {
-    title.textContent='Invitation';
-    content.replaceChildren(panel(section(expired?'Browser connection expired':'Browser disconnected'),
-      info('Open Organizer Preview in WEncia and choose Connect browser to reconnect.'),
-      expired?button('Continue as guest',()=>action(async()=>{await disconnectBrowserSession();await publicInvite();}),{class:'text-button'}):null));
-  }
-  async function publicInvite(verified) {
-    let current=verified;
-    if(!current){
-      try { current=await request('/invitation','GET',undefined,inviteKey); }
-      catch(error) {
-        if(error.code==='BROWSER_SESSION_EXPIRED'){disconnectedView(true);return;}
-        if(error.statusCode!==401&&error.statusCode!==403)throw error;
-        await clearLegacyOrganizerSession();
-        current=await request('/invitation','GET',undefined,inviteKey);
-      }
-    }
+  async function publicInvite() {
+    const current=await request('/invitation','GET',undefined,inviteKey);
+    // Public capability links never provide an organizer session.
+    if(current.organizer)throw new Error('Open WEncia Planner to manage your invitation.');
     title.textContent='Invitation';
     const language=current.card.studio?.published?.language||current.card.language;
     const ur=language==='ur';
     const accepted=current.status==='Confirmed';
     const locked=accepted||current.status==='Declined';
     const submit=state=>action(async()=>{
-      try { await request('/invitation','POST',{status:state},inviteKey); }
-      catch(error){if(error.code==='BROWSER_SESSION_EXPIRED'){disconnectedView(true);return;}throw error;}
+      await request('/invitation','POST',{status:state},inviteKey);
       await publicInvite();
     });
-    const statusLabel=invitationStatus(current);
-    const organizerResponse=()=>el('section',{class:'public-rsvp organizer-response','aria-label':'Organizer preview'},
-      el('div',{class:'organizer-preview-header'},
-        section('Organizer preview'),
-        button(tileIcon('M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-4l2 3M19 15a8 8 0 0 1-13 4l-2-3'),()=>action(async()=>{
-          await publicInvite();shareFeedback('RSVP refreshed.');
-        }),{class:'organizer-refresh','aria-label':'Refresh RSVP',title:'Refresh RSVP'})),
-      el('div',{class:'organizer-preview-guest'},
-        el('div',{},el('small',{},'Guest'),el('strong',{},current.guest)),
-        el('span',{class:'studio-guest-status '+statusLabel.toLowerCase(),role:'status'},statusLabel)),
-      info(locked?'Your guest has responded.':statusLabel==='Sent'?'Waiting for the guest to respond.':'Invitation not yet marked as sent.'),
-      button('Share invitation',()=>action(()=>shareLink(guestInviteLabel(current.event,current.guest),invitationUrl({invite:inviteKey}),true)),{class:'primary'}),
-      button('Disconnect browser',()=>action(async()=>{await disconnectBrowserSession();disconnectedView(false);}),{class:'text-button'}));
-    const response=current.organizer?organizerResponse():locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
+    const response=locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
       tileIcon(accepted?'M5 12l4 4L19 6':'M6 6l12 12M18 6L6 18'),
       el('h2',{},accepted?(ur?'دعوت قبول کر لی گئی':'Invitation accepted!'):(ur?'دعوت سے معذرت':'Invitation declined')),
       info(accepted?(ur?'ہم آپ کے منتظر ہیں۔':'We look forward to celebrating with you.'):(ur?'اطلاع دینے کا شکریہ۔':'Thank you for letting us know.')),
@@ -1378,7 +1338,7 @@
         info(ur?'آپ صرف ایک بار جواب دے سکتے ہیں۔':'You can respond only once.'));
     content.replaceChildren(el('div',{},cardPreview(current.event,current.card,current.guest,location.href),
       current.event.venue?el('a',{class:'studio-venue-link',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(current.event.venue),target:'_blank',rel:'noopener noreferrer'},'View venue on map'):null,
-      current.organizer?null:el('div',{class:'organizer-entry'},info((ur?'دعوت برائے: ':'Invitation for: ')+current.guest)),
+      el('div',{class:'organizer-entry'},info((ur?'دعوت برائے: ':'Invitation for: ')+current.guest)),
       response));
   }
 
@@ -1412,6 +1372,8 @@
     token=value;
     if(initialised)return;
     initialised=true;
+    // Only the authenticated Planner starts this timer, never the public guest page.
+    window.setInterval(()=>void refreshVisibleStatus(),10000);
     if(target&&/^[a-f0-9]{24}$/i.test(target.plannerId)&&typeof target.guestId==='string'&&validKey(target.key)) {
       void action(()=>startInvitationTarget(target));
     } else void action(startDashboard);

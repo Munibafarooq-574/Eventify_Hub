@@ -1,74 +1,22 @@
-import { Body, Controller, Get, Header, Headers, Param, Patch, Post, Req, UseGuards, Injectable, ExecutionContext, ForbiddenException, HttpCode, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, Param, Patch, Post, Req, UseGuards, Injectable, ExecutionContext } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { Request, Response } from 'express';
-import { PlannerBrowserSessionService, browserCookie, browserCookieOptions, readBrowserCookie } from './planner-browser-session.service';
 import { PlannerService } from './planner.service';
 
 type RequestWithUser = { user: { id: string; role: string } };
 
-// Public invitations remain accessible without an account. If the browser
-// carries organizer authentication, resolve its scoped session or legacy JWT.
+// Public invitations do not use browser cookies. Native callers can explicitly
+// authenticate to resolve an owned invitation and enter the private Planner.
 @Injectable()
 export class OptionalInvitationAuthGuard extends JwtAuthGuard {
-  constructor(private readonly browserSessions: PlannerBrowserSessionService) { super(); }
-
   canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest();
-    if (!req.headers.authorization) {
-      const scoped = readBrowserCookie(req.headers.cookie);
-      if (scoped !== undefined) return this.browserSessions.resolve(scoped).then(user => { req.user = user; return true; });
-      const cookie = String(req.headers.cookie || '').split(';').map(value => value.trim())
-        .find(value => value.startsWith('wencia_planner_organizer='));
-      if (cookie) req.headers.authorization = 'Bearer ' + cookie.slice('wencia_planner_organizer='.length);
-    }
     return req.headers.authorization ? super.canActivate(context) : true;
   }
 }
 
 @Controller('event-planner')
 export class PlannerController {
-  constructor(private readonly planner: PlannerService, private readonly browserSessions: PlannerBrowserSessionService) {}
-
-  // Browser redemption must come from our own secure page, not a cross-site form/fetch.
-  private browserOrigin(req: Request) {
-    if (req.get('origin') !== 'https://eventify-hub.onrender.com' || !req.is('application/json')) {
-      throw new ForbiddenException('Open the WEncia connection page to continue.');
-    }
-  }
-
-  @Post('invitation/browser-session')
-  @Header('Cache-Control', 'private, no-store')
-  @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
-  async createBrowserSession(@Req() req: RequestWithUser, @Headers('authorization') authorization: string, @Body('key') key: unknown) {
-    if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(key)) throw new ForbiddenException('Select an invitation you own.');
-    const invitation = await this.planner.rsvp(key, undefined, req.user);
-    if (!invitation.organizer) throw new ForbiddenException('Select an invitation you own.');
-    return this.browserSessions.issue(req.user, authorization, key);
-  }
-
-  @Post('invitation/browser-session/redeem')
-  @Header('Cache-Control', 'private, no-store')
-  @HttpCode(200)
-  async redeemBrowserSession(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body('ticket') ticket: unknown, @Body('pin') pin: unknown) {
-    this.browserOrigin(req);
-    const result = await this.browserSessions.redeem(ticket, pin);
-    await this.browserSessions.revoke(readBrowserCookie(req.headers.cookie));
-    res.clearCookie('wencia_planner_organizer', { httpOnly: true, secure: true, sameSite: 'strict', path: '/event-planner/invitation' });
-    res.cookie(browserCookie, result.session, { ...browserCookieOptions, maxAge: Math.max(0, result.expiresAt.getTime() - Date.now()) });
-    return { invitationKey: result.invitationKey };
-  }
-
-  @Post('invitation/browser-session/disconnect')
-  @Header('Cache-Control', 'private, no-store')
-  @HttpCode(200)
-  async disconnectBrowserSession(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    this.browserOrigin(req);
-    await this.browserSessions.revoke(readBrowserCookie(req.headers.cookie));
-    res.clearCookie(browserCookie, browserCookieOptions);
-    res.clearCookie('wencia_planner_organizer', { httpOnly: true, secure: true, sameSite: 'strict', path: '/event-planner/invitation' });
-    return { disconnected: true };
-  }
+  constructor(private readonly planner: PlannerService) {}
 
   @Get()
   @Header('Cache-Control', 'no-store')

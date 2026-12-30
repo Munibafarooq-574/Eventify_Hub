@@ -28,15 +28,6 @@ export class PlannerPreviewController {
     }] : [];
   }
 
-  @Get('p/connect')
-  @Header('Cache-Control', 'private, no-store')
-  @Header('Referrer-Policy', 'no-referrer')
-  @Header('X-Frame-Options', 'DENY')
-  @Header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
-  connect(@Res() response: Response) {
-    response.sendFile(join(__dirname, '../../public/p', 'connect.html'));
-  }
-
   @Get('p/:kind')
   @Header('Referrer-Policy', 'no-referrer')
   preview(@Param('kind') kind: string, @Res() response: Response) {

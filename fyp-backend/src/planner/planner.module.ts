@@ -5,8 +5,6 @@ import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { Order, OrderSchema } from '../schemas/order.schema';
 import { PlannerController, OptionalInvitationAuthGuard } from './planner.controller';
-import { User, UserSchema } from '../schemas/user.schema';
-import { PlannerBrowserSessionService, browserSessionModel, browserSessionSchema } from './planner-browser-session.service';
 import { PlannerService } from './planner.service';
 import { PlannerPreviewController } from './planner-preview.controller';
 
@@ -32,10 +30,8 @@ plannerSchema.index({ 'expenses.due': 1 });
   imports: [AuthModule, NotificationsModule, MongooseModule.forFeature([
     { name: 'EventPlanner', schema: plannerSchema },
     { name: Order.name, schema: OrderSchema },
-    { name: User.name, schema: UserSchema },
-    { name: browserSessionModel, schema: browserSessionSchema },
   ])],
   controllers: [PlannerController, PlannerPreviewController],
-  providers: [PlannerService, PlannerBrowserSessionService, OptionalInvitationAuthGuard],
+  providers: [PlannerService, OptionalInvitationAuthGuard],
 })
 export class PlannerModule {}

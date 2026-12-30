@@ -1,5 +1,5 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -12,7 +12,6 @@ import { API_BASE_URL } from '@/services/apiConfig';
 import { getSecureData } from '@/store';
 import { openPlannerGuestDialer } from '@/utils/plannerGuestCall';
 import { isPlannerGuestShareLink, isPlannerMessageSource, isPlannerInvitationLink, isPlannerInvitationShareText, openPlannerWhatsApp, plannerWhatsAppUrls } from '@/utils/plannerShareLink';
-import { createPlannerBrowserConnection } from '@/utils/plannerBrowserConnection';
 import { handlePlannerHardwareBack } from '@/utils/plannerBack';
 
 const plannerUrl = API_BASE_URL + '/public/planner-ui/index.html';
@@ -29,7 +28,6 @@ type PlannerMessage = {
     role?: string;
     eventName?: string;
     phone?: unknown;
-    key?: unknown;
 };
 
 export type InvitationTarget = { plannerId: string; guestId: string; key: string };
@@ -38,6 +36,7 @@ export default function PlannerScreen({ invitationTarget }: { invitationTarget?:
     const { bottom } = useSafeAreaInsets();
     const nativeFrame = useRef<WebView<object>>(null);
     const pageReady = useRef(false);
+    const plannerActive = useRef(false);
     const webFrame = useRef<HTMLIFrameElement>(null);
     const [token, setToken] = useState<string | null>();
     const [failed, setFailed] = useState(false);
@@ -51,6 +50,19 @@ export default function PlannerScreen({ invitationTarget }: { invitationTarget?:
         return () => { active = false; };
     }, []));
 
+    useFocusEffect(useCallback(() => {
+        if (Platform.OS === 'web') return;
+        const update = (active: boolean) => {
+            plannerActive.current = active;
+            if (pageReady.current) nativeFrame.current?.injectJavaScript(
+                'window.setPlannerScreenActive?.(' + JSON.stringify(active) + '); true;',
+            );
+        };
+        update(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+        const subscription = AppState.addEventListener('change', state => update(state === 'active'));
+        return () => { subscription.remove(); update(false); };
+    }, []));
+
     const handleMessage = useCallback(async (message: PlannerMessage): Promise<void | 'cancelled' | 'invalid'> => {
         switch (message.type) {
             case 'ready':
@@ -60,7 +72,7 @@ export default function PlannerScreen({ invitationTarget }: { invitationTarget?:
                 } else {
                     pageReady.current = true;
                     nativeFrame.current?.injectJavaScript(
-                        'window.plannerPlatform=' + JSON.stringify(Platform.OS) + '; window.startWenciaPlanner?.(' + JSON.stringify(token) + ',' + JSON.stringify(invitationTarget ?? null) + '); true;',
+                        'window.plannerPlatform=' + JSON.stringify(Platform.OS) + '; window.setPlannerScreenActive?.(' + JSON.stringify(plannerActive.current) + '); window.startWenciaPlanner?.(' + JSON.stringify(token) + ',' + JSON.stringify(invitationTarget ?? null) + '); true;',
                     );
                 }
                 return;
@@ -80,23 +92,6 @@ export default function PlannerScreen({ invitationTarget }: { invitationTarget?:
                     catch { Alert.alert('Call guest', 'Could not open the phone dialer on this device.'); }
                 }
                 return;
-            case 'connect-browser': {
-                if (!token || Platform.OS === 'web') return 'invalid';
-                // Initialize from the current authenticated app session; never open a URL supplied by the page.
-                const latestToken = await getSecureData('token');
-                if (!latestToken || latestToken !== token) return 'invalid';
-                const connection = await createPlannerBrowserConnection(plannerOrigin, latestToken, message.key);
-                const consent = await new Promise<boolean>(resolve => Alert.alert(
-                    'Connect your browser',
-                    'Your one-time code: ' + connection.pin + '\nEnter this code in your browser within 5 minutes. Do not share it.',
-                    [{ text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-                        { text: 'Open browser', onPress: () => resolve(true) }],
-                    { cancelable: true, onDismiss: () => resolve(false) },
-                ));
-                if (!consent) return 'cancelled';
-                await Linking.openURL(connection.url);
-                return;
-            }
             case 'whatsapp':
                 if (typeof message.text !== 'string' || message.text.length >= 3000 ||
                     (message.requestId && (!token || !isPlannerInvitationShareText(message.text, plannerOrigin)))) {
@@ -161,7 +156,7 @@ export default function PlannerScreen({ invitationTarget }: { invitationTarget?:
     const dispatch = useCallback((message: PlannerMessage) => {
         if (!message || typeof message.type !== 'string') return;
         const requestId = typeof message.requestId === 'string' && /^[a-f0-9]{32}$/.test(message.requestId) &&
-            ['whatsapp', 'share', 'copy-invitation', 'file', 'connect-browser'].includes(message.type) ? message.requestId : null;
+            ['whatsapp', 'share', 'copy-invitation', 'file'].includes(message.type) ? message.requestId : null;
         const reply = (result: 'ok' | 'failed' | 'cancelled' | 'invalid') => {
             if (requestId && Platform.OS !== 'web') nativeFrame.current?.injectJavaScript(
                 'window.plannerInviteShareResult?.(' + JSON.stringify(requestId) + ',' + JSON.stringify(result) + '); true;',

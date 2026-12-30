@@ -62,10 +62,8 @@ Deployment checklist:
 
 Unit checks: `node --test scripts/invitation-link.test.cjs`. Never put the example signing identifiers from the tests into production.
 
-### Expo Go browser connection (no Apple membership required)
+### Testing on Expo Go
 
-For organizer testing on an iPhone using Expo Go, open **Guest List → Preview invitation** for a guest whose share link already exists (or use Send → guest menu → Preview invitation). Choose **Connect browser**. WEncia shows a six-digit code and opens the private connection page in the device's default browser. Enter the code within five minutes. After connecting, the invitation displays Organizer Preview in that browser. Opening the normal WhatsApp invitation URL in the same browser profile will show the organizer preview for events owned by the connected account; other guests still have the public RSVP page. If WhatsApp opens an isolated browser, choose Open in Safari (or the browser you connected).
+The sender checks **Planner → Guest List → Preview invitation**, or **Invitation Studio → Send → guest menu → Preview invitation** while signed into WEncia. No browser sign-in, OTP or connection is required. The preview, guest list and Send view refresh their RSVP status about every ten seconds while visible, and on returning to the app. A manual refresh remains available in the preview.
 
-The connection lasts until the authenticated app token's expiry, at most 24 hours, and can be explicitly ended with Disconnect browser. If the app is signed out locally, disconnect the browser separately; account blocking or session-version revocation invalidates it on the server. No mobile number matching, Apple signing configuration or special Expo Go linking is needed. The guest URL remains unchanged.
-
-This flow uses the live Render origin, so deploy the backend and refresh Expo Go first. Do not send the connection code or private connection link to guests. Targeted mobile check: `node --test scripts/planner-browser-connection.test.cjs`.
+Send the public WhatsApp link to a guest. In Expo Go, opening that same link in Safari or another browser always shows the guest's RSVP page, even on the sender's phone. The browser cannot see the native login; use the in-app preview to check responses. Guests do not need an account. Signed native builds may still route verified links into the authenticated owner's private preview as described above.

@@ -60,13 +60,6 @@ describe('Planner public link previews', () => {
       if (android === undefined) delete process.env.WENCIA_ANDROID_SHA256_FINGERPRINTS; else process.env.WENCIA_ANDROID_SHA256_FINGERPRINTS = android;
     }
   });
-  it('serves a no-store, frame-denied browser connection page without exposing ticket data', async () => {
-    const result = await request(app.getHttpServer()).get('/p/connect').expect(200).expect('Cache-Control', /no-store/).expect('X-Frame-Options', 'DENY');
-    expect(result.text).toContain('browser-connect.js');
-    expect(result.text).toContain('Connection code');
-    expect(result.text).not.toContain('password');
-    expect(result.headers['content-security-policy']).toContain("frame-ancestors 'none'");
-  });
   it('rejects unknown preview types', async () => {
     await request(app.getHttpServer()).get('/p/unknown').expect(404);
   });
