@@ -96,6 +96,7 @@ export default function RootLayout() {
         <Stack.Screen name="splashscreen" options={{ headerShown: false }} />
         <Stack.Screen name="start" options={{ headerShown: false }} />
         <Stack.Screen name="vendorreview" options={{ headerShown: false }} />
+        <Stack.Screen name="invitation-link" options={{ headerShown: false }} />
         <Stack.Screen name="planner" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="bottomnotification" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="bottommessages" options={{ headerShown: false }} />

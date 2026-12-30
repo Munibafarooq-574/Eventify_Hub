@@ -70,7 +70,7 @@ describe('Event Planner permissions and RSVP', () => {
     const sender = await service.rsvp(invite, undefined, owner);
     const recipient = await service.rsvp(invite);
     const other = await service.rsvp(invite, undefined, { id: 'another-user', role: 'organizer' });
-    expect(sender).toEqual({ ...recipient, organizer: true });
+    expect(sender).toEqual({ ...recipient, organizer: true, plannerId: String(plannerId), guestId: guest.id });
     expect(other).toEqual(recipient);
     expect(sender).not.toHaveProperty('owner');
   });

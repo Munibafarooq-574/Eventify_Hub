@@ -38,6 +38,28 @@ describe('Planner public link previews', () => {
       expect(response.text).toContain('src="/public/planner-ui/planner.js"');
     }
   });
+  it('serves only the signed app association identities for invitation links', async () => {
+    const ios = process.env.WENCIA_IOS_TEAM_ID, android = process.env.WENCIA_ANDROID_SHA256_FINGERPRINTS;
+    const fingerprint = Array(32).fill('AB').join(':');
+    try {
+      delete process.env.WENCIA_IOS_TEAM_ID;
+      delete process.env.WENCIA_ANDROID_SHA256_FINGERPRINTS;
+      await request(app.getHttpServer()).get('/.well-known/apple-app-site-association').expect(200, { applinks: { apps: [], details: [] } });
+      await request(app.getHttpServer()).get('/.well-known/assetlinks.json').expect(200, []);
+      process.env.WENCIA_IOS_TEAM_ID = 'ABC1234567';
+      process.env.WENCIA_ANDROID_SHA256_FINGERPRINTS = fingerprint.toLowerCase() + ',invalid,' + fingerprint;
+      await request(app.getHttpServer()).get('/.well-known/apple-app-site-association').expect('Content-Type', /json/).expect(200, {
+        applinks: { apps: [], details: [{ appID: 'ABC1234567.com.munibafarooq574.fypfrontendv3', paths: ['/p/i'] }] },
+      });
+      await request(app.getHttpServer()).get('/.well-known/assetlinks.json').expect('Content-Type', /json/).expect(200, [{
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: { namespace: 'android_app', package_name: 'com.munibafarooq574.fypfrontendv3', sha256_cert_fingerprints: [fingerprint] },
+      }]);
+    } finally {
+      if (ios === undefined) delete process.env.WENCIA_IOS_TEAM_ID; else process.env.WENCIA_IOS_TEAM_ID = ios;
+      if (android === undefined) delete process.env.WENCIA_ANDROID_SHA256_FINGERPRINTS; else process.env.WENCIA_ANDROID_SHA256_FINGERPRINTS = android;
+    }
+  });
   it('rejects unknown preview types', async () => {
     await request(app.getHttpServer()).get('/p/unknown').expect(404);
   });

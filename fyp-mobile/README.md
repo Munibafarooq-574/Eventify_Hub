@@ -48,3 +48,16 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Invitation links (organizer/guest routing)
+
+Shared RSVP links remain `https://eventify-hub.onrender.com/p/i#<key>`. A verified native link opens WEncia and checks the saved session against the invitation owner on the server. The organizer sees the existing private preview and status; signed-out or non-owner app users are sent to the public RSVP page on a non-associated path. Network or authentication errors cannot silently become an organizer preview. No phone-number matching, extra organizer login, or session token in a shared URL is used.
+
+Deployment checklist:
+
+1. In the Render backend environment set `WENCIA_IOS_TEAM_ID` to the actual ten-character Apple Developer Team ID and `WENCIA_ANDROID_SHA256_FINGERPRINTS` to the comma-separated SHA-256 fingerprints of the signing certificates of the distributed Android build(s). These are public signing identifiers, not passwords or private keys. Without valid values, the server deliberately returns empty associations.
+2. Deploy the backend and verify HTTP 200 JSON from `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`. Association is limited to `/p/i` by the iOS paths and Android manifest.
+3. Build and install a new signed native development/production app after the association configuration is deployed. Expo Go / Metro reload alone cannot register verified app links. For iOS, confirm Associated Domains entitlement in the provisioning profile; on Android, use the fingerprint of the exact APK/AAB signing certificate (including Play App Signing if applicable).
+4. Tap the same shared link from WhatsApp on a signed-in organizer device, a signed-in non-owner device and a browser-only guest. The organizer should see the private card and status, the guests the response page. Test both cold and already-running app, an invalid link, expired session and resend/refresh. Browser or OS user settings may keep a link in a browser; browser-only access cannot discover a native login, so the organizer should use the app's Planner preview in that case.
+
+Unit checks: `node --test scripts/invitation-link.test.cjs`. Never put the example signing identifiers from the tests into production.

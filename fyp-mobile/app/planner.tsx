@@ -30,7 +30,9 @@ type PlannerMessage = {
     phone?: unknown;
 };
 
-export default function PlannerScreen() {
+export type InvitationTarget = { plannerId: string; guestId: string; key: string };
+
+export default function PlannerScreen({ invitationTarget }: { invitationTarget?: InvitationTarget } = {}) {
     const { bottom } = useSafeAreaInsets();
     const nativeFrame = useRef<WebView<object>>(null);
     const pageReady = useRef(false);
@@ -56,7 +58,7 @@ export default function PlannerScreen() {
                 } else {
                     pageReady.current = true;
                     nativeFrame.current?.injectJavaScript(
-                        'window.plannerPlatform=' + JSON.stringify(Platform.OS) + '; window.startWenciaPlanner?.(' + JSON.stringify(token) + '); true;',
+                        'window.plannerPlatform=' + JSON.stringify(Platform.OS) + '; window.startWenciaPlanner?.(' + JSON.stringify(token) + ',' + JSON.stringify(invitationTarget ?? null) + '); true;',
                     );
                 }
                 return;
@@ -135,7 +137,7 @@ export default function PlannerScreen() {
                     await FileSystem.deleteAsync(uri, { idempotent: true });
                 }
         }
-    }, [token]);
+    }, [token, invitationTarget]);
 
     const dispatch = useCallback((message: PlannerMessage) => {
         if (!message || typeof message.type !== 'string') return;

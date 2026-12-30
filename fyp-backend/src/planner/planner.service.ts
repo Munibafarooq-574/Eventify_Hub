@@ -400,7 +400,7 @@ export class PlannerService {
     const snapshot = guest.invitationDesign && planner.invitationDesigns?.[guest.invitationDesign];
     const card = invitationCard(snapshot || planner.card, planner.guests.map(row => row.name));
     return { event: { name, date, time, venue, currency }, card, guest: guest.name, status: guest.status,
-      ...(user && String(planner.owner) === user.id ? { organizer: true, ...(guest.invitationSentAt && { invitationSentAt: guest.invitationSentAt }) } : {}) };
+      ...(user && String(planner.owner) === user.id ? { organizer: true, plannerId: String(planner._id), guestId: guest.id, ...(guest.invitationSentAt && { invitationSentAt: guest.invitationSentAt }) } : {}) };
   }
 
   @Cron('*/15 * * * *')

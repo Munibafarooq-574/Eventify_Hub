@@ -1369,12 +1369,30 @@
       throw error;
     }
   }
-  window.startWenciaPlanner = value => {
+  async function startInvitationTarget(target) {
+    content.replaceChildren(panel(info('Loading invitation…')));
+    try {
+      const next=await request('/owned/'+target.plannerId);
+      const guest=next.guests.find(row=>row.id===target.guestId&&row.invite===target.key);
+      if(!guest)throw new Error('This invitation is no longer available.');
+      // Prepare event selection and the existing private organizer view, not the public RSVP page.
+      plan=next;
+      tab='Guests';
+      await list();
+      await organizerInvitationPreview(guest.id);
+    } catch(error) {
+      content.replaceChildren(panel(info('Could not open this invitation.'),button('Try again',()=>action(()=>startInvitationTarget(target)),{class:'primary'})));
+      throw error;
+    }
+  }
+  window.startWenciaPlanner = (value,target) => {
     if(shortKind||shared||inviteKey||typeof value!=='string')return;
     token=value;
     if(initialised)return;
     initialised=true;
-    void action(startDashboard);
+    if(target&&/^[a-f0-9]{24}$/i.test(target.plannerId)&&typeof target.guestId==='string'&&validKey(target.key)) {
+      void action(()=>startInvitationTarget(target));
+    } else void action(startDashboard);
   };
   window.addEventListener('message',event=>{
     if(event.source===window.parent&&event.data?.wenciaPlannerSession) window.startWenciaPlanner(event.data.wenciaPlannerSession);
