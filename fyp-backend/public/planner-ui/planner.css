@@ -245,19 +245,33 @@ dialog.planner-action-sheet::backdrop{background:#29142566}
 .organizer-response button.organizer-signout{min-height:44px;background:none;border:0;color:var(--plum);font-size:.85rem;text-decoration:underline}
 
 /* Design chooser shares the existing compact sheet and card renderer. */
-.planner-send-design-summary{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line,#e3d9df);border-radius:14px;margin:10px 0;background:var(--surface,#fff)}
-.planner-send-design-thumb{flex:0 0 68px;max-width:68px;overflow:hidden;pointer-events:none}
-.planner-send-design-thumb .studio-public-card,.planner-send-design-thumb .invite-card{margin:0;width:100%;min-width:0;box-shadow:none}
-.planner-send-design-thumb .invite-card{font-size:5px;padding:3px}
-.planner-send-design-thumb .invite-card h2{font-size:9px}
-.planner-send-design-meta{flex:1;min-width:0;display:grid;gap:5px}
-.planner-send-design-meta strong{overflow-wrap:anywhere}
-.planner-send-design-meta label{font-size:12px;margin:0}
-.planner-send-design-meta select{min-height:40px;width:100%;font-size:14px}
+.planner-send-design-summary{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #eadde6;border-radius:13px;margin:0;background:#faf0f6;min-width:0}
+.planner-send-design-thumb{flex:0 0 52px;width:52px;overflow:hidden;border-radius:5px;pointer-events:none}
+.planner-send-design-thumb .studio-public-card,.planner-send-design-thumb .invite-card,.planner-design-option-art .studio-public-card,.planner-design-option-art .invite-card{margin:0;width:100%;min-width:0;box-shadow:none}
+.planner-send-design-thumb .studio-public-card,.planner-design-option-art .studio-public-card{padding:0}
+.planner-send-design-thumb .invite-card,.planner-design-option-art .invite-card{font-size:6px;padding:3px;min-height:0}
+.planner-send-design-thumb .invite-card h2,.planner-design-option-art .invite-card h2{font-size:9px}
+.planner-send-design-meta{flex:1;min-width:0;display:grid;gap:2px}
+.planner-send-design-meta strong{font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.planner-send-design-meta small{font-size:11px}
+.planner-send-ready{display:flex;align-items:center;gap:3px;color:#27654a;font-size:10px;font-weight:600}
+.planner-send-ready .glyph{width:13px;height:13px;background:none;color:inherit}
+.planner-send-ready .glyph svg{width:12px;height:12px;stroke-width:2}
+.studio button.planner-send-change:not(.primary){flex:none;min-height:44px;border:0;background:none;color:#780c60;font-size:12px;padding:0 4px;box-shadow:none}
+.planner-design-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.planner-design-option:not(.primary){position:relative;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:8px;border:1px solid #eadde6;border-radius:12px;background:#fff;text-align:left;color:#30162b;min-width:0;overflow:hidden}
+.planner-design-option[aria-pressed=true]{border:2px solid #780c60;padding:7px;background:#faf0f6}
+.planner-design-option-art{display:grid;place-items:center;height:140px;background:#f5edf2;border-radius:7px;overflow:hidden}
+.planner-design-option-art .studio-public-canvas{display:block;width:auto;max-width:100%;max-height:140px;height:auto;object-fit:contain}
+.planner-design-option strong{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.planner-design-option small{font-size:11px}
+.planner-design-check{position:absolute;top:12px;right:12px}
+.planner-design-check .glyph{width:24px;height:24px;background:#780c60;color:#fff;border-radius:50%}
+.planner-design-check .glyph svg{width:15px;height:15px;stroke-width:2.2}
+.planner-confirm-design{text-align:center;font-size:14px;color:#780c60;overflow-wrap:anywhere}
 .planner-design-preview{max-width:210px;margin:10px auto;max-height:300px;overflow:auto}
 .planner-design-preview .studio-public-card{margin:0;box-shadow:none}
 .planner-design-confirm{width:100%;margin-top:8px}
-.planner-assigned-design{display:block;color:var(--muted,#72646c);font-size:11px;overflow-wrap:anywhere}
 .planner-design-preview .studio-public-canvas,.planner-send-design-thumb .studio-public-canvas{box-shadow:none}
 
 .planner-guest-layout-warning{padding:10px 12px;border-radius:10px;background:#f4e8f0;color:#54344b;font-size:13px;line-height:1.45}

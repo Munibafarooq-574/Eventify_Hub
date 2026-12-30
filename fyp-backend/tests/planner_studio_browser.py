@@ -285,6 +285,27 @@ def main():
             expect(page.locator("#status")).to_contain_text("Draft saved")
             assert len(row["card"]["studio"]["designs"])==2
             assert row["card"]["studio"]["published"]["name"]=="Elegant Nikah"
+            # The Send tab uses the selected design, not the guest's previously assigned card.
+            page.locator(".studio-tabs").get_by_role("button",name="Send",exact=True).click()
+            summary=page.locator(".planner-send-design-summary")
+            expect(summary).to_contain_text("Elegant Nikah")
+            expect(page.locator(".planner-send-row")).not_to_contain_text("Elegant Nikah")
+            send=page.get_by_role("button",name="WhatsApp invite for Sara")
+            expect(send.locator("svg")).to_have_count(1)
+            assert send.inner_text().strip()==""
+            assert send.bounding_box()["width"]>=44 and send.bounding_box()["height"]>=44
+            revision=row["revision"]
+            page.get_by_role("button",name="Change design").click()
+            page.get_by_role("button",name="Select Private copy",exact=True).click()
+            expect(summary).to_contain_text("Private copy")
+            send.click()
+            preview=page.get_by_role("dialog",name="Send invitation")
+            expect(preview.locator(".planner-confirm-design")).to_have_text("Private copy")
+            expect(preview.locator(".studio-public-canvas")).to_have_attribute("aria-label","Private copy — Ayesha & Ahmed for Sara")
+            preview.get_by_role("button",name="Close menu").click()
+            assert row["revision"]==revision and row["guests"][0]["invite"]==key
+            assert row["card"]["studio"]["published"]["name"]=="Elegant Nikah"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.reload()
             page.evaluate("window.startWenciaPlanner('synthetic-session')")
             page.get_by_role("button",name="Invitation Cards",exact=False).filter(has=page.locator(".glyph")).click()
@@ -316,6 +337,9 @@ def main():
             page.evaluate("window.ReactNativeWebView={postMessage:m=>{window.testShare=JSON.parse(m);window.plannerInviteShareResult(window.testShare.requestId,'ok');}}")
             page.get_by_role("button",name="More invitation actions for Sara").click()
             page.get_by_role("button",name="Share image",exact=True).click()
+            preview=page.get_by_role("dialog",name="Send invitation")
+            expect(preview.locator(".planner-confirm-design")).to_have_text("Uploaded invitation")
+            preview.get_by_role("button",name="Share image",exact=True).click()
             page.wait_for_function("window.testShare?.type==='file'")
             payload=page.evaluate("window.testShare")
             assert payload["mime"]=="image/png" and base64.b64decode(payload["data"]).startswith(b"\x89PNG")

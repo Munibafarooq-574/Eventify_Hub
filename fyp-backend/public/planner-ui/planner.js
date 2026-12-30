@@ -765,11 +765,11 @@
         [event.date,displayTime(event.time)].filter(Boolean).join(' · '),event.venue,card.message].filter(Boolean),
     };
   }
-  function cardPreview(event, card, guest, url = '') {
+  function cardPreview(event, card, guest, url = '', opts = {}) {
     if (card.studio?.published) {
       const canvas=el('canvas',{class:'studio-public-canvas',role:'img','aria-label':event.name+' invitation'});
       const wrapper=el('div',{class:'studio-public-card'},canvas);
-      plannerStudioRenderer.render(canvas,card.studio.published,event,guest,url).catch(()=>wrapper.replaceChildren(info('The invitation design could not be displayed.')));
+      plannerStudioRenderer.render(canvas,card.studio.published,event,guest,url,opts).catch(()=>wrapper.replaceChildren(info('The invitation design could not be displayed.')));
       return wrapper;
     }
     const copy=cardText(event, card, guest);
@@ -832,7 +832,8 @@
     let choice=initial|| (tab==='Invitations'?studioChoice():guest.invite?'assigned':studioChoice());
     const options=designOptions(guest);
     if(!options.some(([key])=>key===choice))choice='default';
-    const sheet=actionSheet('Choose invitation design',[],guest.name);
+    const fixedSelection=tab==='Invitations'&&!previewState;
+    const sheet=actionSheet(fixedSelection?'Send invitation':'Choose invitation design',[],guest.name);
     const body=sheet.querySelector('.planner-sheet-items');
     const preview=el('div',{class:'planner-design-preview'});
     const message=info('');
@@ -845,7 +846,6 @@
     const labels={whatsapp:'Send via WhatsApp',share:'Share invitation',copy:'Copy RSVP link',image:'Share image'};
     const confirmSend=button(labels[mode]||labels.whatsapp,()=>{
       if(checking||(layoutRequiresOverride&&!override.checked))return;
-      if(changesExisting()&&!confirm('Update this guest’s existing invitation to the selected design? Their RSVP will stay unchanged.'))return;
       sheet.close();
       void action(()=>mode==='image'?performShareGuestImage(guest.id,chosenId(choice)):performShareGuestInvitation(guest.id,mode,chosenId(choice)));
     },{class:'primary planner-design-confirm'});
@@ -853,7 +853,7 @@
     const draw=()=>{
       const version=++generation,card=designCard(choice,guest);
       preview.replaceChildren(cardPreview(plan.event,card,guest.name,guest.invite?invitationUrl(guest):''));
-      message.textContent=changesExisting()?'This will update the existing guest link. Their RSVP stays unchanged.':'';
+      message.textContent=changesExisting()?'Updates the existing guest link. RSVP stays unchanged.':'';message.hidden=!message.textContent;
       warning.hidden=true;overrideLabel.hidden=true;override.checked=false;layoutRequiresOverride=false;checking=!!card.studio?.published;syncConfirm();
       if(!checking)return;
       const finish=(text,needsOverride=false)=>{
@@ -869,7 +869,8 @@
         finish(issues.length?issues.join(' ')+' Choose another design or edit the guest-name position.':'',issues.length>0);
       }).catch(()=>finish('Guest-name layout could not be checked. Review the preview before continuing.',true));
     };
-    const choices=select('invitation-design','Card design',options,choice,e=>{choice=e.target.value;draw();});
+    const choices=fixedSelection?el('strong',{class:'planner-confirm-design'},designName(designCard(choice,guest))):
+      select('invitation-design','Card design',options,choice,e=>{choice=e.target.value;draw();});
     body.append(choices,preview,message,warning,overrideLabel,confirmSend);
     draw();
   }
@@ -881,7 +882,7 @@
   function shareGuestImage(guestId){
     const guest=plan.guests.find(g=>g.id===guestId);
     if(!guest)throw new Error('Guest not found.');
-    designPicker(guest,'image',guest.invite?'assigned':undefined);
+    designPicker(guest,'image',previewState&&guest.invite?'assigned':undefined);
   }
   const guestInviteLabel=(event,guestName)=>event.name+' · '+guestName;
   function whatsappAddress(text,phone){return 'https://wa.me/'+(phone?phone.slice(1):'')+'?text='+encodeURIComponent(text);}
@@ -1055,40 +1056,63 @@
       results.replaceChildren(...(guests.length?guests.map(guest=>el('article',{class:'planner-send-row'},
         button([el('span',{class:'studio-guest-avatar','aria-hidden':'true'},String(guest.name||'?').trim().split(/\s+/).map(v=>v[0]).slice(0,2).join('').toUpperCase()),
           el('span',{class:'planner-send-person'},el('strong',{},guest.name),
-          el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase()},guest.status),
-          guest.invite?el('small',{class:'planner-assigned-design'},designName(assignedCard(guest))):null)],
-          ()=>action(()=>organizerInvitationPreview(guest.id)),{class:'planner-send-name','aria-label':'Preview '+guest.name}),
-        button('Send',()=>action(()=>shareGuestInvitation(guest.id)),{class:'planner-send-whatsapp','aria-label':'WhatsApp invite for '+guest.name}),
-        menuIcon('More invitation actions for '+guest.name,()=>actionSheet(guest.name,[
-          {label:'Preview invitation',run:()=>action(()=>organizerInvitationPreview(guest.id))},
+          el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase()},guest.status))],
+          ()=>action(()=>shareGuestInvitation(guest.id)),{class:'planner-send-name','aria-label':'Preview '+guest.name}),
+        button(tileIcon('M22 2 7 17m15-15-6 20-5-9-9-5 20-6'),()=>action(()=>shareGuestInvitation(guest.id)),{class:'planner-send-whatsapp','aria-label':'WhatsApp invite for '+guest.name,title:'Send invitation'}),
+        menuIcon('More invitation actions for '+guest.name,()=>{
+          const latestGuest=plan.guests.find(g=>g.id===guest.id)||guest;
+          return actionSheet(guest.name,[
+          {label:'Preview selected card',run:()=>action(()=>shareGuestInvitation(guest.id))},
+          latestGuest.invite?{label:'View existing invitation',run:()=>action(()=>organizerInvitationPreview(guest.id))}:null,
           {label:'Copy RSVP link',run:()=>action(()=>shareGuestInvitation(guest.id,'copy'))},
           {label:'Share image',run:()=>action(()=>shareGuestImage(guest.id))},
           {label:'More sharing options',run:()=>action(()=>shareGuestInvitation(guest.id,'share'))},
-        ],'Invitation actions')))):[info(plan.guests.length?'No matching guests.':'Add guests to send invitations.')]));
+        ],latestGuest.invite?'Existing card: '+designName(assignedCard(latestGuest)):'');}))):[info(plan.guests.length?'No matching guests.':'Add guests to send invitations.')]));
     }
     filterInvitations();
     const designSummary=el('div',{class:'planner-send-design-summary'});
+    function setDefaultDesign(){
+      return action(async()=>{
+        const studio=plan.card.studio,design=studio?.designs.find(d=>d.id===studioChoice());
+        if(!design)throw new Error('Choose a saved design.');
+        await save({card:{...plan.card,studio:{...studio,published:design}}},'Default invitation updated.');
+        sendDesignByEvent.set(planId,'default');render();
+      });
+    }
+    function chooseSendDesign(){
+      const current=studioChoice(),published=plan.card.studio?.published;
+      const sheet=actionSheet('Choose design',[]);
+      const body=sheet.querySelector('.planner-sheet-items');
+      const grid=el('div',{class:'planner-design-grid'});
+      for(const [key] of designOptions()){
+        const selected=designCard(key);
+        // Do not show identical saved and published copies twice.
+        if(key!=='default'&&key!==current&&published&&JSON.stringify(selected.studio?.published)===JSON.stringify(published))continue;
+        grid.append(button([
+          el('span',{class:'planner-design-option-art'},cardPreview(event,selected,'','',{scale:.25})),
+          el('strong',{},designName(selected)),
+          key==='default'?el('small',{},'Event default'):null,
+          key===current?el('span',{class:'planner-design-check'},tileIcon('M5 12l4 4L19 6')):null
+        ],()=>{sendDesignByEvent.set(planId,key);sheet.close();updateDesignSummary();},
+        {class:'planner-design-option','aria-pressed':key===current?'true':'false','aria-label':'Select '+designName(selected)+(key==='default'?' (event default)':'')}));
+      }
+      body.append(grid);
+      if(current!=='default')body.append(button('Set as event default',()=>{sheet.close();void setDefaultDesign();},{class:'text-button'}));
+    }
     function updateDesignSummary(){
-      const choice=studioChoice(), selected=designCard(choice);
+      const selected=designCard(studioChoice());
       designSummary.replaceChildren(
-        el('div',{class:'planner-send-design-thumb'},cardPreview(event,selected,'','')),
-        el('div',{class:'planner-send-design-meta'},el('small',{},'Selected card'),el('strong',{},designName(selected)),
-          select('send-design','Change design',designOptions(),choice,e=>{
-            sendDesignByEvent.set(plan._id,e.target.value);updateDesignSummary();
-          }),
-          choice!=='default'?button('Set as event default',()=>action(async()=>{
-            const studio=plan.card.studio, design=studio?.designs.find(d=>d.id===studioChoice());
-            if(!design)throw new Error('Choose a saved design.');
-            await save({card:{...plan.card,studio:{...studio,published:design}}},'Default invitation updated.');
-            sendDesignByEvent.set(plan._id,'default');render();
-          }),{class:'text-button'}):null));
+        el('div',{class:'planner-send-design-thumb'},cardPreview(event,selected,'','',{scale:.2})),
+        el('div',{class:'planner-send-design-meta'},el('small',{},'Selected design'),el('strong',{},designName(selected)),
+          el('span',{class:'planner-send-ready'},tileIcon('M5 12l4 4L19 6'),'Ready to send')),
+        button('Change',chooseSendDesign,{class:'planner-send-change','aria-label':'Change design','aria-haspopup':'dialog'}));
     }
     updateDesignSummary();
     const sharing=el('section',{class:'studio-sharing planner-send-view','aria-label':'Personalized invitations'},
-      el('div',{class:'planner-send-heading'},el('div',{},section('Send invitations'),el('small',{},plan.guests.length+' guests · Personalized RSVP links')),
-        plan.guests.length?menuIcon('Invitation tools',bulkMenu):null),
+      el('div',{class:'planner-send-heading'},section('Send invitations'),
+        el('div',{class:'planner-send-heading-tools'},el('small',{},plan.guests.length+' guests'),plan.guests.length?menuIcon('Invitation tools',bulkMenu):null)),
       designSummary,
-      plan.guests.length?input('invitation-search','Search guests',{type:'search',value:invitationQuery,placeholder:'Name, phone or group',oninput:e=>{invitationQuery=e.target.value;filterInvitations();}}):null,
+      plan.guests.length?el('input',{name:'invitation-search','aria-label':'Search guests',type:'search',value:invitationQuery,placeholder:'Search guests',oninput:e=>{invitationQuery=e.target.value;filterInvitations();}}):null,
       results);
     const studio=plannerStudioEditor.mount({
       event,card,guests:plan.guests,planId,latest:()=>plan,run:action,
