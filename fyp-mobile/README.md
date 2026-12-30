@@ -61,3 +61,11 @@ Deployment checklist:
 4. Tap the same shared link from WhatsApp on a signed-in organizer device, a signed-in non-owner device and a browser-only guest. The organizer should see the private card and status, the guests the response page. Test both cold and already-running app, an invalid link, expired session and resend/refresh. Browser or OS user settings may keep a link in a browser; browser-only access cannot discover a native login, so the organizer should use the app's Planner preview in that case.
 
 Unit checks: `node --test scripts/invitation-link.test.cjs`. Never put the example signing identifiers from the tests into production.
+
+### Expo Go browser connection (no Apple membership required)
+
+For organizer testing on an iPhone using Expo Go, open **Guest List → Preview invitation** for a guest whose share link already exists (or use Send → guest menu → Preview invitation). Choose **Connect browser**. WEncia shows a six-digit code and opens the private connection page in the device's default browser. Enter the code within five minutes. After connecting, the invitation displays Organizer Preview in that browser. Opening the normal WhatsApp invitation URL in the same browser profile will show the organizer preview for events owned by the connected account; other guests still have the public RSVP page. If WhatsApp opens an isolated browser, choose Open in Safari (or the browser you connected).
+
+The connection lasts until the authenticated app token's expiry, at most 24 hours, and can be explicitly ended with Disconnect browser. If the app is signed out locally, disconnect the browser separately; account blocking or session-version revocation invalidates it on the server. No mobile number matching, Apple signing configuration or special Expo Go linking is needed. The guest URL remains unchanged.
+
+This flow uses the live Render origin, so deploy the backend and refresh Expo Go first. Do not send the connection code or private connection link to guests. Targeted mobile check: `node --test scripts/planner-browser-connection.test.cjs`.

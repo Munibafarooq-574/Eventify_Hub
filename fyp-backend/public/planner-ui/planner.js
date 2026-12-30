@@ -229,7 +229,7 @@
     const response = await fetch('/event-planner' + path,{ method, headers, ...(body && { body:JSON.stringify(body) }), cache:'no-store', signal });
     let result;
     try { result = await response.json(); } catch { throw new Error('Planner service is unavailable.'); }
-    if (!response.ok) { const error=new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.'); error.statusCode=response.status; throw error; }
+    if (!response.ok) { const error=new Error(Array.isArray(result.message) ? result.message.join(' ') : result.message || 'Could not load planner.'); error.statusCode=response.status; error.code=result.code||result.message?.code; throw error; }
     return result;
   }
   function showPlan(next) {
@@ -898,11 +898,11 @@
   function nativeInviteAction(message) {
     return new Promise((resolve,reject)=>{
       const requestId=id();
-      const timer=setTimeout(()=>finish('timeout'),message.type==='whatsapp'||message.type==='copy-invitation'?12000:60000);
+      const timer=setTimeout(()=>finish('timeout'),message.type==='connect-browser'?90000:message.type==='whatsapp'||message.type==='copy-invitation'?12000:60000);
       function finish(result){
         clearTimeout(timer);shareWaiters.delete(requestId);
         if(result==='ok'||result==='cancelled')resolve(result);
-        else reject(new Error(result==='timeout'?'App did not respond. Update or restart WEncia, or copy the link.':result==='invalid'?'App could not verify this invitation link. Refresh Planner and try again.':'The sharing action could not be opened.'));
+        else reject(new Error(message.type==='connect-browser'?'Could not open browser connection. Try again from WEncia.':result==='timeout'?'App did not respond. Update or restart WEncia, or copy the link.':result==='invalid'?'App could not verify this invitation link. Refresh Planner and try again.':'The sharing action could not be opened.'));
       }
       shareWaiters.set(requestId,finish);
       try{send({...message,requestId});}catch{finish('failed');}
@@ -1081,6 +1081,13 @@
       cardPreview(plan.event,guest.invite?assignedCard(guest):designCard(studioChoice(),guest),guest.name,guest.invite?invitationUrl(guest):''),
       info(stateLabel==='Pending'?'Invitation not yet marked as sent.':stateLabel==='Sent'?'Awaiting guest response.':stateLabel==='Confirmed'?'Guest accepted the invitation.':'Guest declined the invitation.'),
       button(stateLabel==='Sent'?'Resend invitation':'Share invitation',()=>invitationShareMenu(guest),{class:'primary planner-preview-share'}),
+      bridge()&&validKey(guest.invite)?button('Connect browser',()=>action(async()=>{
+        shareFeedback('Preparing secure connection…',false,true);
+        try {
+          const result=await nativeInviteAction({type:'connect-browser',key:guest.invite});
+          shareFeedback(result==='cancelled'?'Connection cancelled.':'Enter the code in your browser.');
+        }catch(error){shareFeedback(error.message||'Could not connect browser.',true);}
+      }),{class:'text-button'}):null,
       canMarkSent(guest)?button('Mark as sent',()=>sentConfirmation(guest.id),{class:'text-button'}):null,
       button(previewState.returnTab==='Guests'?'Back to guest list':'Back to invitations',closeInvitationPreview,{class:'text-button planner-preview-back'})));
   }
@@ -1310,11 +1317,25 @@
     const response=await fetch('/auth/planner-organizer-signout',{method:'POST',credentials:'same-origin',cache:'no-store'});
     if(!response.ok)throw new Error('Could not clear the old session. Please try again.');
   }
+  async function disconnectBrowserSession() {
+    const response=await fetch('/event-planner/invitation/browser-session/disconnect',{
+      method:'POST',credentials:'same-origin',cache:'no-store',
+      headers:{'Content-Type':'application/json'},body:'{}'
+    });
+    if(!response.ok)throw new Error('Could not disconnect browser. Please try again.');
+  }
+  function disconnectedView(expired) {
+    title.textContent='Invitation';
+    content.replaceChildren(panel(section(expired?'Browser connection expired':'Browser disconnected'),
+      info('Open Organizer Preview in WEncia and choose Connect browser to reconnect.'),
+      expired?button('Continue as guest',()=>action(async()=>{await disconnectBrowserSession();await publicInvite();}),{class:'text-button'}):null));
+  }
   async function publicInvite(verified) {
     let current=verified;
     if(!current){
       try { current=await request('/invitation','GET',undefined,inviteKey); }
       catch(error) {
+        if(error.code==='BROWSER_SESSION_EXPIRED'){disconnectedView(true);return;}
         if(error.statusCode!==401&&error.statusCode!==403)throw error;
         await clearLegacyOrganizerSession();
         current=await request('/invitation','GET',undefined,inviteKey);
@@ -1326,7 +1347,8 @@
     const accepted=current.status==='Confirmed';
     const locked=accepted||current.status==='Declined';
     const submit=state=>action(async()=>{
-      await request('/invitation','POST',{status:state},inviteKey);
+      try { await request('/invitation','POST',{status:state},inviteKey); }
+      catch(error){if(error.code==='BROWSER_SESSION_EXPIRED'){disconnectedView(true);return;}throw error;}
       await publicInvite();
     });
     const statusLabel=invitationStatus(current);
@@ -1341,7 +1363,7 @@
         el('span',{class:'studio-guest-status '+statusLabel.toLowerCase(),role:'status'},statusLabel)),
       info(locked?'Your guest has responded.':statusLabel==='Sent'?'Waiting for the guest to respond.':'Invitation not yet marked as sent.'),
       button('Share invitation',()=>action(()=>shareLink(guestInviteLabel(current.event,current.guest),invitationUrl({invite:inviteKey}),true)),{class:'primary'}),
-      info('Manage this invitation in WEncia Planner. No additional sign-in is needed there.'));
+      button('Disconnect browser',()=>action(async()=>{await disconnectBrowserSession();disconnectedView(false);}),{class:'text-button'}));
     const response=current.organizer?organizerResponse():locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
       tileIcon(accepted?'M5 12l4 4L19 6':'M6 6l12 12M18 6L6 18'),
       el('h2',{},accepted?(ur?'دعوت قبول کر لی گئی':'Invitation accepted!'):(ur?'دعوت سے معذرت':'Invitation declined')),
