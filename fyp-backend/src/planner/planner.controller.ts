@@ -53,6 +53,11 @@ export class PlannerController {
   @UseGuards(JwtAuthGuard)
   invite(@Req() req: RequestWithUser, @Param('id') id: string, @Body() body: unknown) { return this.planner.invite(req.user, id, body); }
 
+  @Post('owned/:id/invitations/sent')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(JwtAuthGuard)
+  markSent(@Req() req: RequestWithUser, @Param('id') id: string, @Body() body: unknown) { return this.planner.markInvitationSent(req.user, id, body); }
+
   @Get('shared/:id')
   @Header('Cache-Control', 'no-store')
   shared(@Param('id') id: string, @Headers('x-planner-link') key = '') { return this.planner.shared(id, key); }

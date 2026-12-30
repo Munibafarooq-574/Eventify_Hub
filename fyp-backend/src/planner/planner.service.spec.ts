@@ -404,3 +404,53 @@ describe('Guest-specific invitation designs',()=>{
     expect(state().revision).toBe(4);
   });
 });
+
+describe('Organizer-confirmed invitation sending', () => {
+  const at = '2026-12-30T10:00:00.000Z';
+  it('records Sent only through an owner action and keeps RSVP and token intact', async () => {
+    const { model, service } = fixture();
+    await service.markInvitationSent(owner, plannerId.toString(), { guestId: guest.id, revision: 3 });
+    expect(model.findOne).toHaveBeenCalledWith({ _id: plannerId.toString(), owner: owner.id });
+    const [filter, update] = model.findOneAndUpdate.mock.calls[0] as unknown as [any, any];
+    expect(filter).toMatchObject({ owner: owner.id, revision: 3 });
+    expect(update.$set.guests[0]).toMatchObject({ id: guest.id, status: 'Pending', invite, invitationSentAt: expect.any(String) });
+    expect(Number.isNaN(Date.parse(update.$set.guests[0].invitationSentAt))).toBe(false);
+  });
+  it('rejects unauthorized, stale, missing guest and unprepared invitations', async () => {
+    const { service, model } = fixture();
+    await expect(service.markInvitationSent(owner, plannerId.toString(), { guestId: guest.id, revision: 2 })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.markInvitationSent(owner, plannerId.toString(), { guestId: 'guest-other', revision: 3 })).rejects.toBeInstanceOf(NotFoundException);
+    const unprepared = fixture({ ...plan, guests: [{ ...guest, invite: undefined }] });
+    await expect(unprepared.service.markInvitationSent(owner, plannerId.toString(), { guestId: guest.id, revision: 3 })).rejects.toBeInstanceOf(BadRequestException);
+    const other = fixture(null);
+    await expect(other.service.markInvitationSent({ ...owner, id: 'another-user' }, plannerId.toString(), { guestId: guest.id, revision: 3 })).rejects.toBeInstanceOf(NotFoundException);
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(other.model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+  it.each(['Pending', 'Confirmed', 'Declined'])('is idempotent and does not replace a %s response', async status => {
+    const { model, service } = fixture({ ...plan, guests: [{ ...guest, status, invitationSentAt: at }] });
+    const result = await service.markInvitationSent(owner, plannerId.toString(), { guestId: guest.id, revision: 3 });
+    expect(result.guests[0]).toMatchObject({ status, invite, invitationSentAt: at });
+    expect(model.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+  it('preserves the server-owned timestamp when editing guests and ignores spoofed timestamps', async () => {
+    const { model, service } = fixture({ ...plan, guests: [{ ...guest, invitationSentAt: at }] });
+    await service.save(owner, plannerId.toString(), { revision: 3, guests: [{ ...guest, invitationSentAt: 'spoof' }] });
+    const [, update] = model.findOneAndUpdate.mock.calls[0] as unknown as [any, any];
+    expect(update.$set.guests[0].invitationSentAt).toBe(at);
+    const pending = fixture();
+    await pending.service.save(owner, plannerId.toString(), { revision: 3, guests: [{ ...guest, invitationSentAt: at }] });
+    const [, pendingUpdate] = pending.model.findOneAndUpdate.mock.calls[0] as unknown as [any, any];
+    expect(pendingUpdate.$set.guests[0]).not.toHaveProperty('invitationSentAt');
+  });
+  it('does not mark generated links as sent and does not expose send tracking on a guest link', async () => {
+    const { model, service } = fixture();
+    await service.invite(owner, plannerId.toString(), { revision: 3, guestIds: [guest.id] });
+    const [, update] = model.findOneAndUpdate.mock.calls[0] as unknown as [any, any];
+    expect(update.$set.guests[0]).not.toHaveProperty('invitationSentAt');
+    const sent = fixture({ ...plan, guests: [{ ...guest, invitationSentAt: at }] });
+    expect(await sent.service.rsvp(invite)).not.toHaveProperty('invitationSentAt');
+    expect(await sent.service.rsvp(invite, undefined, owner)).toHaveProperty('invitationSentAt', at);
+    expect((await sent.service.shared(plannerId.toString(), viewer)).guests[0]).toHaveProperty('invitationSentAt', at);
+  });
+});

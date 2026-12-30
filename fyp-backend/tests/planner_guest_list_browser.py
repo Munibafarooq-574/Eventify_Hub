@@ -107,7 +107,7 @@ def main():
             ready()
             page.locator(".tile").filter(has_text="Guest List").click()
             guest_count(2)
-            expect(page.locator(".guest-metric strong")).to_have_text(["2","0","2","0"])
+            expect(page.locator(".guest-metric strong")).to_have_text(["2","0","0","0"])
             expect(page.locator(".guest-list-page")).not_to_contain_text("legacy@example.invalid")
             expect(page.locator(".guest-current-event")).to_contain_text("Wedding")
             expect(page.locator(".guest-current-event")).not_to_contain_text("Total guests")
@@ -118,7 +118,7 @@ def main():
 
             add("Ali Hassan","03009998888","Neighbours",3)
             guest_count(3)
-            expect(page.locator(".guest-metric strong")).to_have_text(["3","0","3","0"])
+            expect(page.locator(".guest-metric strong")).to_have_text(["3","0","0","0"])
             assert plans["a"]["guests"][-1]["group"]=="Neighbours"
             expect(page.locator(".guest-summary-foot")).to_contain_text("Total attendees: 6")
             row=page.locator(".guest-table-row").filter(has_text="Ayesha Khan")
@@ -190,7 +190,7 @@ def main():
             editor.locator("[name=checkedIn]").fill("2")
             editor.get_by_role("button",name="Save guest").click()
             expect(page.locator(".guest-table-row")).to_contain_text("2 checked in")
-            expect(page.locator(".guest-metric strong")).to_have_text(["3","1","2","0"])
+            expect(page.locator(".guest-metric strong")).to_have_text(["2","0","1","0"])
             ready()
             page.locator(".guest-table-row .planner-more-button").click()
             page.get_by_role("button",name="Check in all").click()
@@ -266,7 +266,7 @@ def main():
             page.locator(".guest-import input").set_input_files({"name":"guest-list.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","buffer":data})
             guest_count(6)
             assert len(plans["a"]["guests"])==6 and len(plans["b"]["guests"])==6
-            expect(page.locator(".guest-metric strong")).to_have_text(["6","2","4","0"])
+            expect(page.locator(".guest-metric strong")).to_have_text(["4","0","2","0"])
             expect(page.locator(".guest-summary-foot")).to_contain_text("Total attendees: 11")
             for width in [320,390,768,1280]:
                 page.set_viewport_size({"width":width,"height":844})

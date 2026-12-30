@@ -17,7 +17,7 @@ type Category = typeof categories[number];
 type Template = typeof templates[number];
 type User = { id: string; role: string };
 type Guest = { id: string; name: string; phone: string; group: string; status: Status; notes: string;
-  attendees?: number; checkedIn?: number; invite?: string; invitationDesign?: string; email?: string /* legacy stored value only */ };
+  attendees?: number; checkedIn?: number; invite?: string; invitationDesign?: string; invitationSentAt?: string; email?: string /* legacy stored value only */ };
 const MAX_GUEST_PARTY = 1000;
 const normalizedGuestPhone = (phone: string) =>
   normalizeMarketplacePhone(phone, 'PK') ?? normalizeMarketplacePhone(phone, 'US');
@@ -238,7 +238,7 @@ export class PlannerService {
       }
       return { id: key, name: required(row.name, 100, 'Guest name'), phone: phone ?? rawPhone,
         group: groupNames.get(groupKey)!, status: oldGuest?.invite && oldGuest.status !== 'Pending' ? oldGuest.status : choice(row.status, statuses), notes: text(row.notes, 500),
-        attendees, checkedIn, ...(oldGuest?.invite && { invite: oldGuest.invite, ...(oldGuest.invitationDesign && { invitationDesign: oldGuest.invitationDesign }) }) };
+        attendees, checkedIn, ...(oldGuest?.invite && { invite: oldGuest.invite, ...(oldGuest.invitationDesign && { invitationDesign: oldGuest.invitationDesign }), ...(oldGuest.invitationSentAt && { invitationSentAt: oldGuest.invitationSentAt }) }) };
     });
     const seen = new Map<string, Guest[]>();
     for (const guest of next) {
@@ -349,6 +349,20 @@ export class PlannerService {
     return this.update(planner, input.revision, { guests, invitationDesigns: retainedInvitationCards(snapshots, guests) });
   }
 
+  // This is an organizer confirmation, not a WhatsApp delivery receipt.
+  // Creating, copying or exporting a link must never record it as sent.
+  async markInvitationSent(user: User, plannerId: string, body: unknown) {
+    const input = record(body), planner = await this.get(user, plannerId);
+    const guestId = id(input.guestId);
+    const guest = planner.guests.find(row => row.id === guestId);
+    if (!guest) throw new NotFoundException('Guest not found');
+    if (!guest.invite) throw new BadRequestException('Prepare the invitation before marking it sent.');
+    if (guest.invitationSentAt || guest.status !== 'Pending') return planner;
+    const guests = planner.guests.map(row => row.id === guestId
+      ? { ...row, invitationSentAt: new Date().toISOString() } : row);
+    return this.update(planner, input.revision, { guests });
+  }
+
   async shared(plannerId: string, key: string, body?: unknown) {
     if (!Types.ObjectId.isValid(plannerId) || !/^[\w-]{32}$/.test(key)) throw new NotFoundException('Guest list not found');
     const access = { $or: [{ 'share.viewer': key }, { 'share.editor': key }] };
@@ -386,7 +400,7 @@ export class PlannerService {
     const snapshot = guest.invitationDesign && planner.invitationDesigns?.[guest.invitationDesign];
     const card = invitationCard(snapshot || planner.card, planner.guests.map(row => row.name));
     return { event: { name, date, time, venue, currency }, card, guest: guest.name, status: guest.status,
-      ...(user && String(planner.owner) === user.id ? { organizer: true } : {}) };
+      ...(user && String(planner.owner) === user.id ? { organizer: true, ...(guest.invitationSentAt && { invitationSentAt: guest.invitationSentAt }) } : {}) };
   }
 
   @Cron('*/15 * * * *')

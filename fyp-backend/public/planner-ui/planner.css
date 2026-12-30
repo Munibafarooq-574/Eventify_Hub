@@ -142,7 +142,7 @@ button.back{min-width:42px;font-size:20px;padding:3px 10px}
 .guest-import input{font-size:11px;padding:4px}
 .guest-filters{display:grid;gap:6px}
 .guest-filters input,.guest-filters select{min-height:44px;border-color:var(--border);border-radius:12px}
-.guest-status-filters{margin:3px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.guest-status-filters{margin:3px 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .guest-status-filters button{min-height:40px;padding:5px 2px;font-size:11px}
 .guest-table-results{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .guest-table-scroll{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:14px;background:white;-webkit-overflow-scrolling:touch}
@@ -279,3 +279,7 @@ dialog.planner-action-sheet::backdrop{background:#29142566}
 .planner-layout-override{display:flex;align-items:center;gap:9px;font-size:13px;line-height:1.4}
 .planner-layout-override input{width:20px;height:20px;min-height:0;flex:none}
 .planner-layout-override[hidden],.planner-guest-layout-warning[hidden]{display:none}
+
+/* Sent is organizer-confirmed, separate from RSVP. */
+.badge.sent,.guest-metric.sent,.studio-guest-status.sent{background:#e2edf9;color:#315b83}
+@media(max-width:350px){.guest-status-filters{display:flex;flex-wrap:wrap}.guest-status-filters button{flex:1 1 29%;min-width:0}}

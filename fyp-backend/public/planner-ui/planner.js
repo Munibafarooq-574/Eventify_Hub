@@ -1,6 +1,10 @@
 (() => {
   const groups = ['Family', 'Friends', 'Colleagues', 'Dulha side', 'Dulhan side', 'Other'];
   const rsvps = ['Pending', 'Confirmed', 'Declined'];
+  const invitationStates = ['Pending', 'Sent', 'Confirmed', 'Declined'];
+  // Sent is independent of the one-time RSVP response.
+  const invitationStatus = guest => guest.status==='Pending'&&guest.invitationSentAt?'Sent':guest.status;
+  const canMarkSent = guest => Boolean(guest?.invite&&invitationStatus(guest)==='Pending');
   const categories = ['Venue', 'Catering', 'Decor', 'Photography', 'Dress', 'Makeup', 'Cards', 'Transport', 'Other'];
   const title = document.querySelector('#title'), status = document.querySelector('#status'), content = document.querySelector('#content');
   const bridge = () => window.ReactNativeWebView;
@@ -315,7 +319,7 @@
   }
   function openTab(key) {
     notice(''); tab=key; creating=false; render(); window.scrollTo(0,0);
-    if(key==='Guests' && plan) void action(()=>load(plan._id));
+    if((key==='Guests'||key==='Invitations') && plan) void action(()=>load(plan._id));
   }
   function eventDetailsForm() {
     return form(eventInputs(plan.event,Boolean(plan.orderId)),values=>save({event:eventData(values)}));
@@ -528,7 +532,7 @@
   }
   function guestView(writable) {
     const columns=['Name','Contact number','Group / Side','Attendees','RSVP','Checked in','Notes'];
-    const rows=guests=>guests.map(g=>[g.name,g.phone,g.group,guestCount(g),g.status,guestCheckedIn(g),g.notes]);
+    const rows=guests=>guests.map(g=>[g.name,g.phone,g.group,guestCount(g),invitationStatus(g),guestCheckedIn(g),g.notes]);
     const owner=!shared;
     const canSelect=owner&&writable;
     for(const key of guestSelected) if(!plan.guests.some(g=>g.id===key))guestSelected.delete(key);
@@ -549,7 +553,7 @@
     }
     function filter() {
       const find=guestQuery.toLocaleLowerCase().trim(), digits=find.replace(/[^0-9]/g,'');
-      const entries=plan.guests.filter(g=>(!guestGroup || g.group===guestGroup)&&(!guestStatus||g.status===guestStatus)&&
+      const entries=plan.guests.filter(g=>(!guestGroup || g.group===guestGroup)&&(!guestStatus||invitationStatus(g)===guestStatus)&&
         (!find || [g.name,g.phone,g.group].some(value=>String(value||'').toLocaleLowerCase().includes(find)) ||
           (/^[+\d\s().-]+$/.test(find)&&digits&&normalizedGuestPhone(g.phone).includes(digits))));
       const selecting=canSelect&&guestSelecting;
@@ -572,13 +576,14 @@
                 plan.guests.map(item=>item.id===g.id?{...item,checkedIn:guestCheckedIn(g)===guestCount(g)?0:guestCount(g)}:item)))},
               owner?{label:'Preview invitation',run:()=>action(()=>organizerInvitationPreview(g.id))}:null,
               owner?{label:'WhatsApp invitation',run:()=>action(()=>shareGuestInvitation(g.id))}:null,
+              owner&&canMarkSent(plan.guests.find(item=>item.id===g.id))?{label:'Mark as sent',run:()=>sentConfirmation(g.id)}:null,
               {label:'Remove guest',danger:true,run:()=>{if(confirm('Remove this guest and revoke their invitation?'))void action(()=>saveGuests(plan.guests.filter(item=>item.id!==g.id)));}}
             ],'Guest actions')):null));
           return el('tr',{class:'guest-table-row'},selecting?el('td',{},el('input',{type:'checkbox',checked:guestSelected.has(g.id),'aria-label':'Select '+g.name,
             onchange:event=>{event.target.checked?guestSelected.add(g.id):guestSelected.delete(g.id);updateSelection();}})):null,
             heading,el('td',{class:'guest-table-phone'},g.phone||'—'),el('td',{},g.group||'—'),
             el('td',{class:'guest-table-count'},el('strong',{},String(guestCount(g))),el('small',{},guestCheckedIn(g)+' checked in')),
-            el('td',{},el('span',{class:'badge '+g.status.toLowerCase()},g.status)),
+            el('td',{},el('span',{class:'badge '+invitationStatus(g).toLowerCase()},invitationStatus(g))),
             el('td',{class:'guest-note'},g.notes?.trim()?g.notes:'—'),actions);
         })));
       const scroll=el('div',{class:'guest-table-scroll',tabindex:0,role:'region','aria-label':'Scrollable guest table',
@@ -592,7 +597,7 @@
     }
     const controls=el('div',{class:'guest-filters'},
       input('search','Search guests',{type:'search',value:guestQuery,placeholder:'Name, phone or group',oninput:event=>{guestQuery=event.target.value;filter();}}),
-      el('div',{class:'chips guest-status-filters',role:'group','aria-label':'Filter by RSVP'},['','Confirmed','Pending','Declined'].map(state=>
+      el('div',{class:'chips guest-status-filters',role:'group','aria-label':'Filter by RSVP'},['',...invitationStates].map(state=>
         button(state||'All',event=>{
           guestStatus=state;event.currentTarget.parentElement.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed',String(item===event.currentTarget)));filter();
         },{'aria-pressed':String(state===guestStatus)}))),
@@ -650,9 +655,9 @@
     filter();
     return el('div',{class:'guest-list-page'},
       el('div',{class:'guest-summary'},el('div',{class:'guest-metrics'},
-        metric('Invited',plan.guests,'invited'),...['Confirmed','Pending','Declined'].map(state=>
-          metric(state,plan.guests.filter(g=>g.status===state),state.toLowerCase()))),
-        el('div',{class:'guest-summary-foot'},el('span',{},'Total attendees: '+sum(plan.guests)),
+        ...invitationStates.map(state=>
+          metric(state,plan.guests.filter(g=>invitationStatus(g)===state),state.toLowerCase()))),
+        el('div',{class:'guest-summary-foot'},el('span',{},plan.guests.length+' guests · Total attendees: '+sum(plan.guests)),
           el('strong',{},plan.guests.reduce((n,g)=>n+guestCheckedIn(g),0)+' checked in'))),
       el('div',{class:'guest-heading'},section('Guests'),el('div',{class:'guest-heading-actions'},
         owner?button('Share list',()=>{guestShareOpen=!guestShareOpen;render();
@@ -903,7 +908,7 @@
       try{send({...message,requestId});}catch{finish('failed');}
     });
   }
-  function linkFallback(label,address,phone,reason) {
+  function linkFallback(label,address,phone,reason,onOpened) {
     const text=label+'\n'+address;
     const items=[
       {label:'Copy RSVP link',run:()=>action(()=>copyInvitationLink(label,address))},
@@ -913,20 +918,21 @@
         if(bridge()){
           const result=await nativeInviteAction({type:'share',text});
           shareFeedback(result==='cancelled'?'Sharing cancelled.':'Sharing options opened.');
-        }else await navigator.share({title:label,url:address});
+          if(result==='ok')onOpened?.();
+        }else {await navigator.share({title:label,url:address});onOpened?.();}
       }catch(error){
         if(error.name!=='AbortError'){
           shareFeedback('Could not open sharing options. Copy the link instead.',true);
-          linkFallback(label,address,phone);
+          linkFallback(label,address,phone,undefined,onOpened);
         }
       }
     })});
     const sheet=actionSheet('Share invitation',items,label);
     const field=el('input',{value:address,readonly:true,'aria-label':'Personalized RSVP link',onclick:e=>e.target.select()});
     const open=bridge()?button('Retry WhatsApp',()=>{sheet.close();void action(async()=>{
-      try{await nativeInviteAction({type:'whatsapp',text,...(phone?{phone}:{})});shareFeedback('WhatsApp link opened.');}
-      catch(error){shareFeedback(error.message||'Could not open WhatsApp.',true);linkFallback(label,address,phone,error.message);}
-    });},{class:'planner-sheet-item'}):el('a',{class:'planner-sheet-link',href:whatsappAddress(text,phone),target:'_blank',rel:'noopener noreferrer'},'Open WhatsApp');
+      try{const result=await nativeInviteAction({type:'whatsapp',text,...(phone?{phone}:{})});shareFeedback(result==='cancelled'?'Sharing cancelled.':'WhatsApp link opened.');if(result==='ok')onOpened?.();}
+      catch(error){shareFeedback(error.message||'Could not open WhatsApp.',true);linkFallback(label,address,phone,error.message,onOpened);}
+    });},{class:'planner-sheet-item'}):el('a',{class:'planner-sheet-link',href:whatsappAddress(text,phone),target:'_blank',rel:'noopener noreferrer',onclick:()=>onOpened?.()},'Open WhatsApp');
     sheet.querySelector('.planner-sheet-items').prepend(field,open);
     if(reason)sheet.querySelector('.planner-sheet-items').prepend(info(reason));
   }
@@ -944,28 +950,57 @@
       field.focus();field.select();
     }
   }
+  async function markSent(guestId,planId) {
+    if(shared||inviteKey||plan?._id!==planId)throw new Error('The selected event changed. Please try again.');
+    const latest=await invitationRequest('/owned/'+planId);
+    const guest=latest.guests.find(g=>g.id===guestId);
+    if(!guest)throw new Error('Guest not found.');
+    plan=latest;
+    if(canMarkSent(guest)){
+      plan=await invitationRequest('/owned/'+planId+'/invitations/sent','POST',{guestId,revision:latest.revision});
+    }
+    if(previewState)await organizerInvitationPreview(guestId);
+    else {
+      const scroll=window.scrollY,horizontal=content.querySelector('.guest-table-scroll')?.scrollLeft||0;
+      render();window.scrollTo(0,scroll);
+      const table=content.querySelector('.guest-table-scroll');if(table)table.scrollLeft=horizontal;
+    }
+    shareFeedback(invitationStatus(plan.guests.find(g=>g.id===guestId))==='Sent'?'Invitation marked as sent.':'Guest status updated.');
+  }
+  function sentConfirmation(guestId) {
+    const guest=plan?.guests.find(g=>g.id===guestId);
+    if(!canMarkSent(guest))return;
+    const planId=plan._id;
+    const sheet=actionSheet('Invitation sent?',[],guest.name);
+    sheet.querySelector('.planner-sheet-items').append(
+      info('Confirm only after you have sent the invitation.'),
+      button('Mark as sent',()=>{sheet.close();void action(()=>markSent(guestId,planId));},{class:'primary'}),
+      button('Not yet',()=>sheet.close(),{class:'text-button'}));
+  }
   async function performShareGuestInvitation(guestId, mode='whatsapp', designId) {
     shareFeedback('Preparing invitation…',false,true);
     let guest;
     try{
       guest=await ensureGuestInvite(guestId,designId);
       const label=guestInviteLabel(plan.event,guest.name),address=invitationUrl(guest),text=label+'\n'+address,phone=guestDialNumber(guest.phone);
+      const onOpened=()=>sentConfirmation(guestId);
       if(mode==='copy'){await copyInvitationLink(label,address);return;}
       if(bridge()){
         shareFeedback(mode==='whatsapp'?'Opening WhatsApp…':'Opening sharing options…',false,true);
         const result=await nativeInviteAction({type:mode==='whatsapp'?'whatsapp':'share',text,...(mode==='whatsapp'&&phone?{phone}:{})});
         shareFeedback(result==='cancelled'?'Sharing cancelled.':mode==='whatsapp'?'WhatsApp link opened.':'Sharing options opened.');
+        if(result==='ok')onOpened();
       }else if(mode==='whatsapp'){
         // Async preparation may consume browser user activation. Always provide a tappable fallback.
         const opened=window.open(whatsappAddress(text,phone),'_blank','noopener,noreferrer');
-        if(opened){shareFeedback('WhatsApp opened.');}
-        else {shareFeedback('Use the sharing options below.');linkFallback(label,address,phone);}
+        if(opened){shareFeedback('WhatsApp opened.');onOpened();}
+        else {shareFeedback('Use the sharing options below.');linkFallback(label,address,phone,undefined,onOpened);}
       }else if(navigator.share){
-        try{await navigator.share({title:label,url:address});shareFeedback('Sharing options opened.');}catch(error){if(error.name!=='AbortError'){shareFeedback('Use the sharing options below.');linkFallback(label,address,phone);}else shareFeedback('Sharing cancelled.');}
-      }else {shareFeedback('Use the sharing options below.');linkFallback(label,address,phone);}
+        try{await navigator.share({title:label,url:address});shareFeedback('Sharing options opened.');onOpened();}catch(error){if(error.name!=='AbortError'){shareFeedback('Use the sharing options below.');linkFallback(label,address,phone,undefined,onOpened);}else shareFeedback('Sharing cancelled.');}
+      }else {shareFeedback('Use the sharing options below.');linkFallback(label,address,phone,undefined,onOpened);}
     }catch(error){
       shareFeedback(error.message||'Could not share invitation.',true);
-      if(guest?.invite)linkFallback(guestInviteLabel(plan.event,guest.name),invitationUrl(guest),guestDialNumber(guest.phone),error.message);
+      if(guest?.invite)linkFallback(guestInviteLabel(plan.event,guest.name),invitationUrl(guest),guestDialNumber(guest.phone),error.message,()=>sentConfirmation(guestId));
       else throw error;
     }
   }
@@ -989,6 +1024,32 @@
       {label:'Share image',run:()=>action(()=>shareGuestImage(guest.id))},
     ],guest.name);
   }
+  let statusRefreshInFlight=false,lastStatusRefresh=0;
+  function refreshableStatusView(){
+    if(!initialised||shared||inviteKey||!plan||busy||document.hidden||guestEdit||guestSelecting||guestShareOpen||
+      document.querySelector('dialog[open]')||document.activeElement?.matches('input,select,textarea'))return false;
+    return Boolean(previewState||tab==='Guests'||(tab==='Invitations'&&content.querySelector('.planner-send-view')?.getClientRects().length));
+  }
+  async function refreshVisibleStatus(){
+    if(!refreshableStatusView()||statusRefreshInFlight||Date.now()-lastStatusRefresh<3000)return;
+    const original=plan,originalTab=tab,originalPreview=previewState;
+    lastStatusRefresh=Date.now();statusRefreshInFlight=true;
+    try{
+      const next=await invitationRequest('/owned/'+original._id);
+      if(!refreshableStatusView()||plan!==original||tab!==originalTab||previewState!==originalPreview||next.revision===original.revision)return;
+      const scroll=window.scrollY,horizontal=content.querySelector('.guest-table-scroll')?.scrollLeft||0;
+      plan=next;
+      if(originalPreview){
+        const guest=next.guests.find(g=>g.id===originalPreview.guestId);
+        if(guest)renderOrganizerPreview(guest);else closeInvitationPreview();
+      }else render();
+      window.scrollTo(0,scroll);
+      const table=content.querySelector('.guest-table-scroll');if(table)table.scrollLeft=horizontal;
+    }catch{/* Existing UI remains usable; Refresh RSVP is available on demand. */}
+    finally{statusRefreshInFlight=false;}
+  }
+  window.addEventListener('focus',()=>void refreshVisibleStatus());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshVisibleStatus();});
   function closeInvitationPreview(){
     if(!previewState)return;
     const {returnTab,scroll}=previewState;previewState=null;tab=returnTab;render();window.scrollTo(0,scroll);
@@ -1002,20 +1063,26 @@
     const guest=next.guests.find(g=>g.id===guestId);
     if(!guest)throw new Error('Guest not found.');
     plan=next;
-    previewState=previous||{returnTab:tab,scroll:window.scrollY};
-    const stateLabel={Pending:'Awaiting response',Confirmed:'Confirmed',Declined:'Declined'}[guest.status]||'Awaiting response';
-    title.textContent='Invitation Preview';
+    previewState=previous||{returnTab:tab,scroll:window.scrollY,guestId};
+    renderOrganizerPreview(guest);
+    if(!previous)window.scrollTo(0,0);
+  }
+  function renderOrganizerPreview(guest){
+    const guestId=guest.id;
+    const stateLabel=invitationStatus(guest);
+    title.textContent='Organizer Preview';
     content.replaceChildren(el('section',{class:'panel planner-invitation-preview'},
       el('div',{class:'planner-preview-heading'},
         el('div',{class:'planner-preview-guest'},el('small',{},'Invitation for'),el('h2',{},guest.name),el('small',{},designName(guest.invite?assignedCard(guest):designCard(studioChoice(),guest)))),
-        el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase(),role:'status'},stateLabel),
+        el('span',{class:'studio-guest-status '+stateLabel.toLowerCase(),role:'status'},stateLabel),
         button(tileIcon('M20 7v5h-5M4 17v-5h5M5 9a8 8 0 0 1 13-4l2 3M19 15a8 8 0 0 1-13 4l-2-3'),()=>action(async()=>{
           await organizerInvitationPreview(guestId);shareFeedback('RSVP refreshed.');
         }),{class:'planner-more-button','aria-label':'Refresh RSVP'})),
       cardPreview(plan.event,guest.invite?assignedCard(guest):designCard(studioChoice(),guest),guest.name,guest.invite?invitationUrl(guest):''),
-      button('Share invitation',()=>invitationShareMenu(guest),{class:'primary planner-preview-share'}),
+      info(stateLabel==='Pending'?'Invitation not yet marked as sent.':stateLabel==='Sent'?'Awaiting guest response.':stateLabel==='Confirmed'?'Guest accepted the invitation.':'Guest declined the invitation.'),
+      button(stateLabel==='Sent'?'Resend invitation':'Share invitation',()=>invitationShareMenu(guest),{class:'primary planner-preview-share'}),
+      canMarkSent(guest)?button('Mark as sent',()=>sentConfirmation(guest.id),{class:'text-button'}):null,
       button(previewState.returnTab==='Guests'?'Back to guest list':'Back to invitations',closeInvitationPreview,{class:'text-button planner-preview-back'})));
-    if(!previous)window.scrollTo(0,0);
   }
   async function invitationDownload(blob,name){
     if(!bridge())return download(blob,name);
@@ -1042,6 +1109,7 @@
     }
     function bulkMenu(){
       actionSheet('Invitation tools',[
+        {label:'Refresh RSVPs',run:()=>action(async()=>{await load(plan._id);shareFeedback('RSVPs refreshed.');})},
         {label:'Generate missing links',run:()=>action(async()=>{const missing=plan.guests.filter(g=>!g.invite);if(missing.length)await generateInvites(missing.map(g=>g.id),chosenId(studioChoice()));else shareFeedback('All invitation links are ready.');})},
         {label:'Download all personalized cards',run:()=>action(allCards)},
         {label:'Export invitation links',run:()=>action(async()=>{
@@ -1056,14 +1124,15 @@
       results.replaceChildren(...(guests.length?guests.map(guest=>el('article',{class:'planner-send-row'},
         button([el('span',{class:'studio-guest-avatar','aria-hidden':'true'},String(guest.name||'?').trim().split(/\s+/).map(v=>v[0]).slice(0,2).join('').toUpperCase()),
           el('span',{class:'planner-send-person'},el('strong',{},guest.name),
-          el('span',{class:'studio-guest-status '+String(guest.status).toLowerCase()},guest.status))],
-          ()=>action(()=>shareGuestInvitation(guest.id)),{class:'planner-send-name','aria-label':'Preview '+guest.name}),
+          el('span',{class:'studio-guest-status '+invitationStatus(guest).toLowerCase()},invitationStatus(guest)))],
+          ()=>action(()=>organizerInvitationPreview(guest.id)),{class:'planner-send-name','aria-label':'Organizer preview for '+guest.name}),
         button(tileIcon('M22 2 7 17m15-15-6 20-5-9-9-5 20-6'),()=>action(()=>shareGuestInvitation(guest.id)),{class:'planner-send-whatsapp','aria-label':'WhatsApp invite for '+guest.name,title:'Send invitation'}),
         menuIcon('More invitation actions for '+guest.name,()=>{
           const latestGuest=plan.guests.find(g=>g.id===guest.id)||guest;
           return actionSheet(guest.name,[
           {label:'Preview selected card',run:()=>action(()=>shareGuestInvitation(guest.id))},
-          latestGuest.invite?{label:'View existing invitation',run:()=>action(()=>organizerInvitationPreview(guest.id))}:null,
+          {label:latestGuest.invite?'View existing invitation':'Organizer preview',run:()=>action(()=>organizerInvitationPreview(guest.id))},
+          canMarkSent(latestGuest)?{label:'Mark as sent',run:()=>sentConfirmation(guest.id)}:null,
           {label:'Copy RSVP link',run:()=>action(()=>shareGuestInvitation(guest.id,'copy'))},
           {label:'Share image',run:()=>action(()=>shareGuestImage(guest.id))},
           {label:'More sharing options',run:()=>action(()=>shareGuestInvitation(guest.id,'share'))},
@@ -1237,38 +1306,9 @@
     content.prepend(panel(input('link','Share link',{value:address,readonly:true})));
     notice('Copy the link from the field above.');
   }
-  async function organizerSession(signIn, credentials) {
-    const response = await fetch('/auth/planner-organizer-'+(signIn?'session':'signout'), {
-      method:'POST', credentials:'same-origin', cache:'no-store',
-      ...(signIn ? {headers:{'Content-Type':'application/json'},body:JSON.stringify(credentials)} : {}),
-    });
-    if (!response.ok) throw new Error(signIn
-      ? 'Could not sign in. Use your WEncia organizer email and password.'
-      : 'Could not sign out. Please try again.');
-  }
-  function organizerSignIn() {
-    const existing=content.querySelector('.organizer-signin');
-    if(existing){existing.remove();return;}
-    const fields=[
-      input('email','WEncia email',{type:'email',autocomplete:'username',required:true}),
-      input('password','Password',{type:'password',autocomplete:'current-password',required:true}),
-    ];
-    const signIn=el('section',{class:'public-rsvp organizer-signin'},
-      section('Organizer sign in'),
-      info('Use the account that created this event. Guests do not need to sign in.'),
-      form(fields,async(values,node)=>{
-        try { await organizerSession(true,values); }
-        finally { node.elements.password.value=''; }
-        const verified=await request('/invitation','GET',undefined,inviteKey);
-        if(!verified.organizer){
-          await organizerSession(false);
-          throw new Error('This account is not the organizer of this invitation.');
-        }
-        await publicInvite(verified);
-      },'Sign in',button('Cancel',()=>signIn.remove())));
-    const response=content.querySelector('.public-rsvp');
-    if(response)response.before(signIn);else content.append(signIn);
-    signIn.querySelector('input')?.focus();
+  async function clearLegacyOrganizerSession() {
+    const response=await fetch('/auth/planner-organizer-signout',{method:'POST',credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw new Error('Could not clear the old session. Please try again.');
   }
   async function publicInvite(verified) {
     let current=verified;
@@ -1276,11 +1316,8 @@
       try { current=await request('/invitation','GET',undefined,inviteKey); }
       catch(error) {
         if(error.statusCode!==401&&error.statusCode!==403)throw error;
-        title.textContent='Invitation';
-        content.replaceChildren(panel(section('Organizer session unavailable'),
-          info('Your session may have expired. Clear it and sign in again to view organizer status.'),
-          button('Clear session',()=>action(async()=>{await organizerSession(false);await publicInvite();}),{class:'primary'})));
-        return;
+        await clearLegacyOrganizerSession();
+        current=await request('/invitation','GET',undefined,inviteKey);
       }
     }
     title.textContent='Invitation';
@@ -1292,7 +1329,7 @@
       await request('/invitation','POST',{status:state},inviteKey);
       await publicInvite();
     });
-    const statusLabel=accepted?'Attending':locked?'Unable to attend':'Awaiting response';
+    const statusLabel=invitationStatus(current);
     const organizerResponse=()=>el('section',{class:'public-rsvp organizer-response','aria-label':'Organizer preview'},
       el('div',{class:'organizer-preview-header'},
         section('Organizer preview'),
@@ -1301,10 +1338,10 @@
         }),{class:'organizer-refresh','aria-label':'Refresh RSVP',title:'Refresh RSVP'})),
       el('div',{class:'organizer-preview-guest'},
         el('div',{},el('small',{},'Guest'),el('strong',{},current.guest)),
-        el('span',{class:'studio-guest-status '+current.status.toLowerCase(),role:'status'},statusLabel)),
-      info(locked?'Your guest has responded.':'Waiting for the guest to respond.'),
+        el('span',{class:'studio-guest-status '+statusLabel.toLowerCase(),role:'status'},statusLabel)),
+      info(locked?'Your guest has responded.':statusLabel==='Sent'?'Waiting for the guest to respond.':'Invitation not yet marked as sent.'),
       button('Share invitation',()=>action(()=>shareLink(guestInviteLabel(current.event,current.guest),invitationUrl({invite:inviteKey}),true)),{class:'primary'}),
-      button('Sign out of organizer view',()=>action(async()=>{await organizerSession(false);await publicInvite();}),{class:'organizer-signout'}));
+      info('Manage this invitation in WEncia Planner. No additional sign-in is needed there.'));
     const response=current.organizer?organizerResponse():locked?el('section',{class:'public-rsvp public-rsvp-result '+(accepted?'accepted':'declined'),role:'status'},
       tileIcon(accepted?'M5 12l4 4L19 6':'M6 6l12 12M18 6L6 18'),
       el('h2',{},accepted?(ur?'دعوت قبول کر لی گئی':'Invitation accepted!'):(ur?'دعوت سے معذرت':'Invitation declined')),
@@ -1319,8 +1356,7 @@
         info(ur?'آپ صرف ایک بار جواب دے سکتے ہیں۔':'You can respond only once.'));
     content.replaceChildren(el('div',{},cardPreview(current.event,current.card,current.guest,location.href),
       current.event.venue?el('a',{class:'studio-venue-link',href:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(current.event.venue),target:'_blank',rel:'noopener noreferrer'},'View venue on map'):null,
-      current.organizer?null:el('div',{class:'organizer-entry'},info((ur?'دعوت برائے: ':'Invitation for: ')+current.guest),
-        button('Event organizer? Sign in',()=>organizerSignIn())),
+      current.organizer?null:el('div',{class:'organizer-entry'},info((ur?'دعوت برائے: ':'Invitation for: ')+current.guest)),
       response));
   }
 
